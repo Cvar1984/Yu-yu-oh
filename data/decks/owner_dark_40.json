@@ -1,0 +1,129 @@
+{
+ "schema_version": 1,
+ "name": "DARK (full pool)",
+ "for": "owner",
+ "notes": "Owner 2026-11-28: a DARK deck from the whole card pool under the ban list, at least 15 DARK monsters (it has 19). Built by tools/deck_theme.py: seeded from a staple core, DARK support and the strongest DARK monsters, then 60 swap rounds (7 kept); the network on both sides against the six enemy decks, deck-out wins and draws counting a half. On fresh seeds (1500 games): seed deck 53.3% ±2.5%, searched deck 55.4% ±2.5%; this is the searched deck.",
+ "main": [
+  {
+   "id": 21417692,
+   "name": "Dark Elf",
+   "count": 3
+  },
+  {
+   "id": 33396948,
+   "name": "Exodia the Forbidden One",
+   "count": 1
+  },
+  {
+   "id": 96890582,
+   "name": "Flash Assailant",
+   "count": 2
+  },
+  {
+   "id": 25833572,
+   "name": "Gate Guardian",
+   "count": 3
+  },
+  {
+   "id": 97590748,
+   "name": "La Jinn the Mystical Genie of the Lamp",
+   "count": 3
+  },
+  {
+   "id": 24611934,
+   "name": "Ryu-Kishin Powered",
+   "count": 1
+  },
+  {
+   "id": 71107816,
+   "name": "The Bistro Butcher",
+   "count": 1
+  },
+  {
+   "id": 77827521,
+   "name": "Trial of Nightmare",
+   "count": 1
+  },
+  {
+   "id": 63162310,
+   "name": "Wall Shadow",
+   "count": 1
+  },
+  {
+   "id": 91996584,
+   "name": "Whiptail Crow",
+   "count": 3
+  },
+  {
+   "id": 4031928,
+   "name": "Change of Heart",
+   "count": 1
+  },
+  {
+   "id": 53129443,
+   "name": "Dark Hole",
+   "count": 1
+  },
+  {
+   "id": 60082869,
+   "name": "Dust Tornado",
+   "count": 1
+  },
+  {
+   "id": 66788016,
+   "name": "Fissure",
+   "count": 1
+  },
+  {
+   "id": 79571449,
+   "name": "Graceful Charity",
+   "count": 3
+  },
+  {
+   "id": 44095762,
+   "name": "Mirror Force",
+   "count": 3
+  },
+  {
+   "id": 83764718,
+   "name": "Monster Reborn",
+   "count": 1
+  },
+  {
+   "id": 18161786,
+   "name": "Mystic Plasma Zone",
+   "count": 2
+  },
+  {
+   "id": 5318639,
+   "name": "Mystical Space Typhoon",
+   "count": 1
+  },
+  {
+   "id": 55144522,
+   "name": "Pot of Greed",
+   "count": 1
+  },
+  {
+   "id": 12580477,
+   "name": "Raigeki",
+   "count": 1
+  },
+  {
+   "id": 83225447,
+   "name": "Stim-Pack",
+   "count": 1
+  },
+  {
+   "id": 72302403,
+   "name": "Swords of Revealing Light",
+   "count": 1
+  },
+  {
+   "id": 4206964,
+   "name": "Trap Hole",
+   "count": 3
+  }
+ ],
+ "extra": []
+}

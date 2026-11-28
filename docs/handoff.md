@@ -380,4 +380,6 @@ After the M7 gate the owner removed what no longer serves the project:
 | `tools/nn_spike/` | The M6 library trial is done (burn); its results are in `docs/m6-plan.md`. |
 | `crates/ygo-server` | The browser game runs the whole engine in WebAssembly (`web/play/`), so M9 needs no server: M9 is now "human games from the browser feed training". |
 
+The five themed decks against the six enemy decks (the network on both sides, 1,500 fresh games each, ±2.5): WATER 60.6% (its seed deck), EARTH 59.9% (seed), DARK 55.4% (searched), Pyro 52.5% (searched), Dragon 46.1% (searched). The swap search judged each swap on 180 games, and in two themes its result scored below the seed on fresh games: it keeps swaps that only looked better by luck, so `tools/deck_theme.py` now saves whichever of the two measures better. M8's deck builder needs larger evaluations or a statistical test before it keeps a swap.
+
 Milestone changes: M8's gate named "the prototype's best decks", which are gone; it needs restating with the owner (for example: beats the league's best decks, or the five themed decks, under the same card pool).

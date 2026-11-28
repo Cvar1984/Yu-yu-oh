@@ -1,0 +1,109 @@
+{
+ "schema_version": 1,
+ "name": "EARTH (full pool)",
+ "for": "owner",
+ "notes": "Owner 2026-11-28: a EARTH deck from the whole card pool under the ban list, at least 15 EARTH monsters (it has 21). Built by tools/deck_theme.py: seeded from a staple core, EARTH support and the strongest EARTH monsters, then 60 swap rounds (2 kept); the network on both sides against the six enemy decks, deck-out wins and draws counting a half. On fresh seeds (1500 games): seed deck 59.9% ±2.5%, searched deck 58.7% ±2.5%; this is the seed deck.",
+ "main": [
+  {
+   "id": 5053103,
+   "name": "Battle Ox",
+   "count": 2
+  },
+  {
+   "id": 5405694,
+   "name": "Black Luster Soldier",
+   "count": 3
+  },
+  {
+   "id": 21340051,
+   "name": "Boar Soldier",
+   "count": 3
+  },
+  {
+   "id": 59784896,
+   "name": "Dark Zebra",
+   "count": 3
+  },
+  {
+   "id": 423705,
+   "name": "Gearfried the Iron Knight",
+   "count": 3
+  },
+  {
+   "id": 78658564,
+   "name": "Goblin Attack Force",
+   "count": 3
+  },
+  {
+   "id": 14141448,
+   "name": "Great Moth",
+   "count": 1
+  },
+  {
+   "id": 94773007,
+   "name": "Jirai Gumo",
+   "count": 3
+  },
+  {
+   "id": 4031928,
+   "name": "Change of Heart",
+   "count": 1
+  },
+  {
+   "id": 53129443,
+   "name": "Dark Hole",
+   "count": 1
+  },
+  {
+   "id": 60082869,
+   "name": "Dust Tornado",
+   "count": 2
+  },
+  {
+   "id": 56594520,
+   "name": "Gaia Power",
+   "count": 1
+  },
+  {
+   "id": 79571449,
+   "name": "Graceful Charity",
+   "count": 3
+  },
+  {
+   "id": 44095762,
+   "name": "Mirror Force",
+   "count": 3
+  },
+  {
+   "id": 83764718,
+   "name": "Monster Reborn",
+   "count": 1
+  },
+  {
+   "id": 5318639,
+   "name": "Mystical Space Typhoon",
+   "count": 1
+  },
+  {
+   "id": 55144522,
+   "name": "Pot of Greed",
+   "count": 1
+  },
+  {
+   "id": 12580477,
+   "name": "Raigeki",
+   "count": 1
+  },
+  {
+   "id": 72302403,
+   "name": "Swords of Revealing Light",
+   "count": 1
+  },
+  {
+   "id": 4206964,
+   "name": "Trap Hole",
+   "count": 3
+  }
+ ],
+ "extra": []
+}

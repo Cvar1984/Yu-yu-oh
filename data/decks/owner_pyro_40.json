@@ -1,0 +1,124 @@
+{
+ "schema_version": 1,
+ "name": "Pyro (full pool)",
+ "for": "owner",
+ "notes": "Owner 2026-11-28: a Pyro deck from the whole card pool under the ban list, at least 15 Pyro monsters (it has 18). Built by tools/deck_theme.py: seeded from a staple core, Pyro support and the strongest Pyro monsters, then 60 swap rounds (4 kept); the network on both sides against the six enemy decks, deck-out wins and draws counting a half. On fresh seeds (1500 games): seed deck 48.3% ±2.5%, searched deck 52.5% ±2.5%; this is the searched deck.",
+ "main": [
+  {
+   "id": 67494157,
+   "name": "Crawling Dragon",
+   "count": 1
+  },
+  {
+   "id": 5388481,
+   "name": "Darkfire Soldier #1",
+   "count": 3
+  },
+  {
+   "id": 78861134,
+   "name": "Darkfire Soldier #2",
+   "count": 3
+  },
+  {
+   "id": 55763552,
+   "name": "Dragon Piper",
+   "count": 2
+  },
+  {
+   "id": 71407486,
+   "name": "Fireyarou",
+   "count": 3
+  },
+  {
+   "id": 13429800,
+   "name": "Great White",
+   "count": 1
+  },
+  {
+   "id": 96851799,
+   "name": "Hinotama Soul",
+   "count": 2
+  },
+  {
+   "id": 90020065,
+   "name": "Jigen Bakudan",
+   "count": 1
+  },
+  {
+   "id": 67724379,
+   "name": "Koumori Dragon",
+   "count": 1
+  },
+  {
+   "id": 31477025,
+   "name": "Mr. Volcano",
+   "count": 1
+  },
+  {
+   "id": 78984772,
+   "name": "Twin-Headed Fire Dragon",
+   "count": 3
+  },
+  {
+   "id": 86198326,
+   "name": "7 Completed",
+   "count": 1
+  },
+  {
+   "id": 4031928,
+   "name": "Change of Heart",
+   "count": 1
+  },
+  {
+   "id": 53129443,
+   "name": "Dark Hole",
+   "count": 1
+  },
+  {
+   "id": 60082869,
+   "name": "Dust Tornado",
+   "count": 2
+  },
+  {
+   "id": 79571449,
+   "name": "Graceful Charity",
+   "count": 3
+  },
+  {
+   "id": 44095762,
+   "name": "Mirror Force",
+   "count": 3
+  },
+  {
+   "id": 83764718,
+   "name": "Monster Reborn",
+   "count": 1
+  },
+  {
+   "id": 5318639,
+   "name": "Mystical Space Typhoon",
+   "count": 1
+  },
+  {
+   "id": 55144522,
+   "name": "Pot of Greed",
+   "count": 1
+  },
+  {
+   "id": 12580477,
+   "name": "Raigeki",
+   "count": 1
+  },
+  {
+   "id": 72302403,
+   "name": "Swords of Revealing Light",
+   "count": 1
+  },
+  {
+   "id": 4206964,
+   "name": "Trap Hole",
+   "count": 3
+  }
+ ],
+ "extra": []
+}

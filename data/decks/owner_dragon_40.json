@@ -1,0 +1,119 @@
+{
+ "schema_version": 1,
+ "name": "Dragon (full pool)",
+ "for": "owner",
+ "notes": "Owner 2026-11-28: a Dragon deck from the whole card pool under the ban list, at least 15 Dragon monsters (it has 19). Built by tools/deck_theme.py: seeded from a staple core, Dragon support and the strongest Dragon monsters, then 60 swap rounds (5 kept); the network on both sides against the six enemy decks, deck-out wins and draws counting a half. On fresh seeds (1500 games): seed deck 44.0% ±2.5%, searched deck 46.1% ±2.5%; this is the searched deck.",
+ "main": [
+  {
+   "id": 88819587,
+   "name": "Baby Dragon",
+   "count": 2
+  },
+  {
+   "id": 87564352,
+   "name": "Blackland Fire Dragon",
+   "count": 3
+  },
+  {
+   "id": 53183600,
+   "name": "Blue-Eyes Toon Dragon",
+   "count": 3
+  },
+  {
+   "id": 89631139,
+   "name": "Blue-Eyes White Dragon",
+   "count": 1
+  },
+  {
+   "id": 67494157,
+   "name": "Crawling Dragon",
+   "count": 2
+  },
+  {
+   "id": 13429800,
+   "name": "Great White",
+   "count": 1
+  },
+  {
+   "id": 67724379,
+   "name": "Koumori Dragon",
+   "count": 2
+  },
+  {
+   "id": 55444629,
+   "name": "Lesser Dragon",
+   "count": 3
+  },
+  {
+   "id": 93108297,
+   "name": "Liquid Beast",
+   "count": 1
+  },
+  {
+   "id": 87796900,
+   "name": "Winged Dragon, Guardian of the Fortress #1",
+   "count": 3
+  },
+  {
+   "id": 36468556,
+   "name": "Ceasefire",
+   "count": 1
+  },
+  {
+   "id": 4031928,
+   "name": "Change of Heart",
+   "count": 1
+  },
+  {
+   "id": 53129443,
+   "name": "Dark Hole",
+   "count": 1
+  },
+  {
+   "id": 60082869,
+   "name": "Dust Tornado",
+   "count": 2
+  },
+  {
+   "id": 79571449,
+   "name": "Graceful Charity",
+   "count": 3
+  },
+  {
+   "id": 44095762,
+   "name": "Mirror Force",
+   "count": 3
+  },
+  {
+   "id": 83764718,
+   "name": "Monster Reborn",
+   "count": 1
+  },
+  {
+   "id": 5318639,
+   "name": "Mystical Space Typhoon",
+   "count": 1
+  },
+  {
+   "id": 55144522,
+   "name": "Pot of Greed",
+   "count": 1
+  },
+  {
+   "id": 12580477,
+   "name": "Raigeki",
+   "count": 1
+  },
+  {
+   "id": 72302403,
+   "name": "Swords of Revealing Light",
+   "count": 1
+  },
+  {
+   "id": 4206964,
+   "name": "Trap Hole",
+   "count": 3
+  }
+ ],
+ "extra": []
+}
