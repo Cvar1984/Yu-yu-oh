@@ -1,6 +1,6 @@
-//! The Python prototype's acceptance cases (`reference/python_prototype`,
-//! `test_v8.py` and `test_v9.py`) that no rulings test covered yet, and the
-//! two engine bugs the prototype found. Where the prototype's simplified
+//! The Python prototype's acceptance cases (its `test_v8.py` and
+//! `test_v9.py`; the prototype was removed on 2026-11-28) that no rulings
+//! test covered yet, and the two engine bugs the prototype found. Where the prototype's simplified
 //! rules differ from the modern rules, the test follows the modern rules
 //! and says so. `docs/acceptance.md` maps every case to its test.
 

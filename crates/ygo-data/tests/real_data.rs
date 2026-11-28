@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use ygo_data::{Bundle, CardId, CardKind, Collection, Deck, GameIndex, check_deck};
+use ygo_data::{Bundle, CardId, CardKind, Deck, GameIndex, check_deck};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -15,12 +15,6 @@ fn bundle() -> Bundle {
 
 fn deck(name: &str) -> Deck {
     Deck::load(&root().join("data/decks").join(name)).unwrap()
-}
-
-fn collection(name: &str) -> Collection {
-    let c = Collection::load(&root().join("data").join(name)).unwrap();
-    c.validate(&bundle().cards).unwrap();
-    c
 }
 
 #[test]
@@ -75,37 +69,26 @@ fn all_535_cards_load_with_the_handoff_counts() {
 }
 
 #[test]
-fn both_saves_collections_load() {
-    let a = collection("collection.json");
-    assert_eq!((a.unique_cards(), a.total_copies()), (489, 1879));
-    let b = collection("collection_save_b.json");
-    assert_eq!((b.unique_cards(), b.total_copies()), (201, 421));
-}
-
-#[test]
-fn every_deck_is_legal_and_owned_decks_fit_their_collection() {
+fn every_deck_is_legal() {
     let b = bundle();
-    let save_a = collection("collection.json");
-    let save_b = collection("collection_save_b.json");
     let mut names: Vec<String> = std::fs::read_dir(root().join("data/decks"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    assert_eq!(names.len(), 13);
     for name in &names {
         let d = deck(name);
-        let owned = match d.played_by.as_deref() {
-            Some("save A") => Some(&save_a),
-            Some("save B") => Some(&save_b),
-            Some("enemy") => None,
-            other => panic!("{name}: unknown player {other:?}"),
-        };
-        let problems = check_deck(&d, &b.cards, &b.banlist, &b.rules, owned);
+        // `enemy`: the league's fixed opponents; `owner`: the owner's decks.
+        // Both use the whole card pool under the ban list (owner,
+        // 2026-11-28: the save games and their collections were removed).
+        assert!(
+            matches!(d.played_by.as_deref(), Some("enemy" | "owner")),
+            "{name}: unknown player {:?}",
+            d.played_by
+        );
+        let problems = check_deck(&d, &b.cards, &b.banlist, &b.rules, None);
         assert!(problems.is_empty(), "{name}: {problems:#?}");
-    }
-    for name in &names {
-        assert_eq!(deck(name).main_size(), 40, "{name}");
+        assert_eq!(d.main_size(), 40, "{name}");
     }
     assert_eq!(
         names.iter().filter(|n| n.starts_with("enemy_")).count(),

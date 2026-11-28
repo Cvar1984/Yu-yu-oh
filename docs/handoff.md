@@ -254,7 +254,7 @@ Each milestone ends at a gate; don't start the next until it passes. The engine 
 | M6 | Neural policy and value, self-play training | Each promoted checkpoint beats the previous one |
 | M7 | League with playstyles, elimination, hall of fame, exploiters | Ratings table runs unattended for many generations |
 | M8 | Deck builder with co-evolution | Finds decks that beat the prototype's best decks from the same card pool |
-| M9 | Browser UI and server; human games feed training | The owner plays the bot in the browser |
+| M9 | Browser UI; human games feed training (no server since 2026-11-28: the browser runs the engine) | The owner plays the bot in the browser, and those games train the network |
 
 ## Findings from the Python prototype
 
@@ -368,3 +368,16 @@ Each answer sets a key in `rules.toml` or a project choice. Until then the defau
 - [ ] How long may the bot think per decision when playing a human?
 
 Sources: [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) (card data, images, rate limit). Card data fetched 2026-11-16.
+
+## Update 2026-11-28: cleanup (owner)
+
+After the M7 gate the owner removed what no longer serves the project:
+
+| Removed | Why |
+| --- | --- |
+| The save A and save B decks (7) and both collection files | Decks now use the whole card pool under the ban list; the owner's decks are five themed decks built from it: WATER, DARK, EARTH, Pyro and Dragon (`data/decks/owner_*_40.json`, `for: "owner"`, built by `tools/deck_theme.py` and judged by the network against the six enemy decks). The collection loader stays for M8, which may again search within a collection. |
+| `reference/` (the Python prototype, `effects_catalog.json`, `rulings.md`) | Its 77 acceptance cases are Rust tests (`docs/acceptance.md`); its rules were simplified and `rulings.md` repeated house rules the owner has since changed. The findings above keep its numbers as history. |
+| `tools/nn_spike/` | The M6 library trial is done (burn); its results are in `docs/m6-plan.md`. |
+| `crates/ygo-server` | The browser game runs the whole engine in WebAssembly (`web/play/`), so M9 needs no server: M9 is now "human games from the browser feed training". |
+
+Milestone changes: M8's gate named "the prototype's best decks", which are gone; it needs restating with the owner (for example: beats the league's best decks, or the five themed decks, under the same card pool).

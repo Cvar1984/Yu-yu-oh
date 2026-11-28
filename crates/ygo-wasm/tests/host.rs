@@ -8,9 +8,9 @@ use ygo_play::testing::assert_no_hidden_names;
 use ygo_wasm::Host;
 
 const DECKS: [&str; 3] = [
-    "save_a_owner_current_40.json",
-    "save_b_dark_plasma_40.json",
-    "save_a_best_overall_40.json",
+    "enemy_e3_removal.json",
+    "enemy_e5_dark_plasma_zone.json",
+    "enemy_e4_big_beatdown.json",
 ];
 
 fn read(path: &str) -> String {
@@ -80,7 +80,7 @@ fn init_offers_the_legal_decks_and_every_bot() {
     let mut host = Host::default();
     let net = std::fs::read(root().join("data/networks/best.bpk")).unwrap();
     host.set_network(net).unwrap();
-    let mut two_raigeki = read("data/decks/save_a_owner_current_40.json");
+    let mut two_raigeki = read("data/decks/enemy_e3_removal.json");
     two_raigeki = two_raigeki.replace(
         "\"name\": \"Raigeki\",\n   \"count\": 1",
         "\"name\": \"Raigeki\",\n   \"count\": 2",
@@ -143,7 +143,7 @@ fn the_deck_builder_gets_the_pool_and_checks_decks() {
         json!({ "main_min": 40, "main_max": 60, "extra_max": 15, "default_copy_limit": 3 })
     );
 
-    let legal = read("data/decks/save_a_owner_current_40.json");
+    let legal = read("data/decks/enemy_e3_removal.json");
     let checked = ok(&mut host, json!({ "cmd": "check_deck", "text": legal }));
     assert_eq!(checked["problems"], json!([]));
     let small = json!({

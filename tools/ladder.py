@@ -7,7 +7,7 @@ intervals (draws count half).
 Usage (release build first):
   tools/ladder.py --bot network --games 250 --seed 777000 \
       --opponent random --opponent neural:checkpoints/owner-2.bpk \
-      data/decks/save_a_tuned_40.json data/decks/enemy_*.json
+      data/decks/enemy_*.json
 """
 import argparse
 import math

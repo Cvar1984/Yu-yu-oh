@@ -115,7 +115,11 @@ fn mutants_are_legal_and_change_only_their_swaps() {
             }
         }
     }
-    assert!(made > 300, "most mutations succeed: {made}");
+    let tried = shipped().len() * 3 * 10;
+    assert!(
+        made * 10 >= tried * 8,
+        "most mutations succeed: {made} of {tried}"
+    );
 }
 
 #[test]

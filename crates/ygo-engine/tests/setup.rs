@@ -101,8 +101,8 @@ fn first_player_is_chosen_by_the_seed_or_the_setup() {
 fn sample_decks_load_including_effect_cards() {
     let setup = GameSetup::new(
         [
-            sample_deck("save_a_owner_current_40.json"),
-            sample_deck("save_b_dark_plasma_40.json"),
+            sample_deck("enemy_e3_removal.json"),
+            sample_deck("enemy_e5_dark_plasma_zone.json"),
         ],
         11,
     );
@@ -179,8 +179,7 @@ fn extra_deck_cards_start_in_the_extra_zone() {
 #[test]
 fn deck_list_expands_entry_counts() {
     let deck =
-        ygo_data::Deck::load(&common::root().join("data/decks/save_a_owner_current_40.json"))
-            .unwrap();
+        ygo_data::Deck::load(&common::root().join("data/decks/enemy_e3_removal.json")).unwrap();
     let list = DeckList::from(&deck);
     assert_eq!(list.main.len(), 40);
     assert!(list.extra.is_empty());
