@@ -11,7 +11,7 @@ Full spec: `docs/handoff.md` (its dated updates win over older sections). Each m
 - Card images are Konami-owned and never committed (`images/` is git-ignored); so are sounds (`audio/`).
 - Effects never go into `cards.json`; they are Rust scripts in `ygo-cards`, keyed by card id.
 - The trained network is the bot (owner, 2026-11-25); the random bot stays as the floor and the fuzzing driver.
-- Decks use the whole card pool under the ban list (owner, 2026-11-28: the save games, their decks and collections were removed). `data/decks/` holds the six enemy decks (`for: "enemy"`, the league's fixed opponents) and the owner's five themed decks (`for: "owner"`: WATER, DARK, EARTH, Pyro, Dragon).
+- Decks use the whole card pool under the ban list (owner, 2026-11-28: the save games, their decks and collections were removed). `data/decks/` holds the six enemy decks (`for: "enemy"`, the league's fixed opponents) and the owner's decks (`for: "owner"`): five themed ones (WATER, DARK, EARTH, Pyro, Dragon) and their Exodia deck (2026-12-03).
 
 ## Layout
 
@@ -140,7 +140,7 @@ python3 -m http.server -d web/play/dist           # play it locally
 - Revival follows the card text: Monster Reborn revives almost anything, except monsters that must first be summoned a certain way and were not (Ritual, Fusion, Toons, Gate Guardian, Harpie Lady Sisters, Wall Shadow), and monsters that "can only be Special Summoned" one way (Larvae Moth, Great Moth: `Tag::OnlyByProcedure`, never revived).
 - Cyber Jar Special Summons as many revealed monsters as the summon settings allow, controller's choice, rest to the hand. Toons play by the modern text.
 - Card text: both modern and original 2002 text are wanted; `cards.json` holds only modern text, so `text_version = "original_2002"` needs a second data source, keyed by id, before it can do anything. Scripts whose rulings differ by printing (Sangan, Witch of the Black Forest) must branch on this key once it exists.
-- Ban list: 13 cards at 1 per deck, enemies included: Pot of Greed, Upstart Goblin, Sangan, Witch of the Black Forest, Cyber Jar, Raigeki, Swords of Revealing Light, Monster Reborn, Left Arm of the Forbidden One, Change of Heart, Delinquent Duo, Confiscation, Card Destruction. No Exodia stall deck (too strong).
+- Ban list: 13 cards at 1 per deck, enemies included: Pot of Greed, Upstart Goblin, Sangan, Witch of the Black Forest, Cyber Jar, Raigeki, Swords of Revealing Light, Monster Reborn, Left Arm of the Forbidden One, Change of Heart, Delinquent Duo, Confiscation, Card Destruction. No Exodia stall deck (too strong), except the owner's own Exodia deck (`owner_exodia_40`, 2026-12-03).
 - Deck search counts deck-out wins as draws and rejects self-locking decks (a deck should win by playing).
 - Deck-out is a loss.
 - The browser board follows the owner's playmat: per side, Field | 5 Monster zones | Graveyard above Extra Deck | 5 Spell & Trap zones | Deck.

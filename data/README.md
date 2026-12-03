@@ -6,7 +6,7 @@
 | `extra_cards.txt` | Names of the 56 EXTRA cards, for `refresh_cards.py` | yes |
 | `banlist.json` | Copy limits (0, 1 or 2) from the owner's game, kept by hand; every player follows them | yes |
 | `tokens.json` | Tokens cards create (Scapegoat's Sheep Token): id and name from YGOPRODeck, stats from the making card's text; never in a deck or collection (owner, 2026-11-23) | yes |
-| `decks/*.json` | The six enemy decks (`for: "enemy"`, the league's fixed opponents) and the owner's five themed decks (`for: "owner"`: WATER, DARK, EARTH, Pyro, Dragon, built by `tools/deck_theme.py` from the whole pool), with results in `notes` | yes |
+| `decks/*.json` | The six enemy decks (`for: "enemy"`, the league's fixed opponents) and the owner's decks (`for: "owner"`: five themed ones, WATER, DARK, EARTH, Pyro, Dragon, built by `tools/deck_theme.py` from the whole pool, and the owner's Exodia deck), with results in `notes` | yes |
 | `networks/best.bpk` | The best trained network (burn checkpoint, from `ygo train`; wide widths, 4.1 MB), the `network` bot, the default opponent of `ygo play` and the browser game; replaced only when a new one passes the M6 gate (`docs/m6-plan.md`) | yes |
 | `../images/full`, `../images/small` | One JPEG per card id | no: Konami-owned, fetched locally |
 
