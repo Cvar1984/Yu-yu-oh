@@ -76,6 +76,7 @@ fn small() -> Settings {
         exploiter_candidates: 2,
         exploiter_games: 2,
         max_exploiters: 1,
+        lineage_quota: 0,
     }
 }
 
@@ -222,4 +223,61 @@ fn a_resumed_league_is_the_same_as_one_run_straight_through() {
         serde_json::to_string(&straight).unwrap()
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Owner, 2026-11-29: every style keeps evolving. With a lineage quota and
+/// two agents a lineage, no lineage ever loses its last population agent,
+/// and each agent that leaves is replaced by a mutant of its own lineage.
+#[test]
+fn a_lineage_quota_keeps_every_style_evolving() {
+    let b = bundle();
+    let arena = RandomArena {
+        shared: shared_from(ygo_cards::registry()),
+    };
+    let decks = shipped();
+    let settings = Settings {
+        population: 2 * decks.len(),
+        lineage_quota: 1,
+        ..small()
+    };
+    let mut league = League::new(decks.clone(), settings, 5, &b);
+    for _ in 0..4 {
+        let note = league.run_generation(&arena, &b).unwrap();
+        for (lineage, _) in &decks {
+            assert!(
+                league
+                    .alive()
+                    .any(|a| a.kind == Kind::Population && &a.lineage == lineage),
+                "{lineage} kept a living population agent"
+            );
+        }
+        let left: Vec<&str> = note
+            .eliminated
+            .iter()
+            .filter(|&&id| league.agents[id as usize].kind == Kind::Population)
+            .map(|&id| league.agents[id as usize].lineage.as_str())
+            .collect();
+        let born: Vec<&str> = note
+            .born
+            .iter()
+            .map(|&id| league.agents[id as usize].lineage.as_str())
+            .collect();
+        assert_eq!(left, born, "each leaver replaced within its lineage");
+        assert_eq!(left.len(), 2, "{note:?}");
+        assert_eq!(
+            league
+                .alive()
+                .filter(|a| a.kind == Kind::Population)
+                .count(),
+            2 * decks.len()
+        );
+    }
+    // An M7 league file has no quota field: it reads as 0, the old rule.
+    let mut json: serde_json::Value = serde_json::to_value(&league).unwrap();
+    json["settings"]
+        .as_object_mut()
+        .unwrap()
+        .remove("lineage_quota");
+    let old: League = serde_json::from_value(json).unwrap();
+    assert_eq!(old.settings.lineage_quota, 0);
 }

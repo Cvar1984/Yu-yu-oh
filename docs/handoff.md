@@ -253,7 +253,7 @@ Each milestone ends at a gate; don't start the next until it passes. The engine 
 | M5 | Search bot (information-set MCTS) | Beats every heuristic bot over at least 1,000 games |
 | M6 | Neural policy and value, self-play training | Each promoted checkpoint beats the previous one |
 | M7 | League with playstyles, elimination, hall of fame, exploiters | Ratings table runs unattended for many generations |
-| M8 | Deck builder with co-evolution | Finds decks that beat the prototype's best decks from the same card pool |
+| M8 | Deck builder with co-evolution | In a league (owner, 2026-11-29), the builder's best deck of each style ranks above that style's fixed deck (the five themed decks and the six enemy decks are the styles) |
 | M9 | Browser UI; human games feed training (no server since 2026-11-28: the browser runs the engine) | The owner plays the bot in the browser, and those games train the network |
 
 ## Findings from the Python prototype
@@ -383,3 +383,7 @@ After the M7 gate the owner removed what no longer serves the project:
 The five themed decks against the six enemy decks (the network on both sides, 1,500 fresh games each, ±2.5): WATER 60.6% (its seed deck), EARTH 59.9% (seed), DARK 55.4% (searched), Pyro 52.5% (searched), Dragon 46.1% (searched). The swap search judged each swap on 180 games, and in two themes its result scored below the seed on fresh games: it keeps swaps that only looked better by luck, so `tools/deck_theme.py` now saves whichever of the two measures better. M8's deck builder needs larger evaluations or a statistical test before it keeps a swap.
 
 Milestone changes: M8's gate named "the prototype's best decks", which are gone; it needs restating with the owner (for example: beats the league's best decks, or the five themed decks, under the same card pool).
+
+## Update 2026-11-29: styles in the league; M8's gate (owner)
+
+The owner settled both open points with the league. The league now keeps every style evolving: each shipped deck (the five themed decks and the six enemy decks) is a lineage that starts with two population agents and always keeps at least one (`lineage_quota`, default 1); an agent that leaves is replaced by a mutant of the best living agent of its own lineage. M8's gate is judged in such a league: the deck builder's best deck of each style must rank above that style's fixed deck.

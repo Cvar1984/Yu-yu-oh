@@ -39,7 +39,8 @@ Milestones and gates: `docs/handoff.md`. Do not start a milestone before the pre
 - M0 to M5 passed (data, engine, chains, all 535 cards scripted with rulings tests, records and play, search). The rules and every script follow the modern official rules and text (`docs/card-audit.md`); the 71 Traps were checked again against the TCG rules (`docs/trap-audit.md`, `tests/trap_timing.rs`). The prototype's 77 acceptance cases are Rust tests (`docs/acceptance.md`).
 - M6 passed (2026-11-28, `docs/m6-plan.md`): the network (burn, wide widths) learned by imitation, then AlphaZero self-play (`ygo train`, a candidate promoted only past a 2,000-game gate). On fresh seeds each shipped network beats the one before it (66.65% ±2.07, then 52.18% ±1.55); the shipped one beats random 99.1%, and its search beats it alone 58.25% ±4.83.
 - M7 passed (2026-11-28, `docs/m7-plan.md`): the league ran 50 generations unattended (23.5 minutes, 80,280 games); its best decks, all descended from the E5 DARK Plasma deck, score 72.7% ±5.4 against the fixed decks.
-- Next: M8, the deck builder. Open before it starts: see "Still open".
+- Since 2026-11-29 the league keeps every style evolving (`lineage_quota`, below).
+- Next: M8, the deck builder; its gate is judged in a league (see "Still open").
 
 ## Conventions
 
@@ -96,7 +97,7 @@ python3 -m http.server -d web/play/dist           # play it locally
 - Bots implement `ygo_ai::Player`: `choose(&PlayerView) -> Action`; they see only the observation and samples. `NeuralPlayer` (`ygo_ai::neural`) plays the network's most likely action (or samples at a temperature). `MctsPlayer` (`ygo_ai::mcts`) is AlphaZero on single-observer information-set MCTS: per iteration a new sample of the hidden cards, one shared tree, PUCT at every node (`exploration` 0.75) with the network's priors, unvisited positions judged by the network's value, no playouts. Its `MctsSettings` (iterations, default 100, time limit, exploration) are bot settings, not rules; the browser never sets a time limit, so a resumed game replays the bot's choices exactly.
 - `ygo_play::bots::Bots` turns `network` (the shipped network, `--network`, default `data/networks/best.bpk`), `network-search`, `random`, `neural:<checkpoint>` or `neural-search:<checkpoint>` into a player; the network names need the `neural` feature. `Net::load` finds a file's widths (base or wide). `data/networks/best.bpk` is replaced only by a network that passes the M6 gate (beats the current one on fresh seeds, 95% interval above 50%).
 - `ygo play`, `ygo sim` and the league refuse a deck that fails the check-deck report (cards, ban list, deck rules).
-- The league (`ygo_train::league`): agents are decks played by the shared network; the shipped decks are fixed members; 13 population agents, a hall of fame of 8 and an exploiter a generation; a pair plays once (20 games; deck-out wins count a half); ratings are Glicko-2 (`ygo_train::glicko`), one period a generation; the weakest two population agents leave and mutants of the four best lineages replace them (Main Deck swaps from the full pool under the ban list). Games come from an `Arena`, so `tests/league.rs` runs leagues with the random bot and checks a resumed league equals a straight run. `sim::play_games` is the quiet game loop both `sim` and the league use.
+- The league (`ygo_train::league`): agents are decks played by the shared network; the shipped decks are fixed members; two population agents per shipped deck, a hall of fame of 8 and an exploiter a generation; a pair plays once (20 games; deck-out wins count a half); ratings are Glicko-2 (`ygo_train::glicko`), one period a generation; the weakest two population agents leave, never a lineage's last one (`lineage_quota`, owner 2026-11-29), and each is replaced by a mutant of the best living agent of its own lineage (Main Deck swaps from the full pool under the ban list); a league file without the quota (M7's) keeps the old rule, mutants of the four best lineages. Games come from an `Arena`, so `tests/league.rs` runs leagues with the random bot and checks a resumed league equals a straight run. `sim::play_games` is the quiet game loop both `sim` and the league use.
 - `PlaySession` and `ReplaySession` hold the logic; `tui.rs` only draws and reads keys, so tests drive sessions and check screens with ratatui's `TestBackend`. Anything shown to a player is rendered from that player's observation (`describe.rs`).
 
 ## The browser game (web/play, ygo-wasm)
@@ -149,5 +150,4 @@ python3 -m http.server -d web/play/dist           # play it locally
 
 ## Still open
 
-- M8's gate named "the prototype's best decks", which were removed on 2026-11-28; restate it with the owner before M8 starts (for example: beats the league's best decks, or the five themed decks, from the same card pool).
-- The M7 league's population collapsed onto one lineage (E5 DARK Plasma): keep styles evolving with a quota per lineage, or leave it to M8's per-style search (`docs/m7-plan.md`).
+Nothing. M8's gate (owner, 2026-11-29): in a league, the deck builder's best deck of each style ranks above that style's fixed deck.

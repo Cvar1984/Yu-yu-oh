@@ -96,6 +96,13 @@ pub struct Settings {
     /// Games each exploiter candidate plays against the leader.
     pub exploiter_games: u32,
     pub max_exploiters: usize,
+    /// Living population agents each lineage keeps (owner, 2026-11-29:
+    /// every style keeps evolving). With a quota, an agent that leaves is
+    /// replaced by a mutant of the best living agent of its own lineage;
+    /// with 0 (an M7 league file), mutants come from the four best
+    /// lineages and a lineage may die out.
+    #[serde(default)]
+    pub lineage_quota: usize,
 }
 
 impl Default for Settings {
@@ -108,6 +115,7 @@ impl Default for Settings {
             exploiter_candidates: 6,
             exploiter_games: 40,
             max_exploiters: 2,
+            lineage_quota: 1,
         }
     }
 }
@@ -435,18 +443,46 @@ impl League {
             if eliminated.len() == self.settings.eliminated {
                 break;
             }
-            if self.agents[id as usize].kind == Kind::Population && !self.hall.contains(&id) {
-                eliminated.push(id);
+            let agent = &self.agents[id as usize];
+            if agent.kind != Kind::Population || self.hall.contains(&id) {
+                continue;
             }
+            if self.settings.lineage_quota > 0 {
+                let kin = self
+                    .alive()
+                    .filter(|a| {
+                        a.kind == Kind::Population
+                            && a.lineage == agent.lineage
+                            && !eliminated.contains(&a.id)
+                    })
+                    .count();
+                if kin <= self.settings.lineage_quota {
+                    continue;
+                }
+            }
+            eliminated.push(id);
         }
         for &id in &eliminated {
             self.agents[id as usize].left = Some(g);
         }
 
-        // 5. Mutants of the best fill the population again; parents come
-        // from the four best agents of different lineages, so the population
-        // does not collapse onto one style.
+        // 5. Mutants fill the population again. With a lineage quota each
+        // leaving agent is replaced by a mutant of the best living agent of
+        // its own lineage, so every style keeps evolving.
         let mut born = Vec::new();
+        if self.settings.lineage_quota > 0 {
+            for &gone in &eliminated {
+                let lineage = self.agents[gone as usize].lineage.clone();
+                let parent = self.by_rating(|a| a.kind != Kind::Fixed && a.lineage == lineage)[0];
+                let parent = &self.agents[parent as usize];
+                let name = format!("{lineage} #{}", self.agents.len());
+                let deck = mutant_of(&parent.deck, name, bundle, &mut rng);
+                let parent_id = parent.id;
+                born.push(self.add(Kind::Population, lineage, Some(parent_id), g, deck));
+            }
+        }
+        // Without a quota (or to make up any shortfall): mutants of the
+        // four best agents of different lineages.
         loop {
             let population = self.alive().filter(|a| a.kind == Kind::Population).count();
             if population >= self.settings.population {

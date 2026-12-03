@@ -124,12 +124,13 @@ pub fn run(
         if let Some(dir) = opts.league.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        let league = League::new(
-            shipped(&opts.decks, bundle)?,
-            opts.settings,
-            opts.seed,
-            bundle,
-        );
+        let decks = shipped(&opts.decks, bundle)?;
+        let mut settings = opts.settings;
+        // Population 0: two agents for each shipped deck.
+        if settings.population == 0 {
+            settings.population = 2 * decks.len();
+        }
+        let league = League::new(decks, settings, opts.seed, bundle);
         league.save(&opts.league)?;
         league
     };

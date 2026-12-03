@@ -218,9 +218,15 @@ enum LeagueCommand {
         /// For a new league: games each pair plays.
         #[arg(long, default_value_t = 20)]
         games: u32,
-        /// For a new league: living population agents.
-        #[arg(long, default_value_t = 13)]
-        population: usize,
+        /// For a new league: living population agents [default: two per
+        /// shipped deck].
+        #[arg(long)]
+        population: Option<usize>,
+        /// For a new league: living population agents each lineage keeps;
+        /// each one that leaves is replaced by a mutant of its own lineage
+        /// (0: mutants of the four best lineages, the M7 rule).
+        #[arg(long, default_value_t = 1)]
+        lineage_quota: usize,
         /// For a new league: its seed.
         #[arg(long, default_value_t = 1)]
         seed: u64,
@@ -387,6 +393,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 decks,
                 games,
                 population,
+                lineage_quota,
                 seed,
             } => {
                 let mut bots = bots::Bots::new(&bundle);
@@ -399,7 +406,8 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 };
                 let settings = ygo_train::league::Settings {
                     games,
-                    population,
+                    population: population.unwrap_or(0),
+                    lineage_quota,
                     ..Default::default()
                 };
                 league::run(

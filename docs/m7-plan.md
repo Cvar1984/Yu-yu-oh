@@ -156,3 +156,14 @@ What the run shows:
 - Ratings settle at a deviation of about ±53 (two deviations) for veterans:
   each period widens it slightly and new games narrow it again. Agents born
   in the last generation show 0 games and ±700 until they play.
+
+## After the gate: every style keeps evolving (owner, 2026-11-29)
+
+`Settings.lineage_quota` (default 1; an M7 league file without it reads 0,
+the rule above): a new league seeds two population agents per shipped deck
+(22 for the 11 decks), never removes a lineage's last population agent, and
+replaces each agent that leaves with a mutant of the best living agent of
+its own lineage. `tests/league.rs` checks that every lineage keeps a living
+agent and that births match the leavers' lineages. `ygo league run
+--lineage-quota N` (default 1), `--population` defaults to two per shipped
+deck.
