@@ -167,3 +167,35 @@ its own lineage. `tests/league.rs` checks that every lineage keeps a living
 agent and that births match the leavers' lineages. `ygo league run
 --lineage-quota N` (default 1), `--population` defaults to two per shipped
 deck.
+
+First run with the quota (2026-11-29, `league/styles.json`, seed 2, the 11
+shipped decks, 50 generations unattended, no error, 44 minutes, 103,720
+games). The best living mutant of each style against that style's fixed
+deck (rank of 39 living agents; rating ±2 deviations; their own 20 games):
+
+| Style | Fixed deck | Best mutant | Above? | Head to head | Mutants made |
+| --- | --- | --- | --- | --- | --- |
+| E1 Toon | 35th, 1443 ±54 | 19th, 1615 ±28 | yes | 60% | 48 |
+| E2 Special Summon | 25th, 1572 ±54 | 26th, 1571 ±54 | no | 48% | 5 |
+| E3 Removal | 33rd, 1485 ±55 | 28th, 1553 ±45 | yes | 55% | 9 |
+| E4 Big Beatdown | 36th, 1427 ±54 | 24th, 1559 ±38 | yes | 45% | 16 |
+| E5 DARK Plasma | 3rd, 1779 ±58 | 1st, 1802 ±54 | yes | 32% | 5 |
+| E6 Gate Guardian | 12th, 1699 ±56 | 14th, 1684 ±55 | no | 65% | 6 |
+| DARK | 18th, 1660 ±55 | 20th, 1631 ±55 | no | 45% | 8 |
+| Dragon | 34th, 1449 ±53 | 30th, 1523 ±38 | yes | 50% | 36 |
+| EARTH | 11th, 1707 ±56 | 9th, 1717 ±56 | yes | 60% | 7 |
+| Pyro | 21st, 1620 ±55 | 22nd, 1615 ±55 | no | 45% | 7 |
+| WATER | 7th, 1727 ±57 | 5th, 1747 ±56 | yes | 55% | 13 |
+
+Every style kept evolving: 7 of 11 best mutants rank above their fixed deck.
+What it shows for M8:
+
+- Selection is global, so the weak styles get the most new mutants (Toon
+  48, Dragon 36) and improve most (Toon from 35th to 19th), while strong
+  styles rarely lose an agent and so rarely get a new one (5 to 8 mutants).
+  M8 should give every style its own search budget each generation.
+- Most rating gaps between a style's fixed deck and its best mutant are
+  inside two deviations (±55), and 20 head-to-head games say little. M8's
+  gate needs a margin: for example the mutant's rating minus two
+  deviations above the fixed deck's rating, or a head-to-head interval
+  above 50%.
