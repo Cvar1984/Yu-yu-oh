@@ -4,6 +4,13 @@
 //! for the decider the value target. In the first `explore_turns` turns a
 //! move is drawn in proportion to its visits, so games differ; after that
 //! the most visited move is played.
+//!
+//! The Exodia bootstrap (owner, 2026-12-04, `docs/exodia-plan.md`): with
+//! `keep_pieces`, the search may not choose a move that sends one of its own
+//! Exodia cards from the hand or Deck anywhere but the hand (a Summon, a
+//! discard, a Painful Choice pick) while another move remains. Exodia wins
+//! are too rare for self-play to find otherwise; the rule is used only to
+//! make training games, for the first generations.
 
 use std::sync::Arc;
 
@@ -12,7 +19,10 @@ use rand_core::{Rng, SeedableRng};
 use ygo_ai::encode::encode;
 use ygo_ai::mcts::{MctsPlayer, MctsSettings};
 use ygo_ai::neural::{Net, NeuralPlayer};
-use ygo_engine::{GameRecord, GameResult, GameSetup, PlayerView, RecordError, SetupError, Shared};
+use ygo_engine::{
+    Action, Game, GameRecord, GameResult, GameSetup, InstanceId, Location, PlayerView, RecordError,
+    SetupError, Shared, Tag,
+};
 
 use crate::imitation::Sample;
 
@@ -25,13 +35,79 @@ pub struct SelfPlayGame {
     pub targets: Vec<(usize, Vec<f32>)>,
 }
 
-/// Plays one game of `net`'s search against itself.
+/// `action` sends one of the decider's Exodia cards (the head or a piece)
+/// that it names from their hand or Deck anywhere but their hand. Worked
+/// out on a copy of the game, so it holds for every card script.
+pub fn loses_exodia_card(game: &Game, action: &Action) -> bool {
+    let Some(decision) = game.pending_decision() else {
+        return false;
+    };
+    let named: Vec<InstanceId> = match action {
+        Action::Discard { card } | Action::Choose { card } => vec![*card],
+        Action::Summon { card, tributes, .. } => std::iter::once(*card)
+            .chain(tributes.iter().copied())
+            .collect(),
+        Action::Activate { targets, cost, .. } => targets.iter().chain(cost).copied().collect(),
+        Action::ProcedureSummon { cost, .. } => cost.clone(),
+        _ => Vec::new(),
+    };
+    let exodia: Vec<InstanceId> = named
+        .into_iter()
+        .filter(|&c| {
+            let i = game.instance(c);
+            i.owner == decision.player
+                && matches!(i.location, Location::Hand | Location::Deck)
+                && game
+                    .script(c)
+                    .is_some_and(|s| s.has(Tag::ExodiaPiece) || s.has(Tag::ExodiaHead))
+        })
+        .collect();
+    if exodia.is_empty() {
+        return false;
+    }
+    let mut after = game.clone();
+    if after.apply(action).is_err() {
+        return false;
+    }
+    exodia
+        .iter()
+        .any(|&c| after.instance(c).location != Location::Hand)
+}
+
+/// The search's visits with the Exodia bootstrap applied: moves that lose
+/// an Exodia card get none while another move remains; if the search
+/// visited only those, the others share evenly.
+fn keep_exodia(game: &Game, analysis: &[(Action, u32, f64)]) -> Vec<u32> {
+    let mut visits: Vec<u32> = analysis.iter().map(|a| a.1).collect();
+    let loses: Vec<bool> = analysis
+        .iter()
+        .map(|a| loses_exodia_card(game, &a.0))
+        .collect();
+    if loses.iter().all(|&l| l) || !loses.iter().any(|&l| l) {
+        return visits;
+    }
+    for (v, &l) in visits.iter_mut().zip(&loses) {
+        if l {
+            *v = 0;
+        }
+    }
+    if visits.iter().all(|&v| v == 0) {
+        for (v, &l) in visits.iter_mut().zip(&loses) {
+            *v = u32::from(!l);
+        }
+    }
+    visits
+}
+
+/// Plays one game of `net`'s search against itself; with `keep_pieces`,
+/// under the Exodia bootstrap rule.
 pub fn play(
     shared: Arc<Shared>,
     setup: &GameSetup,
     net: &Net,
     settings: &MctsSettings,
     explore_turns: u32,
+    keep_pieces: bool,
 ) -> Result<SelfPlayGame, SetupError> {
     let device = ygo_ai::neural::cpu();
     let mut rng = ChaCha8Rng::seed_from_u64(setup.seed ^ 0x5E1F);
@@ -48,29 +124,33 @@ pub fn play(
             view.actions()[0].clone()
         } else {
             let analysis = players[view.player().index()].analyse(&view);
-            let total: u32 = analysis.iter().map(|a| a.1).sum();
-            let shares: Vec<f32> = analysis
+            let visits = if keep_pieces {
+                keep_exodia(&game, &analysis)
+            } else {
+                analysis.iter().map(|a| a.1).collect()
+            };
+            let total: u32 = visits.iter().sum();
+            let shares: Vec<f32> = visits
                 .iter()
-                .map(|a| a.1 as f32 / total.max(1) as f32)
+                .map(|&v| v as f32 / total.max(1) as f32)
                 .collect();
             let pick = if game.turn() <= explore_turns && total > 0 {
                 // A move drawn in proportion to its visits.
                 let mut left = rng.next_u64() % u64::from(total);
-                let mut chosen = analysis.len() - 1;
-                for (i, a) in analysis.iter().enumerate() {
-                    if left < u64::from(a.1) {
+                let mut chosen = visits.len() - 1;
+                for (i, &v) in visits.iter().enumerate() {
+                    if left < u64::from(v) {
                         chosen = i;
                         break;
                     }
-                    left -= u64::from(a.1);
+                    left -= u64::from(v);
                 }
                 chosen
             } else {
-                (0..analysis.len())
+                (0..visits.len())
                     .max_by(|&x, &y| {
-                        analysis[x]
-                            .1
-                            .cmp(&analysis[y].1)
+                        visits[x]
+                            .cmp(&visits[y])
                             .then(analysis[x].2.total_cmp(&analysis[y].2))
                     })
                     .expect("a choice has actions")

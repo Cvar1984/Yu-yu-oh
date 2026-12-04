@@ -21,6 +21,7 @@ fn game(net: &Net, seed: u64) -> SelfPlayGame {
         net,
         &settings,
         2,
+        false,
     )
     .unwrap()
 }

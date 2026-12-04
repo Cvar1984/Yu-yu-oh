@@ -109,6 +109,15 @@ enum Command {
         /// Decks for the mirror games, each played equally often.
         #[arg(required = true)]
         decks: Vec<PathBuf>,
+        /// Opponent decks: each game pairs one of the decks with one of
+        /// these (each pair equally often) instead of a mirror.
+        #[arg(long, num_args = 1..)]
+        against: Vec<PathBuf>,
+        /// The first N generations play under the Exodia bootstrap rule: the
+        /// search never sends its own Exodia cards anywhere but the hand
+        /// while it has another move (`docs/exodia-plan.md`).
+        #[arg(long, default_value_t = 0)]
+        keep_pieces: usize,
         /// The network to start from [default: the --network file].
         #[arg(long)]
         from: Option<PathBuf>,
@@ -464,6 +473,8 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
         }
         Command::Train {
             decks: deck_files,
+            against,
+            keep_pieces,
             from,
             out,
             generations,
@@ -482,10 +493,13 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
         } => {
             let mut bots = bots::Bots::new(&bundle);
             search.apply(&mut bots)?;
-            let decks = deck_files
-                .iter()
-                .map(|d| decks::load_legal(d, &bundle))
-                .collect::<Result<Vec<_>, _>>()?;
+            let load = |files: &[PathBuf]| {
+                files
+                    .iter()
+                    .map(|d| decks::load_legal(d, &bundle))
+                    .collect::<Result<Vec<_>, _>>()
+            };
+            let (decks, against) = (load(&deck_files)?, load(&against)?);
             let from = from.unwrap_or_else(|| cli.network.clone());
             let start = ygo_ai::neural::Net::load(&from, &ygo_ai::neural::cpu())?;
             train::run(
@@ -493,6 +507,8 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 start,
                 &train::TrainOptions {
                     decks: &decks,
+                    against: &against,
+                    keep_pieces,
                     out: &out,
                     generations,
                     games,

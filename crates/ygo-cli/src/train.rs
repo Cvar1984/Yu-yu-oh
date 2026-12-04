@@ -5,7 +5,9 @@
 //! candidate plays the best, both alone (most likely action), over
 //! `gate_games`: it becomes the best only if its 95% interval lies above
 //! 50% (the M6 gate). Every candidate is saved as `gen-<g>.bpk` and the
-//! best as `best.bpk` in `out`.
+//! best as `best.bpk` in `out`. With `against` decks, games pair each deck
+//! with each of those instead of mirrors; with `keep_pieces`, the first
+//! generations play under the Exodia bootstrap rule (`docs/exodia-plan.md`).
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -22,6 +24,11 @@ use crate::sim::{self, SimOptions};
 
 pub struct TrainOptions<'a> {
     pub decks: &'a [Deck],
+    /// Opponent decks: games pair each of `decks` with each of these; empty
+    /// for mirror games.
+    pub against: &'a [Deck],
+    /// Generations (the first ones) played under the Exodia bootstrap rule.
+    pub keep_pieces: usize,
     pub out: &'a Path,
     pub generations: usize,
     /// Self-play games per generation.
@@ -59,6 +66,19 @@ fn save(net: &Net, path: &Path) -> Result<(), String> {
     net.save(path)
 }
 
+/// The decks of the games: each of `decks` against each of `against`, or
+/// mirrors when `against` is empty.
+fn pairs<'a>(decks: &'a [Deck], against: &'a [Deck]) -> Vec<(&'a Deck, &'a Deck)> {
+    if against.is_empty() {
+        decks.iter().map(|d| (d, d)).collect()
+    } else {
+        decks
+            .iter()
+            .flat_map(|d| against.iter().map(move |o| (d, o)))
+            .collect()
+    }
+}
+
 /// Plays `games` self-play games with `net`, worker `w` playing games
 /// w, w + threads, ...
 fn self_play(
@@ -67,14 +87,16 @@ fn self_play(
     opts: &TrainOptions,
     generation: usize,
 ) -> Result<Vec<SelfPlayGame>, String> {
-    let n = opts.decks.len() as u32;
+    let pairs = pairs(opts.decks, opts.against);
+    let n = pairs.len() as u32;
+    let keep_pieces = generation <= opts.keep_pieces;
     let play = |i: u32| -> Result<SelfPlayGame, String> {
-        let deck = DeckList::from(&opts.decks[(i % n) as usize]);
+        let (a, b) = pairs[(i % n) as usize];
         let seed = opts
             .seed
             .wrapping_add(generation as u64 * 1_000_000)
             .wrapping_add(u64::from(i));
-        let mut setup = GameSetup::new([deck.clone(), deck], seed);
+        let mut setup = GameSetup::new([DeckList::from(a), DeckList::from(b)], seed);
         setup.first_player = Some(PlayerId(((i / n) % 2) as u8));
         selfplay::play(
             bots.shared.clone(),
@@ -82,6 +104,7 @@ fn self_play(
             net,
             &opts.search,
             opts.explore_turns,
+            keep_pieces,
         )
         .map_err(|e| e.to_string())
     };
@@ -111,12 +134,12 @@ fn self_play(
 }
 
 /// The candidate alone against the best alone, the games split over the
-/// decks.
+/// deck pairs; in a pair of two decks each network plays each deck.
 pub fn gate(
     bots: &Bots,
     candidate: &Path,
     best: &Path,
-    decks: &[Deck],
+    pairs: &[(&Deck, &Deck)],
     games: u32,
     seed: u64,
     threads: usize,
@@ -125,17 +148,27 @@ pub fn gate(
         format!("neural:{}", candidate.display()),
         format!("neural:{}", best.display()),
     );
-    let per_deck = games.div_ceil(decks.len() as u32);
+    let sides: Vec<(&Deck, &Deck)> = pairs
+        .iter()
+        .flat_map(|&(x, y)| {
+            if std::ptr::eq(x, y) {
+                vec![(x, y)]
+            } else {
+                vec![(x, y), (y, x)]
+            }
+        })
+        .collect();
+    let per_side = games.div_ceil(sides.len() as u32);
     let (mut won, mut drawn, mut total) = (0u32, 0u32, 0u32);
-    for (i, deck) in decks.iter().enumerate() {
+    for (i, (deck_a, deck_b)) in sides.into_iter().enumerate() {
         let tally = sim::run(
             bots,
             &SimOptions {
-                deck_a: deck,
-                deck_b: deck,
+                deck_a,
+                deck_b,
                 bot_a: &a,
                 bot_b: &b,
-                games: per_deck,
+                games: per_side,
                 seed: seed.wrapping_add(i as u64 * 100_000),
                 max_turns: GameSetup::DEFAULT_MAX_TURNS,
                 record_dir: None,
@@ -165,8 +198,13 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
         let started = std::time::Instant::now();
         let games = self_play(bots, &best, opts, generation)?;
         let decisions: usize = games.iter().map(|g| g.targets.len()).sum();
+        let rule = if generation <= opts.keep_pieces {
+            " (Exodia bootstrap rule)"
+        } else {
+            ""
+        };
         println!(
-            "generation {generation}: {} self-play games, {decisions} decisions, {:.0}s",
+            "generation {generation}: {} self-play games{rule}, {decisions} decisions, {:.0}s",
             games.len(),
             started.elapsed().as_secs_f64()
         );
@@ -201,7 +239,7 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
             bots,
             &path,
             &best_path,
-            opts.decks,
+            &pairs(opts.decks, opts.against),
             opts.gate_games,
             opts.seed.wrapping_add(generation as u64 * 7_919),
             opts.threads,

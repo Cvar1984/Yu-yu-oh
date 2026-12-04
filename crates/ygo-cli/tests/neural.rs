@@ -103,6 +103,8 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
     use ygo_cli::train::{self, Gate, TrainOptions};
     let b = bundle();
     let deck = decks::load_legal(&root().join("data/decks/enemy_e3_removal.json"), &b).unwrap();
+    // Paired against the Exodia deck under the bootstrap rule.
+    let exodia = decks::load_legal(&root().join("data/decks/owner_exodia_40.json"), &b).unwrap();
     let out = std::env::temp_dir().join(format!("ygo-cli-train-{}", std::process::id()));
     let search = ygo_ai::mcts::MctsSettings {
         iterations: 3,
@@ -110,6 +112,8 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
     };
     let opts = TrainOptions {
         decks: std::slice::from_ref(&deck),
+        against: std::slice::from_ref(&exodia),
+        keep_pieces: 1,
         out: &out,
         generations: 1,
         games: 2,
@@ -130,6 +134,10 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
     };
     train::run(&bots(), Net::new(&cpu()), &opts).unwrap();
     assert!(out.join("best.bpk").exists() && out.join("gen-1.bpk").exists());
+    // In a pair of two decks the gate gives each network each deck.
+    let best = out.join("best.bpk");
+    let g = train::gate(&bots(), &best, &best, &[(&deck, &exodia)], 4, 9, 2).unwrap();
+    assert_eq!(g.games, 4);
     std::fs::remove_dir_all(&out).ok();
     // The gate passes only when the whole interval lies above 50%.
     let gate = |score, half| {
