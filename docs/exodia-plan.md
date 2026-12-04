@@ -1,6 +1,8 @@
 # Exodia plan: teach the network to play the owner's Exodia deck
 
-Status (2026-12-04): approved by the owner; code done; training run under way.
+Status (2026-12-04): approved by the owner; run done. The trained network plays
+Exodia (481 Exodia wins in 2,750 games, from 1) but plays the other decks
+worse than the shipped one, so it did not ship (report below).
 
 ## Why
 
@@ -73,3 +75,58 @@ visit shares, 3 generations of games, 2 epochs, learning rate 3e-4, a
    network alone on fresh seeds, every shipped deck (250 games a deck in
    mirror games, plus the Exodia pairings); it ships only if the 95%
    interval lies above 50%.
+
+## Report (2026-12-04)
+
+The run as above, 6 generations unattended in 3 hours 45 minutes (16 to 23
+minutes of self-play a generation, 12 to 17 of training, 1 of gate). Each gate
+is the candidate against the run's best, both alone, over 2,002 games of the
+Exodia pairings; "Exodia wins" counts both sides' in those games.
+
+| Generation | Rule | Self-play decisions | Value error after | Gate | Exodia wins in the gate |
+| --- | --- | --- | --- | --- | --- |
+| 1 | on | 113,520 | 0.826 | **55.3% ±2.2, promoted** | 158 |
+| 2 | on | 92,419 | 0.822 | 49.1%, kept | 277 |
+| 3 | on | 86,681 | 0.801 | 49.3%, kept | 250 |
+| 4 | off | 91,033 | 0.822 | **52.4% ±2.2, promoted** | 315 |
+| 5 | off | 74,783 | 0.762 | 44.3%, kept | 323 |
+| 6 | off | 71,961 | 0.759 | 46.3%, kept | n/a |
+
+The best is generation 4 (`checkpoints/exodia/best.bpk`, git-ignored), the
+first one trained on games without the rule: it keeps the pieces by itself.
+
+**The Exodia deck, before and after** (its network on both sides, 250 games
+against each shipped deck, seed 31000, the same games as before):
+
+| Opponent | Before (shipped) | After (generation 4) | Exodia wins after |
+| --- | --- | --- | --- |
+| E1 Toon | 21.6% | 30.8% ±5.7 | 49 |
+| E2 Special Summon | 7.2% | 24.0% ±5.3 | 47 |
+| E3 Removal | 18.4% | 32.4% ±5.8 | 53 |
+| E4 Big Beatdown | 44.0% | 46.0% ±6.2 | 58 |
+| E5 DARK Plasma | 4.4% | 12.0% ±4.0 | 27 |
+| E6 Gate Guardian | 14.8% | 20.4% ±5.0 | 29 |
+| DARK | 10.4% | 28.8% ±5.6 | 58 |
+| Dragon | 16.8% | 29.6% ±5.7 | 51 |
+| EARTH | 10.0% | 23.6% ±5.3 | 43 |
+| Pyro | 7.6% | 20.8% ±5.0 | 47 |
+| WATER | 5.2% | 10.4% ±3.8 | 19 |
+| **All** | **14.6%** | **25.3% ±1.6** | **481** (before: 1) |
+
+Losses by deck-out fell from 704 of 2,349 to 39 of 2,053.
+
+**The shipping gate** (generation 4 alone against the shipped network alone,
+fresh seeds): pooled over everything 52.66% ±1.29 (5,750 games), but that
+comes from the Exodia pairings (56.47% ±1.85, 2,750 games; when it plays the
+deck facing the Exodia deck it wins 50% to 94%, because the shipped network
+plays Exodia badly). In mirror games of the eleven other decks it scores
+**47.4% ±1.9** (2,750 games; E2 Special Summon 35.6%, DARK 42.8%, E4 44.8%;
+Pyro 58.4% and EARTH 56.0% better); the Exodia mirror 68.8%. The owner's
+rule was to ship only a network that also beats the shipped one on the other
+decks, so `data/networks/best.bpk` stays. Training on Exodia pairings only
+made the network forget some of the other decks' play.
+
+Next, if the owner wants a shipped network that plays Exodia: train from
+generation 4 on a mix of the Exodia pairings and every deck's mirror games
+(the M6 decks), so neither is forgotten, gated over both; longer runs
+belong on the owner's GPU machine.
