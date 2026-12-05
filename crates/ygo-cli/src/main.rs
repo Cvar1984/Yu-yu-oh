@@ -86,6 +86,10 @@ enum Command {
         /// A new network twice as wide (`Widths::WIDE`); ignored with --from.
         #[arg(long)]
         wide: bool,
+        /// A new wide network that also learns a vector per card
+        /// (`Widths::CARDS`, `docs/network-v2-plan.md`); ignored with --from.
+        #[arg(long, conflicts_with = "wide")]
+        cards: bool,
         /// Learn from players whose label starts with one of these
         /// (comma-separated); all but `random` when empty.
         #[arg(long, default_value = "")]
@@ -446,6 +450,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             out,
             from,
             wide,
+            cards,
             teachers,
             epochs,
             batch,
@@ -458,7 +463,11 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 &records,
                 &out,
                 from.as_deref(),
-                wide,
+                match (wide, cards) {
+                    (_, true) => ygo_ai::neural::Widths::CARDS,
+                    (true, _) => ygo_ai::neural::Widths::WIDE,
+                    _ => ygo_ai::neural::Widths::BASE,
+                },
                 &teachers,
                 &ygo_train::imitation::Options {
                     epochs,
@@ -611,11 +620,11 @@ fn imitate(
     dirs: &[PathBuf],
     out: &std::path::Path,
     from: Option<&std::path::Path>,
-    wide: bool,
+    widths: ygo_ai::neural::Widths,
     teachers: &str,
     opts: &ygo_train::imitation::Options,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    use ygo_ai::neural::{Net, Widths, cpu};
+    use ygo_ai::neural::{Net, cpu};
     let mut records = Vec::new();
     for dir in dirs {
         let mut files: Vec<PathBuf> = std::fs::read_dir(dir)?
@@ -643,8 +652,7 @@ fn imitate(
         ygo_engine::Shared::new(bundle.rules.clone(), &bundle.cards, ygo_cards::registry());
     let net = match from {
         Some(path) => Net::load(path, &cpu())?,
-        None if wide => Net::with_widths(&cpu(), Widths::WIDE),
-        None => Net::new(&cpu()),
+        None => Net::with_widths(&cpu(), widths),
     };
     println!("{} records from {} directories", records.len(), dirs.len());
     let net = ygo_train::imitation::train(net, &records, &shared, &teacher, opts, &mut |e| {

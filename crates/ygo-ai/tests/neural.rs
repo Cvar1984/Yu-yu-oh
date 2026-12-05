@@ -186,8 +186,12 @@ fn a_checkpoint_loads_at_its_own_widths() {
     for w in Widths::ALL {
         let net = Net::with_widths(&device, w);
         assert_eq!(net.widths(), w);
-        let path =
-            std::env::temp_dir().join(format!("ygo-widths-{}-{}.bpk", w.state, std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "ygo-widths-{}-{}-{}.bpk",
+            w.state,
+            w.cards,
+            std::process::id()
+        ));
         net.save(&path).unwrap();
         let loaded = Net::load(&path, &device).unwrap();
         std::fs::remove_file(&path).ok();
@@ -197,4 +201,26 @@ fn a_checkpoint_loads_at_its_own_widths() {
     let shipped = ygo_engine::testing::root().join("data/networks/best.bpk");
     assert_eq!(Net::load(&shipped, &device).unwrap().widths(), Widths::WIDE);
     assert!(Net::from_bytes(b"not a network".to_vec(), &device).is_err());
+}
+
+// A network with a card table reads the rows: the same features with other
+// rows give other outputs; a network without one ignores them.
+#[test]
+fn a_card_table_reads_the_card_rows() {
+    use ygo_ai::neural::Widths;
+    let device = cpu();
+    let batch = decisions(15, 6);
+    let mut moved = batch.clone();
+    for e in &mut moved {
+        for r in e.card_rows.iter_mut().chain(&mut e.action_rows) {
+            if *r != 0 {
+                *r = *r % 500 + 1;
+            }
+        }
+    }
+    let (x, y) = (Inputs::new(&batch, &device), Inputs::new(&moved, &device));
+    let with = Net::with_widths(&device, Widths::CARDS);
+    assert_ne!(floats(with.forward(&x).1), floats(with.forward(&y).1));
+    let without = Net::with_widths(&device, Widths::WIDE);
+    assert_eq!(floats(without.forward(&x).1), floats(without.forward(&y).1));
 }

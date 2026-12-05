@@ -19,6 +19,15 @@
 //!
 //! Each block has a fixed width: Types, attributes and tags have reserved
 //! slots, so a slot's meaning never shifts.
+//!
+//! Beside the features, each card vector and each action carries card
+//! rows (Network v2, `docs/network-v2-plan.md`): a card's row is its index
+//! in the engine's pool plus 1, so a network can learn each card by itself;
+//! 0 means unknown (a hidden card) or none. The pool holds the cards and
+//! Tokens sorted by id, so a card added to or removed from the data moves
+//! the rows of the cards after it, and a trained card table no longer fits:
+//! `tests/encode.rs` pins the pool's order. A network without a card table
+//! ignores the rows.
 
 use ygo_data::{CardId, CardKind, HandLimitCheck};
 use ygo_engine::{
@@ -114,6 +123,13 @@ pub const ACTION_F: usize = 14 // kind
     + 4 // targets, costs, tributes, a direct attack
     + 3 * CARD_F; // the card, its targets (mean), its costs or tributes (mean)
 
+/// Rows of a network's card table: row 0 is "unknown or none", card rows
+/// follow (index in the pool plus 1); the rest stay unused.
+pub const CARD_ROWS: usize = 1024;
+
+/// Card rows per action: its card, its first target, its first cost.
+pub const ACTION_ROWS: usize = 3;
+
 /// Numbers per lingering effect.
 pub const LINGER_F: usize = LINGER_SLOTS
     + 3 // the player it names: the viewer, the opponent, none
@@ -130,6 +146,10 @@ pub struct Encoded {
     pub globals: Vec<f32>,
     pub actions: Vec<f32>,
     pub lingering: Vec<f32>,
+    /// One card row per card vector.
+    pub card_rows: Vec<u32>,
+    /// `ACTION_ROWS` card rows per action.
+    pub action_rows: Vec<u32>,
 }
 
 impl Encoded {
@@ -154,7 +174,10 @@ pub fn encode(view: &PlayerView) -> Encoded {
     };
     let mut cards = Vec::new();
     enc.all_cards(&mut cards);
+    let mut card_rows = Vec::with_capacity(cards.len() / CARD_F + 40);
+    enc.all_rows(&mut card_rows);
     for id in view.own_deck() {
+        card_rows.push(enc.row(id));
         let start = cards.len();
         enc.known(
             id,
@@ -171,9 +194,10 @@ pub fn encode(view: &PlayerView) -> Encoded {
     enc.globals(&mut globals);
     debug_assert_eq!(globals.len(), GLOBAL_F);
     let mut actions = Vec::with_capacity(view.actions().len() * ACTION_F);
+    let mut action_rows = Vec::with_capacity(view.actions().len() * ACTION_ROWS);
     for a in view.actions() {
         let start = actions.len();
-        enc.action(a, &mut actions);
+        enc.action(a, &mut actions, &mut action_rows);
         debug_assert_eq!(actions.len() - start, ACTION_F, "{a:?}");
     }
     let lingering_effects = &view.observation().lingering;
@@ -183,11 +207,14 @@ pub fn encode(view: &PlayerView) -> Encoded {
         enc.lingering(l, &mut lingering);
         debug_assert_eq!(lingering.len() - start, LINGER_F, "{l:?}");
     }
+    debug_assert_eq!(card_rows.len() * CARD_F, cards.len());
     Encoded {
         cards,
         globals,
         actions,
         lingering,
+        card_rows,
+        action_rows,
     }
 }
 
@@ -214,6 +241,60 @@ impl Encoder<'_> {
         let pool = &self.shared.pool;
         let index = pool.index_of(card)?;
         Some((pool.get(index), self.shared.script(index)))
+    }
+
+    /// The card row of `card`: its pool index plus 1 (0 if not in the pool).
+    fn row(&self, card: CardId) -> u32 {
+        let row = self
+            .shared
+            .pool
+            .index_of(card)
+            .map_or(0, |i| u32::from(i.0) + 1);
+        assert!((row as usize) < CARD_ROWS, "the card table is too small");
+        row
+    }
+
+    fn visible_row(&self, c: &VisibleCard) -> u32 {
+        match c {
+            VisibleCard::Known { card, .. } => self.row(*card),
+            VisibleCard::Hidden { .. } => 0,
+        }
+    }
+
+    /// The row of instance `id` as the viewer sees it (as `instance`): 0
+    /// when they cannot see it.
+    fn instance_row(&self, id: InstanceId) -> u32 {
+        if let Some(f) = self.obs.find(id) {
+            self.visible_row(f.card)
+        } else if let Some(link) = self.obs.chain.iter().find(|l| l.instance == id) {
+            self.row(link.card)
+        } else {
+            0
+        }
+    }
+
+    /// The card rows of `all_cards`, in the same order.
+    fn all_rows(&self, rows: &mut Vec<u32>) {
+        let viewer = self.obs.viewer;
+        for p in [viewer, viewer.opponent()] {
+            let side = &self.obs.sides[p.index()];
+            for pile in [&side.hand, &side.graveyard, &side.banished, &side.extra] {
+                rows.extend(pile.iter().map(|c| self.visible_row(c)));
+            }
+            for c in side
+                .monster_zones
+                .iter()
+                .chain(&side.spell_trap_zones)
+                .flatten()
+            {
+                rows.push(self.visible_row(c));
+            }
+            if let Some(c) = &side.field_zone {
+                rows.push(self.visible_row(c));
+            }
+        }
+        rows.extend(self.obs.revealed.iter().map(|c| self.visible_row(c)));
+        rows.extend(self.obs.chain.iter().map(|l| self.row(l.card)));
     }
 
     /// Every card the viewer knows of: both sides' hands, zones,
@@ -657,7 +738,7 @@ impl Encoder<'_> {
         }
     }
 
-    fn action(&self, a: &Action, out: &mut Vec<f32>) {
+    fn action(&self, a: &Action, out: &mut Vec<f32>, rows: &mut Vec<u32>) {
         let kind = match a {
             Action::Discard { .. } => 0,
             Action::Summon { .. } => 1,
@@ -772,5 +853,11 @@ impl Encoder<'_> {
         }
         self.mean(targets, out);
         self.mean(costs, out);
+        let first = |ids: &[InstanceId]| ids.first().map_or(0, |&i| self.instance_row(i));
+        rows.extend([
+            card.map_or(0, |c| self.instance_row(c)),
+            first(targets),
+            first(costs),
+        ]);
     }
 }
