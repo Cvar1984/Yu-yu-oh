@@ -107,5 +107,38 @@ deck's mirror, 250 games a deck on fresh seeds (9,400,000 + 1,000 per deck):
 50%). As with the wide bootstrap (47.3% ±2.2 before its self-play), the
 student trails its teacher; self-play is what lifted that one past it.
 
+**Step 3, run 1** (2026-12-05): `ygo train <12 decks> --against <12 decks>
+--from checkpoints/v2/imitate-1.bpk --generations 6 --games 576
+--keep-pieces 2 --seed 43000` (4 games per ordered pair a generation; the M6
+recipe otherwise), 19 to 22 minutes of self-play a generation, 2 to 7 of
+training, 3 hours 30 minutes in all.
+
+| Generation | Exodia rule | Decisions | Value error after | Gate (alone against alone) |
+| --- | --- | --- | --- | --- |
+| 1 | on | 76,590 | 0.748 | 50.5% ±2.2, kept |
+| 2 | on | 80,820 | 0.890 | 52.0% ±2.2, kept |
+| 3 | off | 78,618 | 0.831 | 51.5% ±2.2, kept |
+| 4 | off | 83,098 | 0.743 | 50.9% ±2.2, kept |
+| 5 | off | 84,947 | 0.580 | 50.2% ±2.2, kept |
+| 6 | off | 76,946 | 0.717 | 52.0% ±2.2, kept |
+
+No candidate passed the gate, so each one restarted from the bootstrap and
+gains could not add up. Every candidate scored a little above it (50.2% to
+52.0%). The gate plays both networks alone, so it never uses the value head,
+and generation 5's value error (0.580, the best of any network here so far)
+cannot show there. With search on both sides (100 iterations, against the
+shipped network's search, every deck's mirror, 50 games a deck, seeds
+9,600,000 + 1,000 per deck):
+
+| Network | Against the shipped network's search | Exodia mirror |
+| --- | --- | --- |
+| bootstrap (`imitate-1`) | 43.50% ±3.97 (600 games) | 38% |
+| run 1, generation 5 | 47.00% ±3.99 (600 games) | 64% |
+
+Self-play improved the search's play by about 3.5 points (the same seeds;
+not significant on its own), most of it in the Exodia mirror. Both still trail
+the shipped network, so nothing ships. Reported to the owner before the next
+run.
+
 Each step is committed with its numbers here; a step that does not help is
 reported as such before the next starts.
