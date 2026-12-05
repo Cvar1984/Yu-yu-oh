@@ -1,7 +1,7 @@
 # ADR-0001: The network learns a vector per card
 
-**Status:** Accepted (implemented in `aa872ef`; its value is still being
-measured, see "Action items")
+**Status:** Accepted and confirmed (2026-12-05): the card-table network
+passed the owner's shipping rule and is the shipped network
 **Date:** 2026-12-05
 **Deciders:** the owner (answer of 2026-12-05: "Yes, new network")
 **Plan:** `docs/network-v2-plan.md`, step 1
@@ -161,6 +161,8 @@ measured gap.
 3. [x] Measure the table's cost in play speed: about 15% slower a
    decision on one thread (10% more instructions), recorded in
    `docs/network-v2-plan.md`.
-4. [ ] Step 3: broad self-play and the shipping gate (above 50% overall and
-   in the non-Exodia mirrors). Mark this ADR as confirmed, or superseded,
-   with the numbers.
+4. [x] Step 3: broad self-play and the shipping gate. Run 1 (from the
+   imitation bootstrap) shipped nothing; run 2 (the shipped weights with a
+   silent table, training on from the latest candidate) did: alone 54.95%
+   ±1.29 overall and 54.13% ±1.86 in the non-Exodia mirrors, with search
+   52.67% ±4.00 (`docs/network-v2-plan.md`).

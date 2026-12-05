@@ -199,7 +199,11 @@ fn a_checkpoint_loads_at_its_own_widths() {
         assert_eq!(floats(net.forward(&x).0), floats(loaded.forward(&x).0));
     }
     let shipped = ygo_engine::testing::root().join("data/networks/best.bpk");
-    assert_eq!(Net::load(&shipped, &device).unwrap().widths(), Widths::WIDE);
+    // Network v2 (2026-12-05): the shipped network has a card table.
+    assert_eq!(
+        Net::load(&shipped, &device).unwrap().widths(),
+        Widths::CARDS
+    );
     assert!(Net::from_bytes(b"not a network".to_vec(), &device).is_err());
 }
 
@@ -225,14 +229,16 @@ fn a_card_table_reads_the_card_rows() {
     assert_eq!(floats(without.forward(&x).1), floats(without.forward(&y).1));
 }
 
-// The warm start of Network v2: the shipped network with an added card
-// table plays exactly as before, and training makes the table read rows.
+// The warm start of Network v2: a wide network (as the one shipped before
+// it) with an added card table plays exactly as before, and training makes
+// the table read rows.
 #[test]
 fn an_added_card_table_changes_nothing_until_trained() {
     use ygo_ai::neural::Widths;
     let device = cpu();
-    let shipped = ygo_engine::testing::root().join("data/networks/best.bpk");
-    let net = Net::load(&shipped, &device).unwrap();
+    let wide = std::env::temp_dir().join(format!("ygo-warm-{}.bpk", std::process::id()));
+    Net::with_widths(&device, Widths::WIDE).save(&wide).unwrap();
+    let net = Net::load(&wide, &device).unwrap();
     let batch = decisions(17, 10);
     let x = Inputs::new(&batch, &device);
     let warm = net.clone().with_card_table(&device, Widths::CARDS.cards);
@@ -248,9 +254,10 @@ fn an_added_card_table_changes_nothing_until_trained() {
     // A few training steps on a fixed target, then other rows give other
     // outputs.
     let device = cpu().autodiff();
-    let mut warm = Net::load(&shipped, &device)
+    let mut warm = Net::load(&wide, &device)
         .unwrap()
         .with_card_table(&device, Widths::CARDS.cards);
+    std::fs::remove_file(&wide).ok();
     let x = Inputs::new(&batch, &device);
     let n = batch.len();
     let wins = Tensor::<1>::ones([n], &device);

@@ -1,8 +1,10 @@
 # Network v2 plan: a network that knows each card
 
-Status (2026-12-05): owner's answers below; step 1 done (`aa872ef`, the
-decision and its alternatives in `docs/adr/0001-network-card-identity.md`);
-step 2 under way.
+Status (2026-12-05): steps 1 to 3 done. The card-table network from run 2
+(generation 4) passed the owner's shipping rule and is now
+`data/networks/best.bpk`; the network it replaced is kept as
+`checkpoints/wide-shipped.bpk` (git-ignored). Next: step 4, the M8 plan.
+The decision and its alternatives: `docs/adr/0001-network-card-identity.md`.
 
 ## Owner's answers (2026-12-05)
 
@@ -152,7 +154,50 @@ run.
 - Shipping rule: alone against the shipped network alone, fresh seeds, the
   95% interval above 50% overall and in the 11 non-Exodia mirrors, **and**
   with search on both sides (600 games, every deck's mirror) a result not
-  clearly below 50% (its 95% interval reaches 50%).
+  clearly below 50% (its 95% interval reaches 50%). `tools/ship_check.py`
+  runs exactly this.
+
+**Step 3, run 2** (2026-12-05): `ygo train <12 decks> --against <12 decks>
+--from data/networks/best.bpk --add-cards --keep-training --generations 6
+--games 576 --keep-pieces 2 --seed 44000`, 3 hours 30 minutes. Each gate is
+the candidate against the run's best (at first the shipped network with a
+silent table, which plays exactly as the shipped one), both alone, over the
+144 pairings.
+
+| Generation | Exodia rule | Decisions | Value error after | Gate (alone against alone) |
+| --- | --- | --- | --- | --- |
+| 1 | on | 66,627 | 0.742 | **52.3% ±2.2, promoted** |
+| 2 | on | 72,230 | 0.879 | 51.0% ±2.2, kept |
+| 3 | off | 63,695 | 0.929 | 52.2% ±2.2, kept |
+| 4 | off | 73,005 | 0.842 | **53.0% ±2.2, promoted** |
+| 5 | off | 72,547 | 0.740 | 50.7% ±2.2, kept |
+| 6 | off | 64,321 | 0.641 | 48.4% ±2.2, kept |
+
+Building on the latest candidate let generations 2 and 3 carry their
+training into generation 4 although neither passed its own gate. The run's
+best is generation 4.
+
+**The shipping rule**, generation 4 against the shipped wide network
+(`tools/ship_check.py`, seeds 9,800,000 and up, which no run trained on):
+
+| Check | Result | Needed |
+| --- | --- | --- |
+| Alone, overall (every mirror, 250 games a deck, and each side of the 11 Exodia pairings, 125 games) | **54.95% ±1.29** (5,750 games) | above 50% |
+| Alone, the 11 non-Exodia mirrors | **54.13% ±1.86** (2,750 games) | above 50% |
+| Search on both sides, every mirror, 50 games a deck | **52.67% ±4.00** (600 games) | reaches 50% |
+
+It passes. Alone, the mirrors range from 48.2% (E2 Special Summon) to 58.8%
+(E1 Toon and Exodia); E6 Gate Guardian 58.0%, EARTH 57.6%, E5 DARK Plasma
+57.2%. The Exodia pairings pool to 55.42% ±1.86 (the deck facing Exodia
+wins 66% to 94%; playing Exodia, 10% to 46%). With search, 42% (WATER) to
+66% (Gate Guardian) per deck over 50 games each.
+
+Shipped 2026-12-05: `data/networks/best.bpk` is generation 4 (`Widths::CARDS`,
+4,382,720 bytes). `scripts/check.sh` passes (the tests that read the shipped
+network now expect a card table), and the browser game plays on it:
+`scripts/build-web.sh --no-images --no-audio` (page 8.3 MB, `ygo.wasm`
+3.8 MB) and `tools/web_ui_check.js` over 2 whole games against the
+`network` bot, 59 moves through the page, no page errors.
 
 Each step is committed with its numbers here; a step that does not help is
 reported as such before the next starts.
