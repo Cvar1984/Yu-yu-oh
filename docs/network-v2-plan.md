@@ -1,6 +1,8 @@
 # Network v2 plan: a network that knows each card
 
-Status (2026-12-05): owner's answers below; step 1 under way.
+Status (2026-12-05): owner's answers below; step 1 done (`aa872ef`, the
+decision and its alternatives in `docs/adr/0001-network-card-identity.md`);
+step 2 under way.
 
 ## Owner's answers (2026-12-05)
 
