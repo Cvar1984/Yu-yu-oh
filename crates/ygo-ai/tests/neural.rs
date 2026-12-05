@@ -224,3 +224,50 @@ fn a_card_table_reads_the_card_rows() {
     let without = Net::with_widths(&device, Widths::WIDE);
     assert_eq!(floats(without.forward(&x).1), floats(without.forward(&y).1));
 }
+
+// The warm start of Network v2: the shipped network with an added card
+// table plays exactly as before, and training makes the table read rows.
+#[test]
+fn an_added_card_table_changes_nothing_until_trained() {
+    use ygo_ai::neural::Widths;
+    let device = cpu();
+    let shipped = ygo_engine::testing::root().join("data/networks/best.bpk");
+    let net = Net::load(&shipped, &device).unwrap();
+    let batch = decisions(17, 10);
+    let x = Inputs::new(&batch, &device);
+    let warm = net.clone().with_card_table(&device, Widths::CARDS.cards);
+    assert_eq!(warm.widths(), Widths::CARDS);
+    let (a, b) = (net.forward(&x), warm.forward(&x));
+    assert_eq!(floats(a.0), floats(b.0));
+    assert_eq!(floats(a.1), floats(b.1.clone()));
+    // A table already there stays.
+    assert_eq!(
+        floats(warm.clone().with_card_table(&device, 8).forward(&x).1),
+        floats(b.1)
+    );
+    // A few training steps on a fixed target, then other rows give other
+    // outputs.
+    let device = cpu().autodiff();
+    let mut warm = Net::load(&shipped, &device)
+        .unwrap()
+        .with_card_table(&device, Widths::CARDS.cards);
+    let x = Inputs::new(&batch, &device);
+    let n = batch.len();
+    let wins = Tensor::<1>::ones([n], &device);
+    let mut opt = AdamConfig::new().init();
+    for _ in 0..5 {
+        let loss = (warm.forward(&x).1 - wins.clone()).powf_scalar(2.0).mean();
+        let grads = GradientsParams::from_grads(loss.backward(), &warm);
+        warm = opt.step(1e-3, warm, grads);
+    }
+    let mut moved = batch.clone();
+    for e in &mut moved {
+        for r in &mut e.card_rows {
+            if *r != 0 {
+                *r = *r % 500 + 1;
+            }
+        }
+    }
+    let y = Inputs::new(&moved, &device);
+    assert_ne!(floats(warm.forward(&x).1), floats(warm.forward(&y).1));
+}

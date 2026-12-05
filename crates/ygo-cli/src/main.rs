@@ -122,9 +122,17 @@ enum Command {
         /// while it has another move (`docs/exodia-plan.md`).
         #[arg(long, default_value_t = 0)]
         keep_pieces: usize,
+        /// Play and train each generation from the latest candidate instead
+        /// of the best; the gate still decides `best.bpk`.
+        #[arg(long)]
+        keep_training: bool,
         /// The network to start from [default: the --network file].
         #[arg(long)]
         from: Option<PathBuf>,
+        /// Add a card table to the start network (`Widths::CARDS`; it
+        /// changes nothing until trained) if it has none.
+        #[arg(long)]
+        add_cards: bool,
         /// Directory for `best.bpk` and each generation's `gen-<g>.bpk`.
         #[arg(long, default_value = "checkpoints/train")]
         out: PathBuf,
@@ -484,7 +492,9 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             decks: deck_files,
             against,
             keep_pieces,
+            keep_training,
             from,
+            add_cards,
             out,
             generations,
             games,
@@ -510,7 +520,11 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             };
             let (decks, against) = (load(&deck_files)?, load(&against)?);
             let from = from.unwrap_or_else(|| cli.network.clone());
-            let start = ygo_ai::neural::Net::load(&from, &ygo_ai::neural::cpu())?;
+            let mut start = ygo_ai::neural::Net::load(&from, &ygo_ai::neural::cpu())?;
+            if add_cards {
+                start = start
+                    .with_card_table(&ygo_ai::neural::cpu(), ygo_ai::neural::Widths::CARDS.cards);
+            }
             train::run(
                 &bots,
                 start,
@@ -518,6 +532,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     decks: &decks,
                     against: &against,
                     keep_pieces,
+                    keep_training,
                     out: &out,
                     generations,
                     games,

@@ -67,6 +67,7 @@ cargo run --release -p ygo-cli -- play --deck data/decks/<deck>.json [--bot netw
 cargo run --release -p ygo-cli -- replay <record.jsonl> [--view p0|p1|all] [--turn N]
 cargo run --release -p ygo-cli -- train data/decks/*.json [--from <ckpt>] [--out checkpoints/train]   # self-play, gated
     # [--against <decks>] pairs decks instead of mirrors; [--keep-pieces N] Exodia bootstrap (docs/exodia-plan.md)
+    # [--add-cards] adds a card table that changes nothing until trained; [--keep-training] trains on from the latest candidate
 cargo run --release -p ygo-cli -- imitate <record dirs> --out <ckpt> [--wide|--cards]   # learn from recorded games
 cargo run --release -p ygo-cli -- league run --generations 50 [--league league/main.json] [--threads 4]
 cargo run --release -p ygo-cli -- league table [--export <dir>]

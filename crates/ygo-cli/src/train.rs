@@ -8,6 +8,10 @@
 //! best as `best.bpk` in `out`. With `against` decks, games pair each deck
 //! with each of those instead of mirrors; with `keep_pieces`, the first
 //! generations play under the Exodia bootstrap rule (`docs/exodia-plan.md`).
+//! With `keep_training`, each generation plays and trains from the latest
+//! candidate instead of the best, so gains add up even when no candidate
+//! passes the gate; the gate still decides `best.bpk` (Network v2 run 2,
+//! owner 2026-12-05).
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -29,6 +33,9 @@ pub struct TrainOptions<'a> {
     pub against: &'a [Deck],
     /// Generations (the first ones) played under the Exodia bootstrap rule.
     pub keep_pieces: usize,
+    /// Play and train each generation from the latest candidate, not the
+    /// best.
+    pub keep_training: bool,
     pub out: &'a Path,
     pub generations: usize,
     /// Self-play games per generation.
@@ -193,10 +200,12 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
     let best_path: PathBuf = opts.out.join("best.bpk");
     let mut best = start;
     save(&best, &best_path)?;
+    let mut latest = best.clone();
     let mut buffer: VecDeque<Vec<SelfPlayGame>> = VecDeque::new();
     for generation in 1..=opts.generations {
         let started = std::time::Instant::now();
-        let games = self_play(bots, &best, opts, generation)?;
+        let base = if opts.keep_training { &latest } else { &best };
+        let games = self_play(bots, base, opts, generation)?;
         let decisions: usize = games.iter().map(|g| g.targets.len()).sum();
         let rule = if generation <= opts.keep_pieces {
             " (Exodia bootstrap rule)"
@@ -215,7 +224,7 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
         let all: Vec<&SelfPlayGame> = buffer.iter().flatten().collect();
         let shared = bots.shared.clone();
         let candidate = imitation::train_on(
-            best.clone(),
+            base.clone(),
             all.len(),
             &|i| selfplay::samples(all[i], &shared, opts.hard_targets),
             &opts.train,
@@ -256,9 +265,10 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
             g.games
         );
         if g.passed() {
-            best = candidate;
+            best = candidate.clone();
             save(&best, &best_path)?;
         }
+        latest = candidate;
     }
     Ok(best)
 }

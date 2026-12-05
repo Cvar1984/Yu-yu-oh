@@ -140,5 +140,19 @@ not significant on its own), most of it in the Exodia mirror. Both still trail
 the shipped network, so nothing ships. Reported to the owner before the next
 run.
 
+**Owner's answers (2026-12-05) for run 2:**
+- Warm start: the shipped network's weights with a card table added whose
+  projections start at zero (`Net::with_card_table`, `ygo train
+  --add-cards`), so it starts exactly as strong as the shipped network
+  (`tests/neural.rs` checks the outputs are identical), instead of the
+  imitation bootstrap that started 3.5 to 6.5 points behind.
+- Keep training: each generation plays and trains from the latest candidate
+  (`ygo train --keep-training`), so gains add up; the in-run gate still
+  decides the run's `best.bpk`.
+- Shipping rule: alone against the shipped network alone, fresh seeds, the
+  95% interval above 50% overall and in the 11 non-Exodia mirrors, **and**
+  with search on both sides (600 games, every deck's mirror) a result not
+  clearly below 50% (its 95% interval reaches 50%).
+
 Each step is committed with its numbers here; a step that does not help is
 reported as such before the next starts.

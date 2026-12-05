@@ -114,6 +114,7 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
         decks: std::slice::from_ref(&deck),
         against: std::slice::from_ref(&exodia),
         keep_pieces: 1,
+        keep_training: false,
         out: &out,
         generations: 1,
         games: 2,
@@ -149,4 +150,58 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
         .passed()
     };
     assert!(gate(0.53, 0.022) && !gate(0.52, 0.022) && !gate(0.45, 0.022));
+}
+
+// `keep_training`: with a gate that never promotes (no games), generation 2
+// starts from generation 1 instead of the start, so only its network
+// differs between the two runs; generation 1 and the best are the same.
+#[test]
+fn keep_training_builds_on_the_latest_candidate() {
+    use ygo_cli::train::{self, TrainOptions};
+    let b = bundle();
+    let deck = decks::load_legal(&root().join("data/decks/enemy_e3_removal.json"), &b).unwrap();
+    let search = ygo_ai::mcts::MctsSettings {
+        iterations: 3,
+        ..Default::default()
+    };
+    let start = Net::new(&cpu());
+    let run = |keep_training: bool| {
+        let out = std::env::temp_dir().join(format!(
+            "ygo-cli-keep-{keep_training}-{}",
+            std::process::id()
+        ));
+        let opts = TrainOptions {
+            decks: std::slice::from_ref(&deck),
+            against: &[],
+            keep_pieces: 0,
+            keep_training,
+            out: &out,
+            generations: 2,
+            games: 2,
+            buffer: 1,
+            explore_turns: 2,
+            hard_targets: false,
+            gate_games: 0,
+            search: search.clone(),
+            train: ygo_train::imitation::Options {
+                epochs: 1,
+                batch: 16,
+                holdout: 0,
+                pool: 32,
+                ..Default::default()
+            },
+            seed: 3,
+            threads: 2,
+        };
+        train::run(&bots(), start.clone(), &opts).unwrap();
+        let read = |f: &str| std::fs::read(out.join(f)).unwrap();
+        let files = (read("best.bpk"), read("gen-1.bpk"), read("gen-2.bpk"));
+        std::fs::remove_dir_all(&out).ok();
+        files
+    };
+    let (best, gen1, gen2) = run(false);
+    let (best_k, gen1_k, gen2_k) = run(true);
+    assert_eq!(best, best_k, "nothing was promoted in either run");
+    assert_eq!(gen1, gen1_k, "generation 1 starts from the start in both");
+    assert_ne!(gen2, gen2_k, "generation 2 starts from generation 1");
 }

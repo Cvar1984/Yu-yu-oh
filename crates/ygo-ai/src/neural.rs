@@ -95,6 +95,32 @@ pub struct CardTable {
     action: Linear,
 }
 
+impl CardTable {
+    /// A table for widths `w`; with `silent`, the projections start at
+    /// zero, so the table changes nothing until it is trained.
+    fn new(device: &Device, w: Widths, silent: bool) -> Self {
+        let l = |i, o| {
+            let config = LinearConfig::new(i, o);
+            if silent {
+                config.with_initializer(Initializer::Zeros).init(device)
+            } else {
+                config.init(device)
+            }
+        };
+        Self {
+            // Small vectors at first, so the features lead early on.
+            rows: EmbeddingConfig::new(CARD_ROWS, w.cards)
+                .with_initializer(Initializer::Normal {
+                    mean: 0.0,
+                    std: 0.1,
+                })
+                .init(device),
+            card: l(w.cards, w.card),
+            action: l(ACTION_ROWS * w.cards, w.action),
+        }
+    }
+}
+
 /// A batch of decisions as tensors, padded to the largest one; masks mark
 /// what is real.
 #[derive(Debug, Clone)]
@@ -228,18 +254,23 @@ impl Net {
             act_state: l(w.state, w.action),
             act_out: l(w.action, 1),
             value: l(w.state, 1),
-            cards: (w.cards > 0).then(|| CardTable {
-                // Small vectors at first, so the features lead early on.
-                rows: EmbeddingConfig::new(CARD_ROWS, w.cards)
-                    .with_initializer(Initializer::Normal {
-                        mean: 0.0,
-                        std: 0.1,
-                    })
-                    .init(device),
-                card: l(w.cards, w.card),
-                action: l(ACTION_ROWS * w.cards, w.action),
-            }),
+            cards: (w.cards > 0).then(|| CardTable::new(device, w, false)),
         }
+    }
+
+    /// This network with a card table of `cards` numbers per card whose
+    /// projections start at zero, so it plays exactly as before until
+    /// training moves them (the warm start of Network v2, owner
+    /// 2026-12-05). A network that has a table is returned unchanged.
+    pub fn with_card_table(mut self, device: &Device, cards: usize) -> Self {
+        if self.cards.is_none() {
+            let w = Widths {
+                cards,
+                ..self.widths()
+            };
+            self.cards = Some(CardTable::new(device, w, true));
+        }
+        self
     }
 
     /// The widths of this network's hidden layers.
