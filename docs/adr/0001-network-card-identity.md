@@ -155,11 +155,11 @@ measured gap.
 1. [x] Rows in `encode`, `Widths::CARDS`, `ygo imitate --cards`, tests
    (privacy, the collided pair, order pinned, a file round-trips), in
    `aa872ef`.
-2. [ ] Step 2: imitate the shipped network on all 144 deck pairs (8,640
-   games recorded; training under way). Record agreement, value error, and
-   the result alone against the shipped network.
-3. [ ] Measure the table's cost in play speed (games per second, alone and
-   with search) against the wide network, and record it in
+2. [x] Step 2: imitation of the shipped network on all 144 deck pairs:
+   94.8% held-out agreement, value error 0.758, 46.53% ±1.78 alone against
+   the shipped network (`docs/network-v2-plan.md`).
+3. [x] Measure the table's cost in play speed: about 15% slower a
+   decision on one thread (10% more instructions), recorded in
    `docs/network-v2-plan.md`.
 4. [ ] Step 3: broad self-play and the shipping gate (above 50% overall and
    in the non-Exodia mirrors). Mark this ADR as confirmed, or superseded,

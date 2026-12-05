@@ -75,5 +75,37 @@ Two more lessons from the runs so far:
    the owner's (2026-11-29): in a league, the builder's best deck of each
    style ranks above that style's fixed deck.
 
+## Report
+
+**Step 1** (`aa872ef`): as above. Cost, measured 2026-12-05 on one thread
+(E3 Removal against E4 Big Beatdown, each network on both sides, 200 games,
+two runs): the shipped wide network 2,282 and 2,243 actions/s, the card-table
+network 1,987 and 1,874 (about 15% slower a decision); callgrind over 3 games:
+3.06M instructions an action against 3.37M (10% more). Its games run longer in
+actions (146 against 127 a game, the same 19.3 turns), so games per second fall
+more (18 against 12 to 14).
+
+**Step 2** (2026-12-05): 8,640 games of the shipped network on both sides, 60
+for each of the 144 ordered deck pairs (seeds 7,100,000 + 1,000 per pair,
+`records/v2-bootstrap`, git-ignored, 119 MB), then
+`ygo imitate --cards --epochs 4 --seed 5` from scratch:
+1,046,428 training decisions, 115,721 held out (one game in ten), 34 to 36
+minutes a pass on one core.
+
+| Pass | Loss | Held-out agreement | Value error |
+| --- | --- | --- | --- |
+| before | | 48.0% | 1.000 |
+| 1 | 0.883 | 93.5% | 0.764 |
+| 2 | 0.775 | 94.3% | 0.771 |
+| 3 | 0.759 | 94.4% | 0.840 |
+| 4 | 0.743 | 94.8% | 0.758 |
+
+The result, `checkpoints/v2/imitate-1.bpk` (4,382,720 bytes against the
+wide network's 4,118,020), alone against the shipped network alone, every
+deck's mirror, 250 games a deck on fresh seeds (9,400,000 + 1,000 per deck):
+**46.53% ±1.78** over 3,000 games (42.0% Pyro to 50.0% Dragon; no deck above
+50%). As with the wide bootstrap (47.3% ±2.2 before its self-play), the
+student trails its teacher; self-play is what lifted that one past it.
+
 Each step is committed with its numbers here; a step that does not help is
 reported as such before the next starts.
