@@ -1,13 +1,26 @@
 # M8 plan: the deck builder
 
-Status (2026-12-06): draft, waiting for the owner's answers (end of this
-file). Nothing is built until they are answered. Network v2 shipped first
-(`docs/network-v2-plan.md`), so the builder judges decks with a network
-that knows each card it has played.
+Status (2026-12-07): approved by the owner (answers below). Step 0 done:
+nothing shipped (report below). Network v2
+shipped first (`docs/network-v2-plan.md`), so the builder judges decks with
+a network that knows each card it has played.
 
-Gate (owner, 2026-11-29; `docs/handoff.md`): in a league, the builder's
-best deck of each style ranks above that style's fixed deck. The styles are
-the five themed decks and the six enemy decks.
+Owner's answers (2026-12-07):
+
+- **12 styles:** the five themed decks, the six enemy decks and the Exodia
+  deck.
+- **A rule per style** in a data file (never in code): at least 15 theme
+  monsters for a themed deck, locked signature cards for the others (the
+  five Exodia pieces for Exodia).
+- **No co-evolution in M8:** the shipped network judges every deck.
+- **Run here** in resumable jobs, and a **stricter gate**: each built deck
+  also beats its fixed deck on fresh seeds (95% interval above 50%, 2,000
+  games).
+
+Gate (owner, 2026-11-29, made stricter 2026-12-07): in a league, the
+builder's best deck of each of the 12 styles ranks above that style's fixed
+deck, and beats it head to head on fresh seeds (95% interval above 50%,
+2,000 games).
 
 ## What we know before starting
 
@@ -49,10 +62,9 @@ Each style is its own lane with its own budget, so no style starves. A lane
 starts from its fixed deck (the incumbent) and runs rounds:
 
 1. **Propose.** 16 candidates, each the incumbent with 1 to 3 swaps from
-   the full pool under the ban list, deck rules and the style rule (question
-   2).
+   the full pool under the ban list, deck rules and the style rule.
 2. **Race (successive halving).** Each candidate plays the gauntlet (the
-   shipped decks, each seat in half the games) on the same seeds: 192
+   12 shipped decks, each seat in half the games) on the same seeds: 192
    games. The best 4 play 576 more. This picks a likely winner cheaply, but
    its score is inflated by being the best of 16 (the winner's curse), so it
    is never kept on these games.
@@ -66,7 +78,7 @@ starts from its fixed deck (the incumbent) and runs rounds:
    (clearly worse), which is what most candidates do.
 
 A round costs about 3,072 + 2,304 + up to 4,000 = 9,400 games, about 3.5
-minutes. Twenty rounds for 11 styles is about 13 hours here: one
+minutes. Twenty rounds for 12 styles is about 14 hours here: one
 background job runs at most 2 hours, so the builder saves its state after
 every round and resumes from it. A test checks that a resumed run equals a
 straight run (as `tests/league.rs` does for the league).
@@ -98,10 +110,13 @@ deck the builder writes:
    rows do not change). Then measure the old and new network alone against
    each other on decks that hold unplayed cards (league mutants, 2,000
    games). Ship only if the result is not clearly worse (its interval
-   reaches 50%); otherwise keep the network and note it.
+   reaches 50%); otherwise keep the network and note it. With no
+   co-evolution in M8 these 414 rows are never trained, so this matters
+   more.
 1. **Library** (`ygo-deckbuilder`, no burn). Move `Arena`, `Results`,
    `score` and `mutate` from `ygo_train::league` into it; the league uses
-   them from there. Add the style rule, the race, the paired sequential test,
+   them from there. Add the style rule (`data/styles.json`, read by
+   `ygo-data` like every data file), the race, the paired sequential test,
    the opening-hand odds and the run state with resume. Tests with a random
    arena: legality of every candidate, the style rule holds, the test keeps
    a known better deck and refuses a known worse one, a resumed run equals a
@@ -114,38 +129,44 @@ deck the builder writes:
 3. **Guided proposals, only if needed.** If fewer than 1 round in 10 keeps
    its winner, swap out the cards with the weakest card play stats and
    compare with random proposals on the same budget. Keep the better one.
-4. **The full run.** Every style, the rounds the budget allows (question 4).
-5. **Co-evolution** (question 3).
-6. **The gate.** A league as in M7 with the lineage quota, the built decks
+4. **The full run.** All 12 styles, 20 rounds each, in 2-hour resumable
+   jobs.
+5. **The gate.** A league as in M7 with the lineage quota, the built decks
    added as fixed members of their lineages, 50 generations, plus each
-   built deck against its fixed deck on fresh seeds. Report in this file.
+   built deck against its fixed deck on fresh seeds (2,000 games). Report
+   in this file.
 
 Each step ends with `scripts/check.sh`, a commit and a push; I report the
 numbers before starting the next step.
 
-## Questions for the owner
+## Step 0 report (2026-12-07): untrained rows, nothing shipped
 
-1. **Styles.** The gate names 11 styles (five themed decks, six enemy
-   decks). Your Exodia deck (2026-12-03) came after it. Does the builder
-   also search an Exodia style? (My suggestion: no. Exodia stays a
-   gauntlet opponent and a league member; its swaps are about a fixed set
-   of pieces, which this search does not help with.)
-2. **What keeps a style.** (a) Lineage only, as in the league: a Toon deck
-   may drift away from Toons. (b) A small rule per style in a data file,
-   never in code: at least 15 theme monsters for the themed decks (the
-   deck_theme rule), and a few locked signature cards for each enemy style
-   (for example Toon World for E1, the three Gate Guardian pieces for E6).
-   (My suggestion: b, so "the best deck of each style" still plays that
-   style.)
-3. **Co-evolution** (handoff: score a deck with a policy trained on it). (a)
-   None in M8: the shipped network judges every deck. (b) Once: after the
-   search, self-play on the built and shipped decks (`ygo train --against
-   --keep-training`), shipped only under the shipping rule, then the
-   rankings are checked again. (c) Alternate search and training rounds.
-   (My suggestion: b; c costs many times more.)
-4. **Budget and the gate's margin.** About 3.5 minutes a round: 20 rounds
-   for all 11 styles is about 13 hours here, run in 2-hour resumable jobs.
-   Is that acceptable, or should the long run go to your machine? And
-   M7's lesson says "ranks above" alone can be luck. Should the gate also
-   require the built deck to beat its fixed deck on fresh seeds (95%
-   interval above 50%, 2,000 games)? (My suggestion: yes.)
+Which rows did training move? Adam moves only the rows a training game
+held, so I compared the card tables of run 2's first and last generations
+(`checkpoints/v2/run-2/gen-1.bpk` and `gen-6.bpk`): 123 of the 1,024 rows
+differ. They are exactly row 0 (hidden), the 121 cards of the 12 shipped
+decks and the Sheep Token (made by Scapegoat). The other 901 rows (the 414
+other pool cards, and the 487 rows past the pool) hold their random start
+values.
+
+A copy of the shipped network with those 901 rows set to row 0's vector:
+
+- **Shipped decks:** 200 games of E1 against WATER with seed 31337. The
+  records match the shipped network's action for action (30,538 lines;
+  only the header's bot label differs), as expected since none of their
+  rows changed.
+- **Decks with unplayed cards:** each shipped deck with 8 random swaps to
+  cards no shipped deck holds (the Exodia pieces kept), all legal by
+  `check-deck`. The copy against the shipped network alone, each deck's
+  mirror, fresh seeds: 50.79% ±2.00 (2,400 games, seeds 9,990,000+), then
+  50.56% ±1.63 (3,600 games, seeds 9,970,000+): **50.65% ±1.27 over 6,000
+  games**, no difference either way.
+
+The random rows do not measurably hurt play: the features carry an
+unplayed card. Under the shipping rule a network ships only if it is
+better, so `data/networks/best.bpk` stays. The two helper methods and the
+example program that made the copy were removed again (no use left); the
+numbers above are the record. For the deck builder this means a deck that
+brings in unplayed cards is judged on their features, as the network
+before the card table judged every card.
+
