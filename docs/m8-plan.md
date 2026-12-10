@@ -61,7 +61,9 @@ Measured or read on 2026-12-06:
 ## Design
 
 The search method, the shared seeds and where the code lives are decided
-in `docs/adr/0002-deck-builder-search.md` (proposed 2026-12-10).
+in `docs/adr/0002-deck-builder-search.md` (proposed 2026-12-10). The
+types, files, commands, seeds and failure handling are in
+`docs/m8-design.md` (proposed 2026-12-10).
 
 Each style is its own lane with its own budget, so no style starves. A lane
 starts from its fixed deck (the incumbent) and runs rounds:
