@@ -34,8 +34,10 @@ Measured or read on 2026-12-06:
   interval of ±1.96·√(0.25/n): ±7.1 points at 192 games, ±2.2 at 2,000.
   Comparing two decks measured separately doubles the variance, so 2,000
   games each give ±3.1. One swap in 40 cards moves the score by a few points
-  at most. Step 1 measures how much playing both decks on the same seeds
-  narrows this.
+  at most. Shared seeds narrow this (measured 2026-12-10,
+  `docs/adr/0002-deck-builder-search.md`): a candidate that keeps every
+  card's slot correlates 0.74 to 0.80 with its parent game by game, so a
+  paired comparison has a fifth to a quarter of the variance.
 - **Earlier searches kept luck.** `tools/deck_theme.py` judged each swap on
   180 games. In two of five themes the searched deck scored below its seed
   deck on fresh seeds (handoff, 2026-11-28).
@@ -57,6 +59,9 @@ Measured or read on 2026-12-06:
   is empty.
 
 ## Design
+
+The search method, the shared seeds and where the code lives are decided
+in `docs/adr/0002-deck-builder-search.md` (proposed 2026-12-10).
 
 Each style is its own lane with its own budget, so no style starves. A lane
 starts from its fixed deck (the incumbent) and runs rounds:
@@ -113,9 +118,10 @@ deck the builder writes:
    reaches 50%); otherwise keep the network and note it. With no
    co-evolution in M8 these 414 rows are never trained, so this matters
    more.
-1. **Library** (`ygo-deckbuilder`, no burn). Move `Arena`, `Results`,
-   `score` and `mutate` from `ygo_train::league` into it; the league uses
-   them from there. Add the style rule (`data/styles.json`, read by
+1. **Library** (`ygo-deckbuilder`, no burn; ADR-0002). Move `Arena`,
+   `Results`, `score` and `mutate` from `ygo_train::league` into it; the
+   league uses them from there. `Arena::play_each` gives one outcome per
+   seed, and `mutate` keeps every card's slot. Add the style rule (`data/styles.json`, read by
    `ygo-data` like every data file), the race, the paired sequential test,
    the opening-hand odds and the run state with resume. Tests with a random
    arena: legality of every candidate, the style rule holds, the test keeps
