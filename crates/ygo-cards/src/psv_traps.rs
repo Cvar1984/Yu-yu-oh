@@ -1268,7 +1268,13 @@ fn hats_next(g: &mut Game, ctx: &mut EffectCtx) -> Flow {
     if g.instance(monster).position.is_face_up() {
         g.set_position(monster, Position::FaceDownDefense);
     }
-    let three = [monster, hats[0], hats[1]];
+    // Setting a borrowed monster destroys an Equip Spell that held it
+    // (Snatch Steal), so it may be back with its owner by now: shuffle only
+    // what is still on this player's field.
+    let three: Vec<InstanceId> = [monster, hats[0], hats[1]]
+        .into_iter()
+        .filter(|&c| g.on_field(c) && g.instance(c).controller == ctx.controller)
+        .collect();
     g.shuffle_set_monsters(&three);
     for card in three {
         if !g.stats(card).is_monster() {
