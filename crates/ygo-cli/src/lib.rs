@@ -4,6 +4,7 @@
 
 pub use ygo_play::{bots, decks, describe, session};
 
+pub mod build;
 pub mod league;
 pub mod play;
 pub mod replay;

@@ -2,7 +2,8 @@
 
 Status (2026-12-15): approved by the owner (answers below). Step 0 done:
 nothing shipped (report below). ADR-0002 and `docs/m8-design.md` accepted
-(2026-12-15). Step 1 done (2026-12-15, report below); step 2 next. Network v2
+(2026-12-15). Step 1 done (2026-12-15, report below). Step 2 done with E1 Toon in place
+of WATER (the owner asked for the strongest Toon deck; report below). Network v2
 shipped first (`docs/network-v2-plan.md`), so the builder judges decks with
 a network that knows each card it has played.
 
@@ -147,6 +148,34 @@ deck the builder writes:
 
 Each step ends with `scripts/check.sh`, a commit and a push; I report the
 numbers before starting the next step.
+
+## Step 2 report (2026-12-15): `ygo build-deck` and an E1 Toon run
+
+The owner asked for the strongest Toon deck, so the first run is the E1
+Toon lane instead of WATER: the shipped network on both sides, the default
+settings (16 candidates, race 16 then 48 games per gauntlet deck, 4 looks of
+42, z 2.361), seed 1, 4 threads, `build/toon.json`.
+
+- **Time:** 20 rounds in 70 minutes, 134 to 247 s a round (mean 210 s),
+  inside the design's 3.5 minutes.
+- **Kept:** 4 of 20 (rounds 2, 15, 16, 17), above the 1 in 10 that would
+  call for guided proposals (step 3). 14 rounds went to the last look: most
+  race winners are within 2 points of the current deck. A race winner's
+  score is the best of 16 noisy scores, so it overstates; the confirmation
+  showed gains of −5 to +5 points.
+- **The deck** (`data/built/e1_toon.json`, report `data/built/e1_toon.md`):
+  the 13 locked Toon cards stay; out went Solemn Judgment, Dust Tornado,
+  Swords of Revealing Light, a Trap Hole and a Mystic Tomato; in came
+  Milus Radiant, a 7 Colored Fish, a Blue-Winged Crown, a Mirror Force and
+  a Giant Rat. A beater in the opening hand: 42.7% (from 23.7%).
+- **Fresh seeds** (2,004 games against the 12 shipped decks, the fixed
+  deck on the same seeds): **47.3% ±2.2 against 36.7% ±2.1, +10.6 ±2.3**;
+  better against 11 decks, even against E6. **Head to head, 2,000 games:
+  62.80% ±2.10**, above 50%: the owner's stricter gate holds for this
+  style.
+- Still to measure: the paired correlation for every style (this run gives
+  E1 Toon's: the confirmation's intervals, ±1.7 to ±2.2 points over 2,016
+  paired games, against about ±4 unpaired at 2,000 games a deck).
 
 ## Step 1 report (2026-12-15): the library
 

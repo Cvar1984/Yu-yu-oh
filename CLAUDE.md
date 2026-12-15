@@ -28,7 +28,7 @@ Full spec: `docs/handoff.md` (its dated updates win over older sections). Each m
 | `crates/ygo-cli` | The `ygo` binary | all of the above |
 | `web/play/` | The browser game: the engine in WebAssembly, built by `scripts/build-web.sh` into `web/play/dist/` (git-ignored) | ygo-wasm |
 | `config/rules.toml` | House rules; also names the card, ban list and Token files | |
-| `data/` | Cards, ban list, Tokens, decks, the shipped network (`data/networks/best.bpk`); see `data/README.md` | |
+| `data/` | Cards, ban list, Tokens, decks, styles (`styles.json`), built decks (`built/`), the shipped network (`data/networks/best.bpk`); see `data/README.md` | |
 | `tools/` | `refresh_cards.py` (cards and images), `deck_trim.py` and `deck_theme.py` (network-judged deck building), `ladder.py` (bot ladder), `ship_check.py` (the shipping rule for a new network), `web_*_check.js` (browser checks, Node and Playwright) | |
 | git-ignored | `images/`, `audio/`, `records/` (game records), `build/` (deck builder runs), `checkpoints/` (networks; `owner-2.bpk`, `train/best.bpk` and `wide-shipped.bpk` are the earlier shipped networks, oldest first), `league/` (league files) | |
 
@@ -72,6 +72,9 @@ cargo run --release -p ygo-cli -- train data/decks/*.json [--from <ckpt>] [--out
 cargo run --release -p ygo-cli -- imitate <record dirs> --out <ckpt> [--wide|--cards]   # learn from recorded games
 cargo run --release -p ygo-cli -- league run --generations 50 [--league league/main.json] [--threads 4]
 cargo run --release -p ygo-cli -- league table [--export <dir>]
+cargo run --release -p ygo-cli -- build-deck --state build/<run>.json [--style "E1 Toon"]... [--rounds 20] [--max-minutes 110] [--seed S]
+    # deck builder (M8): resumes the state; a changed setting or seed is refused; log in build/<run>.md
+cargo run --release -p ygo-cli -- build-deck --state build/<run>.json --report <dir> [--report-games 2000]   # built decks + reports
 tools/ladder.py --bot network --opponent random data/decks/enemy_*.json
 tools/deck_theme.py --theme water --out data/decks/owner_water_40.json data/decks/enemy_*.json
 scripts/build-web.sh [--no-images] [--no-audio]   # browser game into web/play/dist (needs: rustup target add wasm32-unknown-unknown)

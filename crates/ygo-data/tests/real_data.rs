@@ -98,6 +98,32 @@ fn every_deck_is_legal() {
 }
 
 #[test]
+fn every_built_deck_is_legal_and_keeps_its_style() {
+    let b = bundle();
+    let styles = ygo_data::Styles::load(&root().join("data/styles.json")).unwrap();
+    let dir = root().join("data/built");
+    let mut built = 0;
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let path = e.unwrap().path();
+        if path.extension().is_none_or(|x| x != "json") {
+            continue;
+        }
+        let d = Deck::load(&path).unwrap();
+        let problems = check_deck(&d, &b.cards, &b.banlist, &b.rules, None);
+        assert!(problems.is_empty(), "{}: {problems:#?}", path.display());
+        // "<style> (built)", by `ygo build-deck --report`.
+        let style = d
+            .name
+            .strip_suffix(" (built)")
+            .expect("a built deck's name");
+        let s = styles.styles.iter().find(|s| s.name == style).unwrap();
+        assert_eq!(s.broken(&d, &b.cards), None, "{}", path.display());
+        built += 1;
+    }
+    assert!(built >= 1);
+}
+
+#[test]
 fn the_sheep_token_loads_outside_the_535_cards() {
     let b = bundle();
     let sheep = b.cards.token(CardId(73915052)).expect("tokens.json loads");

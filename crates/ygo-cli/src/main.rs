@@ -1,12 +1,13 @@
 //! `ygo`: quick access to everything.
 
-use ygo_cli::{bots, decks, league, play, replay, sim, train, tui};
+use ygo_cli::{bots, build, decks, league, play, replay, sim, train, tui};
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use ygo_data::{Bundle, Collection, DataError, Deck, check_deck};
+use ygo_deckbuilder::build::Settings;
 
 #[derive(Parser)]
 #[command(
@@ -173,6 +174,72 @@ enum Command {
     League {
         #[command(subcommand)]
         action: LeagueCommand,
+    },
+    /// The deck builder (M8): searches each style for a stronger deck, a
+    /// swap kept only when games on fresh seeds show it is better; resumes
+    /// a stopped run. With --report, writes the built decks and reports.
+    BuildDeck {
+        /// The run's state; a Markdown log is written beside it.
+        #[arg(long, default_value = "build/m8.json")]
+        state: PathBuf,
+        /// Play only these styles (by name, e.g. "E1 Toon"); all when left out.
+        #[arg(long = "style")]
+        styles: Vec<String>,
+        /// Play until each chosen style has this many rounds.
+        #[arg(long, default_value_t = 20)]
+        rounds: usize,
+        /// Stop between rounds once this many minutes have passed.
+        #[arg(long)]
+        max_minutes: Option<f64>,
+        /// Write the built decks and their reports here instead of playing.
+        #[arg(long)]
+        report: Option<PathBuf>,
+        /// Report games per style, against the gauntlet and head to head.
+        #[arg(long, default_value_t = 2000)]
+        report_games: u32,
+        /// The bot both decks of every game play with.
+        #[arg(long, default_value = "network")]
+        bot: String,
+        /// Games played at once; results do not depend on it.
+        #[arg(long, default_value_t = 4)]
+        threads: usize,
+        /// A game still running after this many turns is a draw.
+        #[arg(long, default_value_t = ygo_engine::GameSetup::DEFAULT_MAX_TURNS)]
+        max_turns: u32,
+        /// For a new run: the styles file (relative to --data-root).
+        #[arg(long = "styles-file", default_value = "data/styles.json")]
+        styles_file: PathBuf,
+        /// The decks directory (relative to --data-root): the gauntlet and
+        /// each style's fixed deck.
+        #[arg(long, default_value = "data/decks")]
+        decks: PathBuf,
+        /// The run's seed (fixed for the run).
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Candidates a round.
+        #[arg(long, default_value_t = Settings::default().candidates)]
+        candidates: usize,
+        /// Each candidate swaps 1 to this many cards.
+        #[arg(long, default_value_t = Settings::default().max_swaps)]
+        max_swaps: usize,
+        /// Games per gauntlet deck in the race's first stage.
+        #[arg(long, default_value_t = Settings::default().race[0])]
+        race_games: u32,
+        /// Games per gauntlet deck in the race's second stage.
+        #[arg(long, default_value_t = Settings::default().race[1])]
+        final_games: u32,
+        /// Candidates in the race's second stage.
+        #[arg(long, default_value_t = Settings::default().finalists)]
+        finalists: usize,
+        /// Games per gauntlet deck in one look of the confirmation.
+        #[arg(long, default_value_t = Settings::default().look_games)]
+        look_games: u32,
+        /// Looks of the confirmation.
+        #[arg(long, default_value_t = Settings::default().looks)]
+        looks: usize,
+        /// The bound of each look.
+        #[arg(long, default_value_t = Settings::default().z)]
+        z: f64,
     },
     /// Play against a bot in a full-screen terminal UI.
     Play {
@@ -453,6 +520,78 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 Ok(true)
             }
         },
+        Command::BuildDeck {
+            state,
+            styles,
+            rounds,
+            max_minutes,
+            report,
+            report_games,
+            bot,
+            threads,
+            max_turns,
+            styles_file,
+            decks,
+            seed,
+            candidates,
+            max_swaps,
+            race_games,
+            final_games,
+            finalists,
+            look_games,
+            looks,
+            z,
+        } => {
+            // Data paths are relative to --data-root, like those in rules.toml.
+            let (styles_file, decks) = (cli.data_root.join(styles_file), cli.data_root.join(decks));
+            let mut bots = bots::Bots::new(&bundle);
+            load_network(&mut bots, &cli.network)?;
+            let arena = league::BotArena {
+                bots: &bots,
+                bot: &bot,
+                threads,
+                max_turns,
+            };
+            if let Some(out) = report {
+                build::report(
+                    &arena,
+                    &bundle,
+                    &bots.shared,
+                    build::ReportOptions {
+                        state,
+                        out,
+                        only: styles,
+                        decks,
+                        games: report_games,
+                    },
+                )?;
+                return Ok(true);
+            }
+            let settings = Settings {
+                candidates,
+                max_swaps,
+                race: [race_games, final_games],
+                finalists,
+                look_games,
+                looks,
+                z,
+            };
+            build::run(
+                &arena,
+                &bundle,
+                build::RunOptions {
+                    state,
+                    styles: styles_file,
+                    decks,
+                    only: styles,
+                    rounds,
+                    max_minutes,
+                    seed,
+                    settings,
+                },
+            )?;
+            Ok(true)
+        }
         Command::Imitate {
             records,
             out,

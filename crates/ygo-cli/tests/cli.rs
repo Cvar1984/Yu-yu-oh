@@ -151,3 +151,96 @@ fn play_and_sim_refuse_a_deck_over_the_ban_list() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn build_deck_runs_resumes_refuses_changed_flags_and_reports() {
+    let dir = std::env::temp_dir().join(format!("ygo-build-deck-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state = dir.join("s.json");
+    let state = state.to_str().unwrap();
+    let small = [
+        "--bot",
+        "random",
+        "--candidates",
+        "3",
+        "--race-games",
+        "2",
+        "--final-games",
+        "2",
+        "--finalists",
+        "2",
+        "--look-games",
+        "2",
+        "--looks",
+        "2",
+    ];
+    let run = |rounds: &str, extra: &[&str]| {
+        let mut args = vec![
+            "build-deck",
+            "--state",
+            state,
+            "--style",
+            "E1 Toon",
+            "--rounds",
+            rounds,
+        ];
+        args.extend_from_slice(extra);
+        ygo_real(&args)
+    };
+    let out = run("1", &small);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.contains("E1 Toon round 1: 3 candidates"), "{stdout}");
+    let out = run("2", &small);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("E1 Toon round 2"), "{stdout}");
+    assert!(
+        !stdout.contains("round 1"),
+        "a resumed run plays on: {stdout}"
+    );
+
+    let mut changed = small.to_vec();
+    changed[3] = "4";
+    let out = run("3", &changed);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("the flags ask for"));
+
+    let mut nope = small.to_vec();
+    nope.extend(["--style", "Nope"]);
+    let out = run("3", &nope);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("unknown style \"Nope\""));
+
+    let report = dir.join("out");
+    let out = ygo_real(&[
+        "build-deck",
+        "--state",
+        state,
+        "--style",
+        "E1 Toon",
+        "--bot",
+        "random",
+        "--report",
+        report.to_str().unwrap(),
+        "--report-games",
+        "24",
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let deck: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(report.join("e1_toon.json")).unwrap())
+            .unwrap();
+    assert_eq!(deck["for"], "owner");
+    let md = std::fs::read_to_string(report.join("e1_toon.md")).unwrap();
+    assert!(
+        md.contains("Head to head") && md.contains("| Opening hand of 5 |"),
+        "{md}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
