@@ -1,7 +1,8 @@
 # M8 plan: the deck builder
 
-Status (2026-12-07): approved by the owner (answers below). Step 0 done:
-nothing shipped (report below). Network v2
+Status (2026-12-15): approved by the owner (answers below). Step 0 done:
+nothing shipped (report below). ADR-0002 and `docs/m8-design.md` accepted
+(2026-12-15); step 1 under way. Network v2
 shipped first (`docs/network-v2-plan.md`), so the builder judges decks with
 a network that knows each card it has played.
 

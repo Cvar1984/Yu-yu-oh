@@ -1,10 +1,10 @@
 # M8 design: the deck builder
 
-Status (2026-12-10): proposed, for the owner's review with ADR-0002. It
-fills in `docs/m8-plan.md` (approved 2026-12-07) and
+Status (2026-12-15): accepted by the owner, with ADR-0002 and the locked
+cards in section 7. It fills in `docs/m8-plan.md` (approved 2026-12-07) and
 `docs/adr/0002-deck-builder-search.md` (the search method, shared seeds and
-where the code lives) down to types, files and commands, so step 1 can be
-built from it. Nothing here is built yet.
+where the code lives) down to types, files and commands. Step 1 builds
+from it.
 
 ## 1. Requirements
 
@@ -328,21 +328,22 @@ With the random arena, no burn:
 - If co-evolution comes back after M8: the round loop stays; a training
   stage would join between rounds.
 
-## 7. Questions for the owner
+## 7. The owner's answers (2026-12-15)
 
-1. **Accept ADR-0002 and this design?**
-2. **Locked cards for each style without a theme.** Starting points, taken
-   from the cards each deck was built around (its notes say "theme cards
-   fixed"):
+1. ADR-0002 and this design are accepted.
+2. The locked cards per style without a theme, as proposed (the cards
+   each deck was built around), each keeping **the deck's current
+   copies**:
 
-   | Style | Locked (at least the deck's current copies) |
+   | Style | Locked |
    | --- | --- |
    | E1 Toon | Toon World, Toon Mermaid, Toon Summoned Skull, Blue-Eyes Toon Dragon, Manga Ryu-Ran |
    | E2 Special Summon | Black Luster Ritual, Black Luster Soldier, Black Illusion Ritual, Relinquished, Turtle Oath, Crab Turtle |
    | E3 Removal | Fissure, Tribute to the Doomed, Nobleman of Crossout, Raigeki Break |
    | E4 Big Beatdown | Blue-Eyes White Dragon, Red-Eyes Black Dragon, Summoned Skull, Axe of Despair, Megamorph |
-   | E5 DARK Plasma | Mystic Plasma Zone, and at least 15 DARK monsters (it holds 21) |
+   | E5 DARK Plasma | Mystic Plasma Zone, and at least 15 DARK monsters |
    | E6 Gate Guardian | Gate Guardian, Sanga of the Thunder, Kazejin, Suijin |
    | Exodia | the five pieces |
 
-   Should the locks keep the deck's current copies, or just 1 of each?
+   The five themed decks keep at least 15 monsters of their Attribute or
+   Type (owner, 2026-12-07).

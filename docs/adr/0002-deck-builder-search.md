@@ -1,6 +1,6 @@
 # ADR-0002: How the deck builder searches, and where it lives
 
-**Status:** Proposed (2026-12-10), for the owner to accept before M8 step 1
+**Status:** Accepted by the owner (2026-12-15)
 **Date:** 2026-12-10
 **Deciders:** the owner
 **Plan:** `docs/m8-plan.md` (approved 2026-12-07), steps 1 and 2
@@ -210,7 +210,7 @@ callers import.
 
 ## Action items
 
-1. [ ] Owner accepts or changes this ADR.
+1. [x] Owner accepts or changes this ADR (accepted 2026-12-15).
 2. [ ] Step 1: move `Arena`, `Results`, `score` and `mutate` into
    `ygo-deckbuilder`; add `Arena::play_each`; make `mutate` slot-stable;
    sort `BotArena`'s games by seed.
