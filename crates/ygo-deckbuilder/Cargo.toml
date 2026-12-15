@@ -10,8 +10,9 @@ ygo-data.workspace = true
 ygo-engine.workspace = true
 rand_core = "0.10"
 rand_chacha = "0.10"
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 ygo-cards.workspace = true
 ygo-engine = { workspace = true, features = ["test-support"] }
-serde_json.workspace = true

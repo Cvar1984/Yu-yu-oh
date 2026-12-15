@@ -15,6 +15,7 @@ use rand_core::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
 use ygo_data::{Bundle, Deck};
 use ygo_deckbuilder::arena::{Arena, Results, score};
+use ygo_deckbuilder::mix;
 use ygo_deckbuilder::slots::mutate;
 
 use crate::glicko::{Rating, TAU};
@@ -139,14 +140,6 @@ pub struct League {
     pub hall: Vec<u32>,
     pub pairs: Vec<Pair>,
     pub notes: Vec<Note>,
-}
-
-/// SplitMix64: seeds from seeds.
-fn mix(x: u64) -> u64 {
-    let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
 }
 
 fn pick(rng: &mut ChaCha8Rng, n: usize) -> usize {

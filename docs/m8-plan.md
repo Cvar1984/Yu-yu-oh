@@ -2,7 +2,7 @@
 
 Status (2026-12-15): approved by the owner (answers below). Step 0 done:
 nothing shipped (report below). ADR-0002 and `docs/m8-design.md` accepted
-(2026-12-15); step 1 under way. Network v2
+(2026-12-15). Step 1 done (2026-12-15, report below); step 2 next. Network v2
 shipped first (`docs/network-v2-plan.md`), so the builder judges decks with
 a network that knows each card it has played.
 
@@ -147,6 +147,41 @@ deck the builder writes:
 
 Each step ends with `scripts/check.sh`, a commit and a push; I report the
 numbers before starting the next step.
+
+## Step 1 report (2026-12-15): the library
+
+`ygo-deckbuilder` holds the search; `ygo-train`'s league uses its `Arena`,
+`mutate` and `mix`. Commits: 1a (`Arena::play_each`, slot-keeping
+`mutate`, games in game order whatever the threads), 1b
+(`data/styles.json`, style-keeping `mutate`), 1c (`race`, `test`, `odds`),
+1d (`build`). Along the way a proptest found an engine bug (Magical Hats on
+a Snatch Stolen monster shuffled cards across players); fixed with a
+rulings test.
+
+- **Styles:** the 12 shipped decks each keep their own rule
+  (`tests/real_data.rs`); a broken file fails with its `DataError`; every
+  mutant keeps its style, and with every card locked no swap is made.
+  A lock means at least the deck's current copies, so a mutant may add a
+  second copy of a locked card and then swap out the first one's slot; the
+  copies hold, the slot may move.
+- **The test:** a 20-point gain over 504 paired games is kept, a 20-point
+  loss refused, no gain waits and is refused at the last look; 2.361 is
+  stricter than one 95% look (a gain 1.96 keeps stays undecided).
+- **Odds,** exact, equal to a count of every hand on a 13-card deck (hands
+  of 0 to 6); E4 Big Beatdown checked by hand: 0.694 for a beater, 0.257
+  for two Tribute monsters. For the shipped decks: beater 0.000 (Exodia)
+  to 0.949 (EARTH); no monster 0.013 to 0.065; two Tribute monsters 0.000
+  to 0.257 (E4).
+- **The run,** with a stand-in arena where each beater is worth 10 points
+  and a game's luck depends only on its seed: in 8 rounds of E3 Removal
+  at the real settings, 6 kept, each adding a beater, each kept at the
+  first look; the 2 winners no better (difference 0) were refused at the
+  last look. With no card worth anything, no round keeps. A run stopped
+  after 3 rounds, saved and resumed equals a straight run of 6.
+- **Still to measure,** in step 2 with the network: how much shared seeds
+  narrow the paired difference for every style and for 3-swap candidates
+  (ADR-0002 measured 2 pairings and 1-swap candidates: correlation 0.74 to
+  0.80).
 
 ## Step 0 report (2026-12-07): untrained rows, nothing shipped
 

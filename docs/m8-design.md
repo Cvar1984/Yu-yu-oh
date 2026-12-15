@@ -139,23 +139,26 @@ Build {
   seed: u64,
   settings: Settings { candidates: 16, max_swaps: 3, race: [16, 48],
                        finalists: 4, look_games: 42, looks: 4, z: 2.361 },
-  gauntlet: [String],            // deck file names, in order
+  gauntlet: [Deck],              // the decks themselves, in order
   lanes: [Lane {
-    style: String,
+    style: Style,                // the style's rule, as loaded
     deck: Deck,                  // the current deck, entries in slot order
     rounds: [Round {
-      swaps: [(slot, out, in)],  // the race winner's swaps
-      race: [f64],               // the finalists' scores
-      looks: [(n, mean, low, high)],
+      candidates: usize,         // proposed; fewer than 2 skips the round
+      swaps: [{ slot, out, in }],  // the race winner's swaps
+      race: [f64],               // the finalists' scores, best first
+      looks: [{ n, mean, low, high }],
       kept: bool,
-      seconds: f64,
     }],
   }],
 }
 ```
 
 The state holds decks and results only, never games, so it stays small
-(about 100 KB after 240 rounds). The run's settings are stored in the
+(about 100 KB after 240 rounds). The gauntlet decks and each style's rule
+are stored whole, not by file name, so a resumed run cannot pick up an
+edited file; a round holds no wall-clock time, so a resumed state equals a
+straight one (the CLI's log reports times). The run's settings are stored in the
 state, so a resumed run cannot silently change them: a flag that differs
 from the stored value is refused.
 
@@ -198,8 +201,9 @@ pub fn opening_odds(deck: &Deck, shared: &Shared, hand: usize) -> Odds; // exact
 // build.rs
 pub struct Build { /* the state above */ }
 impl Build {
-    pub fn new(styles: &Styles, decks: ..., gauntlet: Vec<(String, Deck)>, settings: Settings, seed: u64) -> Self;
-    pub fn run_round(&mut self, arena: &dyn Arena, bundle: &Bundle) -> Result<RoundNote, String>;
+    pub fn new(lanes: Vec<(Style, Deck)>, gauntlet: Vec<Deck>, settings: Settings, seed: u64) -> Result<Self, String>;
+    pub fn next_lane(&self, among: &[usize]) -> Option<usize>;   // fewest rounds, first on a tie
+    pub fn run_round(&mut self, lane: usize, arena: &dyn Arena, bundle: &Bundle) -> Result<&Round, String>;
     pub fn load(path: &Path) -> Result<Self, String>;
     pub fn save(&self, path: &Path) -> Result<(), String>;   // temp file, then rename
 }

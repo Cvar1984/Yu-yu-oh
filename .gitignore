@@ -40,3 +40,6 @@ rustc-ice-*.txt
 
 # League files and logs (M7, ygo league run)
 /league/
+
+# Deck builder run state (M8, ygo build-deck)
+/build/

@@ -30,7 +30,12 @@ pub fn gauntlet_score(
 ) -> Result<f64, String> {
     let mut total = 0.0;
     for (j, opponent) in gauntlet.iter().enumerate() {
-        let r = arena.play(deck, opponent, games, seed + j as u64 * OPPONENT_STRIDE)?;
+        let r = arena.play(
+            deck,
+            opponent,
+            games,
+            seed.wrapping_add(j as u64 * OPPONENT_STRIDE),
+        )?;
         total += score(&r);
     }
     Ok(total / gauntlet.len().max(1) as f64)

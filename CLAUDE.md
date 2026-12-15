@@ -22,7 +22,7 @@ Full spec: `docs/handoff.md` (its dated updates win over older sections). Each m
 | `crates/ygo-cards` | One effect script per non-Normal card | ygo-engine |
 | `crates/ygo-ai` | Bots: the network (`neural`) and the network-guided search (`mcts`), both behind feature `neural`, the random bot; what the network reads (`encode`) | ygo-engine, burn (optional) |
 | `crates/ygo-train` | Training (`imitation`, `selfplay`), the league (`league`, `glicko`) | ygo-ai (neural), ygo-deckbuilder, burn |
-| `crates/ygo-deckbuilder` | Deck search (M8, `docs/m8-design.md`, ADR-0002): `Arena` (games between two decks, one `Outcome` per seed), slot-keeping, style-keeping `mutate` (`data/styles.json`), the `race`, the sequential `test` (Pocock), exact opening-hand `odds`; no burn | ygo-data, ygo-engine |
+| `crates/ygo-deckbuilder` | Deck search (M8, `docs/m8-design.md`, ADR-0002): `Arena` (games between two decks, one `Outcome` per seed), slot-keeping, style-keeping `mutate` (`data/styles.json`), the `race`, the sequential `test` (Pocock), exact opening-hand `odds`, the resumable run (`build`: lanes per style, round-robin, state saved after each round); no burn | ygo-data, ygo-engine |
 | `crates/ygo-play` | A human against a bot without a screen: `PlaySession`, card text (`describe`), bots by name, deck checks | ygo-ai, ygo-cards |
 | `crates/ygo-wasm` | The game for a web page: JSON commands in, JSON views out; WebAssembly exports for `wasm32` only | ygo-play |
 | `crates/ygo-cli` | The `ygo` binary | all of the above |
@@ -30,7 +30,7 @@ Full spec: `docs/handoff.md` (its dated updates win over older sections). Each m
 | `config/rules.toml` | House rules; also names the card, ban list and Token files | |
 | `data/` | Cards, ban list, Tokens, decks, the shipped network (`data/networks/best.bpk`); see `data/README.md` | |
 | `tools/` | `refresh_cards.py` (cards and images), `deck_trim.py` and `deck_theme.py` (network-judged deck building), `ladder.py` (bot ladder), `ship_check.py` (the shipping rule for a new network), `web_*_check.js` (browser checks, Node and Playwright) | |
-| git-ignored | `images/`, `audio/`, `records/` (game records), `checkpoints/` (networks; `owner-2.bpk`, `train/best.bpk` and `wide-shipped.bpk` are the earlier shipped networks, oldest first), `league/` (league files) | |
+| git-ignored | `images/`, `audio/`, `records/` (game records), `build/` (deck builder runs), `checkpoints/` (networks; `owner-2.bpk`, `train/best.bpk` and `wide-shipped.bpk` are the earlier shipped networks, oldest first), `league/` (league files) | |
 
 ## Status
 

@@ -15,7 +15,8 @@ pub enum Verdict {
 }
 
 /// The mean of the differences so far and its interval.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Look {
     pub n: usize,
     pub mean: f64,
