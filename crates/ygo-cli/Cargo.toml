@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 ygo-data.workspace = true
 ygo-engine.workspace = true
+ygo-deckbuilder.workspace = true
 ygo-cards.workspace = true
 ygo-ai.workspace = true
 ygo-play = { workspace = true, features = ["neural"] }

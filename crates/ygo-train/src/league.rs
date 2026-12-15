@@ -13,24 +13,13 @@ use std::path::Path;
 use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
-use ygo_data::{Bundle, CardId, Deck, DeckEntry, SCHEMA_VERSION, check_deck};
+use ygo_data::{Bundle, Deck};
+use ygo_deckbuilder::arena::{Arena, Results, score};
+use ygo_deckbuilder::slots::mutate;
 
 use crate::glicko::{Rating, TAU};
 
 pub const LEAGUE_SCHEMA_VERSION: u32 = 1;
-
-/// Results of games between two decks, indexed by who went first (0: the
-/// first deck), then [first deck wins, second deck wins, halves]. A draw
-/// or a win by deck-out counts a half (owner, 2026-11-22: a deck should win
-/// by playing).
-pub type Results = [[u32; 3]; 2];
-
-/// Plays games between two decks.
-pub trait Arena {
-    /// Plays `games` games of deck `a` against deck `b`, `a` first in the
-    /// even-numbered ones; game `i` uses seed `seed + i`.
-    fn play(&self, a: &Deck, b: &Deck, games: u32, seed: u64) -> Result<Results, String>;
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -162,97 +151,6 @@ fn mix(x: u64) -> u64 {
 
 fn pick(rng: &mut ChaCha8Rng, n: usize) -> usize {
     (rng.next_u64() % n as u64) as usize
-}
-
-/// The first deck's score: wins count 1, halves a half.
-pub fn score(r: &Results) -> f64 {
-    let n: u32 = r.iter().flatten().sum();
-    let won = f64::from(r[0][0] + r[1][0]) + f64::from(r[0][2] + r[1][2]) / 2.0;
-    if n == 0 { 0.5 } else { won / f64::from(n) }
-}
-
-/// Main Deck cards of the pool, in id order.
-fn main_deck_cards(bundle: &Bundle) -> Vec<CardId> {
-    let mut ids: Vec<CardId> = bundle
-        .cards
-        .iter()
-        .filter(|c| !c.card_type.is_extra_deck())
-        .map(|c| c.id)
-        .collect();
-    ids.sort();
-    ids
-}
-
-/// `deck` with `swaps` Main Deck copies replaced: each swap takes out one
-/// copy and puts in another card of the pool (half the time another copy
-/// of a card already in the deck) under the copy limits. `None` if the
-/// result is not legal (cards, ban list, deck rules).
-pub fn mutate(
-    deck: &Deck,
-    name: String,
-    bundle: &Bundle,
-    swaps: usize,
-    rng: &mut ChaCha8Rng,
-) -> Option<Deck> {
-    let pool = main_deck_cards(bundle);
-    let default_limit = bundle.rules.deck.default_copy_limit;
-    let mut main: BTreeMap<CardId, usize> = BTreeMap::new();
-    for e in &deck.main {
-        *main.entry(e.id).or_default() += e.count;
-    }
-    let extra = |id: CardId| {
-        deck.extra
-            .iter()
-            .filter(|e| e.id == id)
-            .map(|e| e.count)
-            .sum::<usize>()
-    };
-    let mut done = 0;
-    for _ in 0..swaps * 50 {
-        if done == swaps {
-            break;
-        }
-        let copies: Vec<CardId> = main
-            .iter()
-            .flat_map(|(&id, &n)| std::iter::repeat_n(id, n))
-            .collect();
-        let out = copies[pick(rng, copies.len())];
-        let inn = if rng.next_u64().is_multiple_of(2) {
-            let present: Vec<CardId> = main.keys().copied().collect();
-            present[pick(rng, present.len())]
-        } else {
-            pool[pick(rng, pool.len())]
-        };
-        if inn == out {
-            continue;
-        }
-        let limit = bundle.banlist.limit_for(inn, default_limit);
-        if main.get(&inn).copied().unwrap_or(0) + extra(inn) + 1 > limit {
-            continue;
-        }
-        *main.get_mut(&out).expect("a copy in the deck") -= 1;
-        if main[&out] == 0 {
-            main.remove(&out);
-        }
-        *main.entry(inn).or_default() += 1;
-        done += 1;
-    }
-    let entry = |id: CardId, count: usize| DeckEntry {
-        id,
-        name: bundle.cards.get(id).map(|c| c.name.clone()),
-        count,
-    };
-    let mutant = Deck {
-        schema_version: SCHEMA_VERSION,
-        name,
-        // Any card of the pool, like the enemy decks.
-        played_by: Some("enemy".to_string()),
-        notes: None,
-        main: main.into_iter().map(|(id, n)| entry(id, n)).collect(),
-        extra: deck.extra.clone(),
-    };
-    let legal = check_deck(&mutant, &bundle.cards, &bundle.banlist, &bundle.rules, None).is_empty();
-    (done == swaps && legal).then_some(mutant)
 }
 
 /// A legal mutant with 1 to 3 swaps (the deck itself if none is found).

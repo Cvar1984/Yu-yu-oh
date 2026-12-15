@@ -8084,6 +8084,7 @@ dependencies = [
  "ygo-ai",
  "ygo-cards",
  "ygo-data",
+ "ygo-deckbuilder",
  "ygo-engine",
  "ygo-play",
  "ygo-train",
@@ -8102,6 +8103,13 @@ dependencies = [
 [[package]]
 name = "ygo-deckbuilder"
 version = "0.1.0"
+dependencies = [
+ "rand_chacha 0.10.0",
+ "rand_core 0.10.1",
+ "serde_json",
+ "ygo-data",
+ "ygo-engine",
+]
 
 [[package]]
 name = "ygo-engine"
@@ -8139,6 +8147,7 @@ dependencies = [
  "ygo-ai",
  "ygo-cards",
  "ygo-data",
+ "ygo-deckbuilder",
  "ygo-engine",
 ]
 

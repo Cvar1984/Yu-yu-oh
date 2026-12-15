@@ -6,3 +6,10 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+ygo-data.workspace = true
+rand_core = "0.10"
+rand_chacha = "0.10"
+
+[dev-dependencies]
+ygo-engine = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true

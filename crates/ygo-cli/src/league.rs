@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use ygo_data::{Bundle, Deck};
-use ygo_engine::{GameResult, WinReason};
-use ygo_train::league::{Arena, League, Note, Results, Settings};
+use ygo_deckbuilder::arena::{Arena, Outcome};
+use ygo_engine::{GameResult, PlayerId, WinReason};
+use ygo_train::league::{League, Note, Settings};
 
 use crate::bots::Bots;
 use crate::decks;
@@ -23,7 +24,7 @@ pub struct BotArena<'a> {
 }
 
 impl Arena for BotArena<'_> {
-    fn play(&self, a: &Deck, b: &Deck, games: u32, seed: u64) -> Result<Results, String> {
+    fn play_each(&self, a: &Deck, b: &Deck, games: u32, seed: u64) -> Result<Vec<Outcome>, String> {
         let opts = SimOptions {
             deck_a: a,
             deck_b: b,
@@ -35,20 +36,28 @@ impl Arena for BotArena<'_> {
             record_dir: None,
             threads: self.threads,
         };
-        let mut r: Results = [[0; 3]; 2];
-        for p in play_games(self.bots, &opts).map_err(|e| e.to_string())? {
-            let slot = match p.result {
-                // A deck-out win counts a half, like a draw.
-                GameResult::Win {
-                    reason: WinReason::DeckOut,
-                    ..
-                }
-                | GameResult::Draw { .. } => 2,
-                GameResult::Win { winner, .. } => winner.index(),
-            };
-            r[p.first.index()][slot] += 1;
-        }
-        Ok(r)
+        let played = play_games(self.bots, &opts).map_err(|e| e.to_string())?;
+        Ok(played
+            .into_iter()
+            .map(|p| Outcome {
+                a_first: p.first == PlayerId(0),
+                halves: match p.result {
+                    // A deck-out win counts a half, like a draw.
+                    GameResult::Win {
+                        reason: WinReason::DeckOut,
+                        ..
+                    }
+                    | GameResult::Draw { .. } => 1,
+                    GameResult::Win { winner, .. } => {
+                        if winner == PlayerId(0) {
+                            2
+                        } else {
+                            0
+                        }
+                    }
+                },
+            })
+            .collect())
     }
 }
 

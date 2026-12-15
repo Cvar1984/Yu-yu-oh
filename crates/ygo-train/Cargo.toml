@@ -9,6 +9,7 @@ description = "Training the neural bot: imitation, self-play, checkpoints"
 [dependencies]
 ygo-data.workspace = true
 ygo-engine.workspace = true
+ygo-deckbuilder.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 ygo-ai = { workspace = true, features = ["neural"] }

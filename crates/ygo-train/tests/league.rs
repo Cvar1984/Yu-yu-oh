@@ -1,52 +1,65 @@
-//! The league (M7) with the random bot: mutants are legal, fixed decks
+//! The league (M7) with the random bot: agents are legal, fixed decks
 //! never change or leave, every lineage keeps a living agent, and a league
 //! stopped and resumed is the same as one run straight through.
 
 use std::sync::Arc;
 
-use rand_chacha::ChaCha8Rng;
-use rand_core::SeedableRng;
 use ygo_ai::{Player, RandomPlayer, play_game};
-use ygo_data::{Bundle, Deck, check_deck};
+use ygo_data::{Deck, check_deck};
+use ygo_deckbuilder::arena::{Arena, Outcome};
 use ygo_engine::testing::{bundle, root, shared_from};
 use ygo_engine::{DeckList, GameResult, GameSetup, PlayerId, Shared, WinReason};
-use ygo_train::league::{Arena, Kind, League, Results, Settings, mutate};
+use ygo_train::league::{Kind, League, Settings};
 
 struct RandomArena {
     shared: Arc<Shared>,
 }
 
-impl Arena for RandomArena {
-    fn play(&self, a: &Deck, b: &Deck, games: u32, seed: u64) -> Result<Results, String> {
-        let mut r: Results = [[0; 3]; 2];
-        for i in 0..games {
+/// Games of the random bot: game `i` on seed `seed + i`, `a` first in the
+/// even-numbered ones.
+fn random_games(
+    shared: &Arc<Shared>,
+    a: &Deck,
+    b: &Deck,
+    games: u32,
+    seed: u64,
+) -> Result<Vec<Outcome>, String> {
+    (0..games)
+        .map(|i| {
             let mut setup = GameSetup::new(
                 [DeckList::from(a), DeckList::from(b)],
                 seed.wrapping_add(u64::from(i)),
             );
-            let first = (i % 2) as u8;
-            setup.first_player = Some(PlayerId(first));
+            setup.first_player = Some(PlayerId((i % 2) as u8));
             let mut pa = RandomPlayer::new(setup.seed ^ 0xA);
             let mut pb = RandomPlayer::new(setup.seed ^ 0xB);
             let mut players: [&mut dyn Player; 2] = [&mut pa, &mut pb];
             let (_, record) = play_game(
-                self.shared.clone(),
+                shared.clone(),
                 &setup,
                 &mut players,
                 ["a".into(), "b".into()],
             )
             .map_err(|e| e.to_string())?;
-            let slot = match record.result.expect("a finished game") {
+            let halves = match record.result.expect("a finished game") {
                 GameResult::Win {
                     reason: WinReason::DeckOut,
                     ..
                 }
-                | GameResult::Draw { .. } => 2,
-                GameResult::Win { winner, .. } => winner.index(),
+                | GameResult::Draw { .. } => 1,
+                GameResult::Win { winner, .. } => 2 * u8::from(winner == PlayerId(0)),
             };
-            r[usize::from(first)][slot] += 1;
-        }
-        Ok(r)
+            Ok(Outcome {
+                a_first: i % 2 == 0,
+                halves,
+            })
+        })
+        .collect()
+}
+
+impl Arena for RandomArena {
+    fn play_each(&self, a: &Deck, b: &Deck, games: u32, seed: u64) -> Result<Vec<Outcome>, String> {
+        random_games(&self.shared, a, b, games, seed)
     }
 }
 
@@ -80,47 +93,8 @@ fn small() -> Settings {
     }
 }
 
-fn legal(deck: &Deck, b: &Bundle) -> bool {
+fn legal(deck: &Deck, b: &ygo_data::Bundle) -> bool {
     check_deck(deck, &b.cards, &b.banlist, &b.rules, None).is_empty()
-}
-
-#[test]
-fn mutants_are_legal_and_change_only_their_swaps() {
-    let b = bundle();
-    let mut rng = ChaCha8Rng::seed_from_u64(7);
-    let mut made = 0;
-    for (_, deck) in shipped() {
-        for swaps in 1..=3 {
-            for _ in 0..10 {
-                let Some(m) = mutate(&deck, "m".into(), &b, swaps, &mut rng) else {
-                    continue;
-                };
-                made += 1;
-                assert!(
-                    legal(&m, &b),
-                    "{:?}",
-                    check_deck(&m, &b.cards, &b.banlist, &b.rules, None)
-                );
-                assert_eq!(m.main_size(), deck.main_size());
-                assert_eq!(m.extra, deck.extra, "the Extra Deck stays");
-                // Copies that differ: at most one out and one in per swap.
-                let (old, new) = (deck.copies(), m.copies());
-                let gone: usize = old
-                    .iter()
-                    .map(|(id, &n)| n.saturating_sub(new.get(id).copied().unwrap_or(0)))
-                    .sum();
-                assert!(
-                    gone >= 1 && gone <= swaps,
-                    "{gone} copies changed for {swaps} swaps"
-                );
-            }
-        }
-    }
-    let tried = shipped().len() * 3 * 10;
-    assert!(
-        made * 10 >= tried * 8,
-        "most mutations succeed: {made} of {tried}"
-    );
 }
 
 #[test]

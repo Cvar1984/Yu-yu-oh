@@ -27,6 +27,8 @@ pub struct SimOptions<'a> {
 
 /// What one game left for the report.
 pub struct Played {
+    /// The game's number: it used seed `seed + index`.
+    pub index: u32,
     pub first: PlayerId,
     pub result: GameResult,
     pub turns: u32,
@@ -118,7 +120,8 @@ pub fn run(bots: &Bots, opts: &SimOptions) -> Result<Tally, Box<dyn std::error::
 }
 
 /// Plays the games without a report: game `i` uses seed `seed + i`, and A
-/// goes first in the even-numbered ones.
+/// goes first in the even-numbered ones. The games come back in game order,
+/// whatever the number of threads.
 pub fn play_games(
     bots: &Bots,
     opts: &SimOptions,
@@ -145,6 +148,7 @@ pub fn play_games(
                 .map_err(|source| DataError::Io { path, source }.to_string())?;
         }
         Ok(Played {
+            index: i,
             first: setup.first_player.unwrap(),
             result: record.result.expect("a played-out game has a result"),
             turns: game.turn(),
@@ -173,6 +177,7 @@ pub fn play_games(
     for played in per_worker {
         games.extend(played?);
     }
+    games.sort_by_key(|p| p.index);
     Ok(games)
 }
 
