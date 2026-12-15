@@ -58,6 +58,8 @@ pub enum DataError {
     DefaultLimitMismatch { banlist: usize, rules: usize },
     #[error("invalid rules: {0}")]
     InvalidRules(String),
+    #[error("style {style:?}: {reason}")]
+    InvalidStyle { style: String, reason: String },
     #[error("invalid bot configuration: {0}")]
     InvalidBotConfig(String),
 }

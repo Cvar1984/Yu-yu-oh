@@ -27,7 +27,7 @@ fn mutants_are_legal_and_change_only_their_swapped_slots() {
     for deck in shipped() {
         for swaps in 1..=3 {
             for _ in 0..10 {
-                let Some(m) = mutate(&deck, "m".into(), &b, swaps, &mut rng) else {
+                let Some(m) = mutate(&deck, "m".into(), &b, None, swaps, &mut rng) else {
                     continue;
                 };
                 made += 1;
@@ -55,10 +55,57 @@ fn a_saved_mutant_keeps_its_slot_order() {
     let b = bundle();
     let mut rng = ChaCha8Rng::seed_from_u64(11);
     let deck = &shipped()[0];
-    let m = mutate(deck, "m".into(), &b, 3, &mut rng).expect("a mutant");
+    let m = mutate(deck, "m".into(), &b, None, 3, &mut rng).expect("a mutant");
     let text = serde_json::to_string(&m).unwrap();
     let back = Deck::parse(&text, std::path::Path::new("mutant")).unwrap();
     assert_eq!(slots(&back), slots(&m));
     // Neighbouring copies share an entry.
     assert!(m.main.windows(2).all(|w| w[0].id != w[1].id));
+}
+
+#[test]
+fn mutants_keep_their_style() {
+    let b = bundle();
+    let styles = ygo_data::Styles::load(&root().join("data/styles.json")).unwrap();
+    let mut rng = ChaCha8Rng::seed_from_u64(5);
+    for style in &styles.styles {
+        let deck = Deck::load(&root().join("data/decks").join(&style.deck)).unwrap();
+        let mut made = 0;
+        for i in 0..30 {
+            let swaps = 1 + i % 3;
+            let Some(m) = mutate(&deck, "m".into(), &b, Some(style), swaps, &mut rng) else {
+                continue;
+            };
+            made += 1;
+            assert!(problems(&m, &b).is_empty(), "{}", style.name);
+            assert_eq!(style.broken(&m, &b.cards), None, "{}", style.name);
+        }
+        assert!(
+            made >= 24,
+            "{}: most mutations succeed, {made} of 30",
+            style.name
+        );
+    }
+}
+
+#[test]
+fn a_swap_that_would_break_the_style_is_not_made() {
+    let b = bundle();
+    let deck = shipped().remove(0);
+    // Every card locked at its current copies: any swap takes one out.
+    let all = ygo_data::Style {
+        name: "all".into(),
+        deck: String::new(),
+        theme: None,
+        locked: deck.main.clone(),
+    };
+    let mut rng = ChaCha8Rng::seed_from_u64(9);
+    for swaps in 1..=3 {
+        assert_eq!(
+            mutate(&deck, "m".into(), &b, Some(&all), swaps, &mut rng),
+            None
+        );
+    }
+    // Without the rule the same deck mutates.
+    assert!(mutate(&deck, "m".into(), &b, None, 1, &mut rng).is_some());
 }

@@ -120,3 +120,74 @@ fn a_token_must_have_its_own_id_and_a_maker_in_the_pool() {
     token.made_by = CardId(2);
     assert!(cards().with_tokens(vec![token]).is_err());
 }
+
+// M8: every shipped deck is one style's fixed deck, and each keeps its own
+// style's rule (`data/styles.json`).
+#[test]
+fn every_shipped_deck_has_a_style_it_keeps() {
+    use ygo_data::Styles;
+    let b = bundle();
+    let styles = Styles::load(&root().join("data/styles.json")).unwrap();
+    styles
+        .validate(&b.cards, &root().join("data/decks"))
+        .unwrap();
+    let mut decks: Vec<String> = std::fs::read_dir(root().join("data/decks"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    decks.sort();
+    let mut styled: Vec<String> = styles.styles.iter().map(|s| s.deck.clone()).collect();
+    styled.sort();
+    assert_eq!(styled, decks, "one style per shipped deck");
+    assert_eq!(styles.styles.len(), 12);
+}
+
+// Each way a style can be wrong fails loudly, naming the style.
+#[test]
+fn a_broken_style_file_is_refused() {
+    use ygo_data::{DataError, Styles};
+    let b = bundle();
+    let decks = root().join("data/decks");
+    let check = |styles: &str| {
+        let text = format!(r#"{{"schema_version": 1, "styles": [{styles}]}}"#);
+        Styles::parse(&text, Path::new("styles.json")).and_then(|s| s.validate(&b.cards, &decks))
+    };
+    let water = r#"{"name": "WATER", "deck": "owner_water_40.json", "theme": {"attribute": "WATER", "min_monsters": 15}}"#;
+    assert!(check(water).is_ok());
+    // The deck holds 21 WATER monsters.
+    let too_many = water.replace("15", "22");
+    assert!(
+        matches!(check(&too_many), Err(DataError::InvalidStyle { ref style, .. }) if style == "WATER")
+    );
+    let both = water.replace(
+        r#""attribute": "WATER""#,
+        r#""attribute": "WATER", "race": "Aqua""#,
+    );
+    assert!(matches!(check(&both), Err(DataError::InvalidStyle { .. })));
+    assert!(matches!(
+        check(&format!("{water}, {water}")),
+        Err(DataError::InvalidStyle { .. })
+    ));
+    let toon = |id: u32, count: usize| {
+        format!(
+            r#"{{"name": "E1", "deck": "enemy_e1_toon.json", "locked": [{{"id": {id}, "count": {count}}}]}}"#
+        )
+    };
+    assert!(check(&toon(15259703, 3)).is_ok(), "3 Toon World");
+    assert!(matches!(
+        check(&toon(15259703, 4)),
+        Err(DataError::InvalidStyle { .. })
+    ));
+    assert!(matches!(
+        check(&toon(15259703, 0)),
+        Err(DataError::InvalidStyle { .. })
+    ));
+    assert!(matches!(
+        check(&toon(1, 1)),
+        Err(DataError::UnknownCard { .. })
+    ));
+    let missing = water.replace("owner_water_40.json", "no_such_deck.json");
+    assert!(matches!(check(&missing), Err(DataError::Io { .. })));
+    let unknown_field = water.replace(r#""name""#, r#""colour": "blue", "name""#);
+    assert!(matches!(check(&unknown_field), Err(DataError::Json { .. })));
+}

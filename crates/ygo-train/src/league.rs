@@ -157,7 +157,7 @@ fn pick(rng: &mut ChaCha8Rng, n: usize) -> usize {
 fn mutant_of(deck: &Deck, name: String, bundle: &Bundle, rng: &mut ChaCha8Rng) -> Deck {
     for _ in 0..20 {
         let swaps = 1 + pick(rng, 3);
-        if let Some(d) = mutate(deck, name.clone(), bundle, swaps, rng) {
+        if let Some(d) = mutate(deck, name.clone(), bundle, None, swaps, rng) {
             return d;
         }
     }
@@ -217,6 +217,7 @@ impl League {
                         &parent.deck,
                         format!("{lineage} #{id}"),
                         bundle,
+                        None,
                         1,
                         &mut rng,
                     )

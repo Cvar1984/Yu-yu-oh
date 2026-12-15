@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use rand_chacha::ChaCha8Rng;
 use rand_core::Rng;
-use ygo_data::{Bundle, CardId, Deck, DeckEntry, SCHEMA_VERSION, check_deck};
+use ygo_data::{Bundle, CardId, Deck, DeckEntry, SCHEMA_VERSION, Style, check_deck};
 
 fn pick(rng: &mut ChaCha8Rng, n: usize) -> usize {
     (rng.next_u64() % n as u64) as usize
@@ -55,12 +55,15 @@ fn entries(slots: &[CardId], bundle: &Bundle) -> Vec<DeckEntry> {
 
 /// `deck` with `swaps` Main Deck slots given another card: half the time
 /// another copy of a card already in the deck, else any Main Deck card of
-/// the pool, under the copy limits. Every other card keeps its slot. `None`
-/// if the result is not legal (cards, ban list, deck rules).
+/// the pool, under the copy limits and, if given, the style's rule (a swap
+/// that would break it is not made). Every other card keeps its slot.
+/// `None` if the result is not legal (cards, ban list, deck rules) or
+/// fewer swaps were found.
 pub fn mutate(
     deck: &Deck,
     name: String,
     bundle: &Bundle,
+    style: Option<&Style>,
     swaps: usize,
     rng: &mut ChaCha8Rng,
 ) -> Option<Deck> {
@@ -76,6 +79,15 @@ pub fn mutate(
             .filter(|e| e.id == id)
             .map(|e| e.count)
             .sum::<usize>()
+    };
+    let build = |main: &[CardId]| Deck {
+        schema_version: SCHEMA_VERSION,
+        name: name.clone(),
+        // Any card of the pool, like the enemy decks.
+        played_by: Some("enemy".to_string()),
+        notes: None,
+        main: entries(main, bundle),
+        extra: deck.extra.clone(),
     };
     let mut done = 0;
     for _ in 0..swaps * 50 {
@@ -103,17 +115,13 @@ pub fn mutate(
             continue;
         }
         main[slot] = inn;
+        if style.is_some_and(|s| s.broken(&build(&main), &bundle.cards).is_some()) {
+            main[slot] = out;
+            continue;
+        }
         done += 1;
     }
-    let mutant = Deck {
-        schema_version: SCHEMA_VERSION,
-        name,
-        // Any card of the pool, like the enemy decks.
-        played_by: Some("enemy".to_string()),
-        notes: None,
-        main: entries(&main, bundle),
-        extra: deck.extra.clone(),
-    };
+    let mutant = build(&main);
     let legal = check_deck(&mutant, &bundle.cards, &bundle.banlist, &bundle.rules, None).is_empty();
     (done == swaps && legal).then_some(mutant)
 }
