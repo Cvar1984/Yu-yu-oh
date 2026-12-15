@@ -9,4 +9,7 @@
 //! arena and the mutations.
 
 pub mod arena;
+pub mod odds;
+pub mod race;
 pub mod slots;
+pub mod test;
