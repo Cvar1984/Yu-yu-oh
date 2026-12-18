@@ -28,7 +28,7 @@ Full spec: `docs/handoff.md` (its dated updates win over older sections). Each m
 | `crates/ygo-cli` | The `ygo` binary | all of the above |
 | `web/play/` | The browser game: the engine in WebAssembly, built by `scripts/build-web.sh` into `web/play/dist/` (git-ignored) | ygo-wasm |
 | `config/rules.toml` | House rules; also names the card, ban list and Token files | |
-| `data/` | Cards, ban list, Tokens, decks, styles (`styles.json`), built decks (`built/`), the shipped network (`data/networks/best.bpk`); see `data/README.md` | |
+| `data/` | Cards, ban list, Tokens, decks, styles (`styles.json`), built decks (`built/`), held-out decks (`bench/`), the shipped network (`data/networks/best.bpk`); see `data/README.md` | |
 | `tools/` | `refresh_cards.py` (cards and images), `deck_trim.py` and `deck_theme.py` (network-judged deck building), `ladder.py` (bot ladder), `ship_check.py` (the shipping rule for a new network), `web_*_check.js` (browser checks, Node and Playwright) | |
 | git-ignored | `images/`, `audio/`, `records/` (game records), `build/` (deck builder runs), `checkpoints/` (networks; `owner-2.bpk`, `train/best.bpk` and `wide-shipped.bpk` are the earlier shipped networks, oldest first), `league/` (league files) | |
 
@@ -41,6 +41,7 @@ Milestones and gates: `docs/handoff.md`. Do not start a milestone before the pre
 - M7 passed (2026-11-28, `docs/m7-plan.md`): the league ran 50 generations unattended (23.5 minutes, 80,280 games); its best decks, all descended from the E5 DARK Plasma deck, score 72.7% ±5.4 against the fixed decks.
 - Since 2026-11-29 the league keeps every style evolving (`lineage_quota`, below).
 - Network v2 shipped (2026-12-05, `docs/network-v2-plan.md`, `docs/adr/0001-network-card-identity.md`): the network also learns a vector per card (`Widths::CARDS`); trained from the shipped weights by self-play over all 144 deck pairings, it beats the network before it alone 54.95% ±1.29 (5,750 games, 54.13% ±1.86 in the non-Exodia mirrors) and with search 52.67% ±4.00.
+- Generalization (2026-12-18, `docs/generalization-plan.md`, CPU only): train the network on random legal decks and mutants of the save slots (`ygo gen-decks`) until it stops improving, judged on held-out decks (`data/bench/`), then build decks with it. Baseline: the shipped network beats random 92.57% ±0.66 on the held-out decks.
 - Next: M8, the deck builder; its gate is judged in a league (see "Still open").
 
 ## Conventions
@@ -69,6 +70,9 @@ cargo run --release -p ygo-cli -- replay <record.jsonl> [--view p0|p1|all] [--tu
 cargo run --release -p ygo-cli -- train data/decks/*.json [--from <ckpt>] [--out checkpoints/train]   # self-play, gated
     # [--against <decks>] pairs decks instead of mirrors; [--keep-pieces N] Exodia bootstrap (docs/exodia-plan.md)
     # [--add-cards] adds a card table that changes nothing until trained; [--keep-training] trains on from the latest candidate
+    # [--patience K] stops after K gates in a row keep the best; a large deck pool is covered over the generations
+cargo run --release -p ygo-cli -- gen-decks --out <dir> --count N [--seed S] [--from <decks> --swaps N] [--size 40 --extra 5] [--name P]
+    # legal decks for training: random from the whole pool under the ban list, or mutants of --from decks
 cargo run --release -p ygo-cli -- imitate <record dirs> --out <ckpt> [--wide|--cards]   # learn from recorded games
 cargo run --release -p ygo-cli -- remap-network --old-cards <old cards.json> --from <net> --out <net>   # after cards change: each card keeps its learned vector
 cargo run --release -p ygo-cli -- league run --generations 50 [--league league/main.json] [--threads 4]

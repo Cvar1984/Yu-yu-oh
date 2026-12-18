@@ -16,6 +16,8 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
+use rand_chacha::ChaCha8Rng;
+use rand_core::{Rng, SeedableRng};
 use ygo_ai::mcts::MctsSettings;
 use ygo_ai::neural::Net;
 use ygo_data::Deck;
@@ -46,6 +48,9 @@ pub struct TrainOptions<'a> {
     /// Train on the search's most visited move instead of its visit shares.
     pub hard_targets: bool,
     pub gate_games: u32,
+    /// Stop after this many gates in a row keep the best; 0 never stops
+    /// early.
+    pub patience: usize,
     pub search: MctsSettings,
     pub train: Options,
     pub seed: u64,
@@ -86,6 +91,48 @@ fn pairs<'a>(decks: &'a [Deck], against: &'a [Deck]) -> Vec<(&'a Deck, &'a Deck)
     }
 }
 
+/// The self-play schedule of a generation: for each game, the index of its
+/// deck pair (of `n`) and who goes first. Pairs come in a seeded order, so
+/// a generation's games spread over the decks instead of taking the first
+/// deck's pairs first, and each generation goes on where the last stopped,
+/// so a pool with more pairs than games a generation is covered over the
+/// generations, each pair equally often. A pair's next game swaps who
+/// goes first; games in a row alternate.
+pub fn schedule(n: usize, games: u32, generation: usize, seed: u64) -> Vec<(usize, PlayerId)> {
+    let mut order: Vec<usize> = (0..n).collect();
+    let mut rng = ChaCha8Rng::seed_from_u64(seed);
+    for i in (1..n).rev() {
+        order.swap(i, (rng.next_u64() % (i as u64 + 1)) as usize);
+    }
+    let n = n as u64;
+    let offset = (generation as u64).saturating_sub(1) * u64::from(games);
+    (0..u64::from(games))
+        .map(|i| {
+            let k = offset + i;
+            (order[(k % n) as usize], PlayerId(((k / n + k) % 2) as u8))
+        })
+        .collect()
+}
+
+/// The gate plays at least this many games per thread on each side of a
+/// pair (fewer keep the threads waiting for one game); with more pairs
+/// than that allows, it plays an evenly spaced subset, the same every
+/// generation, and both sides of each.
+const GATE_GAMES_PER_THREAD: u32 = 2;
+
+pub fn gate_pairs<'a>(
+    pairs: &[(&'a Deck, &'a Deck)],
+    games: u32,
+    threads: usize,
+) -> Vec<(&'a Deck, &'a Deck)> {
+    let per_pair = 2 * GATE_GAMES_PER_THREAD * threads.max(1) as u32;
+    let most = (games / per_pair).max(1) as usize;
+    if pairs.len() <= most {
+        return pairs.to_vec();
+    }
+    (0..most).map(|i| pairs[i * pairs.len() / most]).collect()
+}
+
 /// Plays `games` self-play games with `net`, worker `w` playing games
 /// w, w + threads, ...
 fn self_play(
@@ -95,16 +142,17 @@ fn self_play(
     generation: usize,
 ) -> Result<Vec<SelfPlayGame>, String> {
     let pairs = pairs(opts.decks, opts.against);
-    let n = pairs.len() as u32;
+    let schedule = schedule(pairs.len(), opts.games, generation, opts.seed);
     let keep_pieces = generation <= opts.keep_pieces;
     let play = |i: u32| -> Result<SelfPlayGame, String> {
-        let (a, b) = pairs[(i % n) as usize];
+        let (pair, first) = schedule[i as usize];
+        let (a, b) = pairs[pair];
         let seed = opts
             .seed
             .wrapping_add(generation as u64 * 1_000_000)
             .wrapping_add(u64::from(i));
         let mut setup = GameSetup::new([DeckList::from(a), DeckList::from(b)], seed);
-        setup.first_player = Some(PlayerId(((i / n) % 2) as u8));
+        setup.first_player = Some(first);
         selfplay::play(
             bots.shared.clone(),
             &setup,
@@ -202,6 +250,7 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
     save(&best, &best_path)?;
     let mut latest = best.clone();
     let mut buffer: VecDeque<Vec<SelfPlayGame>> = VecDeque::new();
+    let mut failed = 0;
     for generation in 1..=opts.generations {
         let started = std::time::Instant::now();
         let base = if opts.keep_training { &latest } else { &best };
@@ -248,7 +297,11 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
             bots,
             &path,
             &best_path,
-            &pairs(opts.decks, opts.against),
+            &gate_pairs(
+                &pairs(opts.decks, opts.against),
+                opts.gate_games,
+                opts.threads,
+            ),
             opts.gate_games,
             opts.seed.wrapping_add(generation as u64 * 7_919),
             opts.threads,
@@ -267,8 +320,15 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
         if g.passed() {
             best = candidate.clone();
             save(&best, &best_path)?;
+            failed = 0;
+        } else {
+            failed += 1;
         }
         latest = candidate;
+        if opts.patience > 0 && failed >= opts.patience {
+            println!("stopped: {failed} gates in a row kept the best (--patience)");
+            break;
+        }
     }
     Ok(best)
 }

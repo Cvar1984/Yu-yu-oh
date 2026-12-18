@@ -244,3 +244,57 @@ fn build_deck_runs_resumes_refuses_changed_flags_and_reports() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn gen_decks_writes_legal_seeded_random_decks_and_mutants() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::temp_dir().join(format!("ygo-gen-decks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let out = |sub: &str| dir.join(sub).to_string_lossy().into_owned();
+    for sub in ["a", "b"] {
+        let o = ygo_real(&[
+            "gen-decks",
+            "--out",
+            &out(sub),
+            "--count",
+            "3",
+            "--seed",
+            "9",
+        ]);
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    }
+    let slot3 = root.join("data/decks/owner_slot3_40.json");
+    let o = ygo_real(&[
+        "gen-decks",
+        "--out",
+        &out("m"),
+        "--count",
+        "2",
+        "--from",
+        &slot3.to_string_lossy(),
+        "--swaps",
+        "6",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    for file in [
+        "a/random-000.json",
+        "a/random-002.json",
+        "m/owner_slot3_40-001.json",
+    ] {
+        let path = dir.join(file);
+        let o = ygo_real(&["check-deck", &path.to_string_lossy()]);
+        assert!(
+            o.status.success(),
+            "{file}: {}",
+            String::from_utf8_lossy(&o.stdout)
+        );
+    }
+    let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
+    assert_eq!(
+        read("a/random-001.json"),
+        read("b/random-001.json"),
+        "seeded"
+    );
+    assert_ne!(read("a/random-000.json"), read("a/random-001.json"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

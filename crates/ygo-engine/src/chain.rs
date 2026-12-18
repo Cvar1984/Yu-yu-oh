@@ -666,10 +666,12 @@ impl Game {
         let window = Window { kind, events };
         // With no chain, speed 1 is left to `fast_effect_allowed` (Standby Spells).
         // Between a summon's declaration and its success only Counter Traps
-        // (speed 3) may start a chain.
+        // (speed 3) may start a chain, also after a chain there resolved
+        // without negating the summon.
         let min_speed = match (self.chain.last(), kind) {
             (Some(l), _) => l.speed,
             (None, WindowKind::SummonDeclared) => 3,
+            (None, WindowKind::AfterChain) if self.pending_summon().is_some() => 3,
             (None, _) => 1,
         };
         // Every window of the Damage Step counts, chain windows included:

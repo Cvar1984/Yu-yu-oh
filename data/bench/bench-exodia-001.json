@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "name": "bench-exodia-001",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 8124921,
+      "name": "Right Leg of the Forbidden One",
+      "count": 1
+    },
+    {
+      "id": 44519536,
+      "name": "Left Leg of the Forbidden One",
+      "count": 1
+    },
+    {
+      "id": 55875323,
+      "name": "Electric Lizard",
+      "count": 1
+    },
+    {
+      "id": 7902349,
+      "name": "Left Arm of the Forbidden One",
+      "count": 1
+    },
+    {
+      "id": 31560081,
+      "name": "Magician of Faith",
+      "count": 1
+    },
+    {
+      "id": 81057959,
+      "name": "D. Human",
+      "count": 1
+    },
+    {
+      "id": 31560081,
+      "name": "Magician of Faith",
+      "count": 1
+    },
+    {
+      "id": 93920745,
+      "name": "Penguin Soldier",
+      "count": 1
+    },
+    {
+      "id": 28933734,
+      "name": "Mask of Darkness",
+      "count": 2
+    },
+    {
+      "id": 43641473,
+      "name": "Tailor of the Fickle",
+      "count": 1
+    },
+    {
+      "id": 26202165,
+      "name": "Sangan",
+      "count": 1
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 53129443,
+      "name": "Dark Hole",
+      "count": 1
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 72302403,
+      "name": "Swords of Revealing Light",
+      "count": 1
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 55144522,
+      "name": "Pot of Greed",
+      "count": 1
+    },
+    {
+      "id": 70368879,
+      "name": "Upstart Goblin",
+      "count": 1
+    },
+    {
+      "id": 43641473,
+      "name": "Tailor of the Fickle",
+      "count": 1
+    },
+    {
+      "id": 44656491,
+      "name": "Messenger of Peace",
+      "count": 2
+    },
+    {
+      "id": 85742772,
+      "name": "Gravity Bind",
+      "count": 1
+    },
+    {
+      "id": 43641473,
+      "name": "Tailor of the Fickle",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 2
+    },
+    {
+      "id": 70828912,
+      "name": "Premature Burial",
+      "count": 1
+    },
+    {
+      "id": 43711255,
+      "name": "Prohibition",
+      "count": 2
+    },
+    {
+      "id": 41420027,
+      "name": "Solemn Judgment",
+      "count": 1
+    },
+    {
+      "id": 77414722,
+      "name": "Magic Jammer",
+      "count": 2
+    },
+    {
+      "id": 23615409,
+      "name": "Insect Barrier",
+      "count": 1
+    },
+    {
+      "id": 36280194,
+      "name": "Backup Soldier",
+      "count": 1
+    },
+    {
+      "id": 45778932,
+      "name": "Rising Air Current",
+      "count": 1
+    },
+    {
+      "id": 83968380,
+      "name": "Jar of Greed",
+      "count": 2
+    },
+    {
+      "id": 97077563,
+      "name": "Call of the Haunted",
+      "count": 1
+    },
+    {
+      "id": 29380133,
+      "name": "Yado Karu",
+      "count": 1
+    },
+    {
+      "id": 85742772,
+      "name": "Gravity Bind",
+      "count": 1
+    }
+  ],
+  "extra": [
+    {
+      "id": 54752875,
+      "name": "Twin-Headed Thunder Dragon",
+      "count": 1
+    }
+  ]
+}

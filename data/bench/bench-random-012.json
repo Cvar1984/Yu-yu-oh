@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-012",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 1557499,
+      "name": "Silver Bow and Arrow",
+      "count": 2
+    },
+    {
+      "id": 3134241,
+      "name": "Flying Kamakiri #2",
+      "count": 3
+    },
+    {
+      "id": 9786492,
+      "name": "White Dragon Ritual",
+      "count": 2
+    },
+    {
+      "id": 12470447,
+      "name": "Curse of Fiend",
+      "count": 3
+    },
+    {
+      "id": 24094653,
+      "name": "Polymerization",
+      "count": 3
+    },
+    {
+      "id": 33066139,
+      "name": "Reaper of the Cards",
+      "count": 3
+    },
+    {
+      "id": 35346968,
+      "name": "Solemn Wishes",
+      "count": 2
+    },
+    {
+      "id": 41426869,
+      "name": "Black Illusion Ritual",
+      "count": 3
+    },
+    {
+      "id": 43434803,
+      "name": "The Shallow Grave",
+      "count": 3
+    },
+    {
+      "id": 43711255,
+      "name": "Prohibition",
+      "count": 3
+    },
+    {
+      "id": 45778932,
+      "name": "Rising Air Current",
+      "count": 2
+    },
+    {
+      "id": 51482758,
+      "name": "Remove Trap",
+      "count": 1
+    },
+    {
+      "id": 53153481,
+      "name": "Armaill",
+      "count": 3
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 1
+    },
+    {
+      "id": 66788016,
+      "name": "Fissure",
+      "count": 2
+    },
+    {
+      "id": 79870141,
+      "name": "Mad Sword Beast",
+      "count": 1
+    },
+    {
+      "id": 87511987,
+      "name": "Spikebot",
+      "count": 3
+    }
+  ],
+  "extra": [
+    {
+      "id": 9293977,
+      "name": "Metal Dragon",
+      "count": 1
+    },
+    {
+      "id": 9653271,
+      "name": "Kaminari Attack",
+      "count": 1
+    },
+    {
+      "id": 17881964,
+      "name": "Darkfire Dragon",
+      "count": 1
+    },
+    {
+      "id": 58528964,
+      "name": "Flame Ghost",
+      "count": 1
+    },
+    {
+      "id": 74703140,
+      "name": "Punished Eagle",
+      "count": 1
+    }
+  ]
+}

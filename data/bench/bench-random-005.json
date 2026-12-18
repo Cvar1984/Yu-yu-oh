@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-005",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 2130625,
+      "name": "Numinous Healer",
+      "count": 3
+    },
+    {
+      "id": 3819470,
+      "name": "Seven Tools of the Bandit",
+      "count": 2
+    },
+    {
+      "id": 7902349,
+      "name": "Left Arm of the Forbidden One",
+      "count": 1
+    },
+    {
+      "id": 8124921,
+      "name": "Right Leg of the Forbidden One",
+      "count": 1
+    },
+    {
+      "id": 12470447,
+      "name": "Curse of Fiend",
+      "count": 1
+    },
+    {
+      "id": 15303296,
+      "name": "Ryu-Kishin",
+      "count": 3
+    },
+    {
+      "id": 19523799,
+      "name": "Ookazi",
+      "count": 1
+    },
+    {
+      "id": 22046459,
+      "name": "Megamorph",
+      "count": 3
+    },
+    {
+      "id": 34442949,
+      "name": "Mechanical Snail",
+      "count": 3
+    },
+    {
+      "id": 40826495,
+      "name": "Dissolverock",
+      "count": 2
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 46474915,
+      "name": "Magical Ghost",
+      "count": 2
+    },
+    {
+      "id": 53129443,
+      "name": "Dark Hole",
+      "count": 1
+    },
+    {
+      "id": 55784832,
+      "name": "Morinphen",
+      "count": 1
+    },
+    {
+      "id": 62340868,
+      "name": "Kazejin",
+      "count": 1
+    },
+    {
+      "id": 67724379,
+      "name": "Koumori Dragon",
+      "count": 1
+    },
+    {
+      "id": 70344351,
+      "name": "Riryoku Field",
+      "count": 2
+    },
+    {
+      "id": 72842870,
+      "name": "Tyhone",
+      "count": 2
+    },
+    {
+      "id": 77007920,
+      "name": "Laser Cannon Armor",
+      "count": 3
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 83994646,
+      "name": "4-Starred Ladybug of Doom",
+      "count": 2
+    },
+    {
+      "id": 85742772,
+      "name": "Gravity Bind",
+      "count": 2
+    },
+    {
+      "id": 88279736,
+      "name": "Robbin' Goblin",
+      "count": 1
+    }
+  ],
+  "extra": [
+    {
+      "id": 17881964,
+      "name": "Darkfire Dragon",
+      "count": 1
+    },
+    {
+      "id": 51828629,
+      "name": "Giltia the D. Knight",
+      "count": 1
+    },
+    {
+      "id": 54541900,
+      "name": "Karbonala Warrior",
+      "count": 1
+    },
+    {
+      "id": 70681994,
+      "name": "Dragoness the Wicked Knight",
+      "count": 1
+    },
+    {
+      "id": 95952802,
+      "name": "Flower Wolf",
+      "count": 1
+    }
+  ]
+}

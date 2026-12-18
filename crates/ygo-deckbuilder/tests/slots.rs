@@ -1,9 +1,10 @@
-//! Mutants are legal and keep every card they do not swap in its slot.
+//! Mutants are legal and keep every card they do not swap in its slot;
+//! random decks are legal and differ by seed.
 
 use rand_chacha::ChaCha8Rng;
 use rand_core::SeedableRng;
 use ygo_data::{Bundle, Deck, check_deck};
-use ygo_deckbuilder::slots::{mutate, slots};
+use ygo_deckbuilder::slots::{mutate, random_deck, slots};
 use ygo_engine::testing::{bundle, pool_deck, root};
 
 /// The shipped Exodia deck and three decks made from the pool.
@@ -107,4 +108,41 @@ fn a_swap_that_would_break_the_style_is_not_made() {
     }
     // Without the rule the same deck mutates.
     assert!(mutate(&deck, "m".into(), &b, None, 1, &mut rng).is_some());
+}
+
+#[test]
+fn random_decks_are_legal_seeded_and_hold_repeated_cards() {
+    let b = bundle();
+    let make = |seed: u64| {
+        let mut rng = ChaCha8Rng::seed_from_u64(seed);
+        random_deck(format!("r{seed}"), &b, 40, 5, &mut rng).expect("a legal deck")
+    };
+    let mut repeated = 0;
+    for seed in 0..50 {
+        let d = make(seed);
+        assert!(problems(&d, &b).is_empty(), "{:?}", problems(&d, &b));
+        assert_eq!(slots(&d).len(), 40);
+        assert_eq!(d.extra.iter().map(|e| e.count).sum::<usize>(), 5);
+        assert!(d.extra.iter().all(|e| e.count == 1));
+        repeated += usize::from(d.main.iter().any(|e| e.count > 1));
+        assert_eq!(
+            slots(&make(seed)),
+            slots(&d),
+            "the same seed, the same deck"
+        );
+    }
+    assert!(
+        repeated >= 45,
+        "most decks hold a card twice or more: {repeated} of 50"
+    );
+    assert_ne!(slots(&make(1)), slots(&make(2)));
+}
+
+#[test]
+fn a_random_deck_outside_the_deck_rules_is_refused() {
+    let b = bundle();
+    let mut rng = ChaCha8Rng::seed_from_u64(3);
+    assert!(random_deck("small".into(), &b, 39, 0, &mut rng).is_none());
+    let big = random_deck("big".into(), &b, 60, 15, &mut rng).expect("60 and 15 are legal");
+    assert_eq!(slots(&big).len(), 60);
 }

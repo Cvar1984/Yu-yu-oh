@@ -407,3 +407,7 @@ The owner sent their in-game card list (All, "536/536 owned", 34 pages of 16), t
 ## Update 2026-12-18: the owner's save slots
 
 The owner is sending the decks of their in-game save slots (screenshots of the game's deck editor; every card read, the Monster, Spell and Trap totals match the game's). Slot 1 is their Exodia deck and replaces the 2026-12-03 version in `owner_exodia_40.json` (the notes list what changed); slot 3 is `owner_slot3_40.json`, with a style "Slot 3" that keeps no rule until the owner gives one. Both are legal under the game's limits. The shipped network on both sides, 1,000 games (seed 525000): slot 1 wins 8.2% ±1.7 against slot 3. The network against random in each mirror, 400 games (seed 525500): 98.8% ±1.1 (slot 1), 99.2% ±0.8 (slot 3).
+
+## Update 2026-12-18: a network for any deck (owner)
+
+The owner wants a bot that finds good card combinations for any type of deck, starting with a network trained until it plays any deck well (CPU only for now). `docs/generalization-plan.md` holds the plan and results: `ygo gen-decks` (random legal decks and mutants), held-out decks in `data/bench/`, `ygo train` covering a large deck pool over the generations with `--patience`. The baseline: the shipped network beats random 92.57% ±0.66 on the held-out decks. The new decks found an engine bug, fixed: after a chain inside a summon's negation window resolved without negating it, a speed-2 card could start a chain before the summon succeeded.

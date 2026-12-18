@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-003",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 473469,
+      "name": "Driving Snow",
+      "count": 3
+    },
+    {
+      "id": 10189126,
+      "name": "Masked Sorcerer",
+      "count": 2
+    },
+    {
+      "id": 12472242,
+      "name": "Leghul",
+      "count": 3
+    },
+    {
+      "id": 15025844,
+      "name": "Mystical Elf",
+      "count": 3
+    },
+    {
+      "id": 25955164,
+      "name": "Sanga of the Thunder",
+      "count": 3
+    },
+    {
+      "id": 28279543,
+      "name": "Curse of Dragon",
+      "count": 3
+    },
+    {
+      "id": 31122091,
+      "name": "Gyakutenno Megami",
+      "count": 2
+    },
+    {
+      "id": 41426869,
+      "name": "Black Illusion Ritual",
+      "count": 3
+    },
+    {
+      "id": 46461247,
+      "name": "Trap Master",
+      "count": 3
+    },
+    {
+      "id": 46534755,
+      "name": "Fire Kraken",
+      "count": 1
+    },
+    {
+      "id": 62867251,
+      "name": "Light of Intervention",
+      "count": 3
+    },
+    {
+      "id": 77007920,
+      "name": "Laser Cannon Armor",
+      "count": 1
+    },
+    {
+      "id": 78193831,
+      "name": "Buster Blader",
+      "count": 2
+    },
+    {
+      "id": 91842653,
+      "name": "Toon Summoned Skull",
+      "count": 2
+    },
+    {
+      "id": 93013676,
+      "name": "Maha Vailo",
+      "count": 1
+    },
+    {
+      "id": 95051344,
+      "name": "Eternal Rest",
+      "count": 2
+    },
+    {
+      "id": 96851799,
+      "name": "Hinotama Soul",
+      "count": 3
+    }
+  ],
+  "extra": [
+    {
+      "id": 2504891,
+      "name": "Skull Knight",
+      "count": 1
+    },
+    {
+      "id": 9293977,
+      "name": "Metal Dragon",
+      "count": 1
+    },
+    {
+      "id": 25655502,
+      "name": "Bickuribox",
+      "count": 1
+    },
+    {
+      "id": 28593363,
+      "name": "Deepsea Shark",
+      "count": 1
+    },
+    {
+      "id": 37421579,
+      "name": "Charubin the Fire Knight",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-007",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 473469,
+      "name": "Driving Snow",
+      "count": 3
+    },
+    {
+      "id": 1435851,
+      "name": "Dragon Treasure",
+      "count": 2
+    },
+    {
+      "id": 4031928,
+      "name": "Change of Heart",
+      "count": 1
+    },
+    {
+      "id": 5053103,
+      "name": "Battle Ox",
+      "count": 2
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 14141448,
+      "name": "Great Moth",
+      "count": 2
+    },
+    {
+      "id": 16768387,
+      "name": "Big Eye",
+      "count": 2
+    },
+    {
+      "id": 19613556,
+      "name": "Heavy Storm",
+      "count": 2
+    },
+    {
+      "id": 23424603,
+      "name": "Wasteland",
+      "count": 3
+    },
+    {
+      "id": 37580756,
+      "name": "Michizure",
+      "count": 3
+    },
+    {
+      "id": 43500484,
+      "name": "Darkworld Thorns",
+      "count": 2
+    },
+    {
+      "id": 45778932,
+      "name": "Rising Air Current",
+      "count": 3
+    },
+    {
+      "id": 58192742,
+      "name": "Petit Moth",
+      "count": 1
+    },
+    {
+      "id": 58551308,
+      "name": "Spear Cretin",
+      "count": 2
+    },
+    {
+      "id": 62867251,
+      "name": "Light of Intervention",
+      "count": 3
+    },
+    {
+      "id": 63308047,
+      "name": "Terra the Terrible",
+      "count": 2
+    },
+    {
+      "id": 67532912,
+      "name": "Science Soldier",
+      "count": 1
+    },
+    {
+      "id": 72302403,
+      "name": "Swords of Revealing Light",
+      "count": 1
+    },
+    {
+      "id": 78423643,
+      "name": "Three-Headed Geedo",
+      "count": 1
+    },
+    {
+      "id": 88819587,
+      "name": "Baby Dragon",
+      "count": 3
+    }
+  ],
+  "extra": [
+    {
+      "id": 9653271,
+      "name": "Kaminari Attack",
+      "count": 1
+    },
+    {
+      "id": 19066538,
+      "name": "Roaring Ocean Snake",
+      "count": 1
+    },
+    {
+      "id": 28593363,
+      "name": "Deepsea Shark",
+      "count": 1
+    },
+    {
+      "id": 37421579,
+      "name": "Charubin the Fire Knight",
+      "count": 1
+    },
+    {
+      "id": 94905343,
+      "name": "Rabid Horseman",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-014",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 10202894,
+      "name": "Skull Red Bird",
+      "count": 3
+    },
+    {
+      "id": 11761845,
+      "name": "Beast of Talwar",
+      "count": 3
+    },
+    {
+      "id": 12470447,
+      "name": "Curse of Fiend",
+      "count": 2
+    },
+    {
+      "id": 15303296,
+      "name": "Ryu-Kishin",
+      "count": 2
+    },
+    {
+      "id": 22567609,
+      "name": "Nimble Momonga",
+      "count": 1
+    },
+    {
+      "id": 23401839,
+      "name": "Senju of the Thousand Hands",
+      "count": 3
+    },
+    {
+      "id": 24128274,
+      "name": "Deepsea Warrior",
+      "count": 1
+    },
+    {
+      "id": 25109950,
+      "name": "The Little Swordsman of Aile",
+      "count": 2
+    },
+    {
+      "id": 25955164,
+      "name": "Sanga of the Thunder",
+      "count": 3
+    },
+    {
+      "id": 36607978,
+      "name": "Mystical Moon",
+      "count": 2
+    },
+    {
+      "id": 40240595,
+      "name": "Cocoon of Evolution",
+      "count": 2
+    },
+    {
+      "id": 40619825,
+      "name": "Axe of Despair",
+      "count": 3
+    },
+    {
+      "id": 60082869,
+      "name": "Dust Tornado",
+      "count": 1
+    },
+    {
+      "id": 61705417,
+      "name": "Graverobber",
+      "count": 2
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 1
+    },
+    {
+      "id": 80141480,
+      "name": "Hunter Spider",
+      "count": 3
+    },
+    {
+      "id": 93013676,
+      "name": "Maha Vailo",
+      "count": 3
+    },
+    {
+      "id": 96965364,
+      "name": "Insect Imitation",
+      "count": 3
+    }
+  ],
+  "extra": [
+    {
+      "id": 15237615,
+      "name": "Empress Judge",
+      "count": 1
+    },
+    {
+      "id": 25655502,
+      "name": "Bickuribox",
+      "count": 1
+    },
+    {
+      "id": 28593363,
+      "name": "Deepsea Shark",
+      "count": 1
+    },
+    {
+      "id": 66889139,
+      "name": "Gaia the Dragon Champion",
+      "count": 1
+    },
+    {
+      "id": 95952802,
+      "name": "Flower Wolf",
+      "count": 1
+    }
+  ]
+}

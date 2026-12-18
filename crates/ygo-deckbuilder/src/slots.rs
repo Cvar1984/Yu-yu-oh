@@ -125,3 +125,53 @@ pub fn mutate(
     let legal = check_deck(&mutant, &bundle.cards, &bundle.banlist, &bundle.rules, None).is_empty();
     (done == swaps && legal).then_some(mutant)
 }
+
+/// A random legal deck of `size` Main Deck cards and `extra` Extra Deck
+/// cards from the whole pool under the ban list: each draw is a card the
+/// deck may still hold, taken in 1 to its remaining copies (so decks hold
+/// pairs and triples like built decks, not only single copies). Training
+/// on such decks teaches the network cards it never met in a built deck.
+/// `None` if the result fails the deck check (`size` outside the deck
+/// rules).
+pub fn random_deck(
+    name: String,
+    bundle: &Bundle,
+    size: usize,
+    extra: usize,
+    rng: &mut ChaCha8Rng,
+) -> Option<Deck> {
+    let default_limit = bundle.rules.deck.default_copy_limit;
+    let limit = |id: CardId| bundle.banlist.limit_for(id, default_limit);
+    let mut main: Vec<CardId> = Vec::with_capacity(size);
+    let mut pool = main_deck_cards(bundle);
+    while main.len() < size && !pool.is_empty() {
+        let id = pool.swap_remove(pick(rng, pool.len()));
+        let room = limit(id).min(size - main.len());
+        if room > 0 {
+            main.extend(std::iter::repeat_n(id, 1 + pick(rng, room)));
+        }
+    }
+    main.sort();
+    let mut fusions: Vec<CardId> = bundle
+        .cards
+        .iter()
+        .filter(|c| c.card_type.is_extra_deck() && limit(c.id) > 0)
+        .map(|c| c.id)
+        .collect();
+    fusions.sort();
+    let mut extras: Vec<CardId> = (0..extra.min(fusions.len()))
+        .map(|_| fusions.swap_remove(pick(rng, fusions.len())))
+        .collect();
+    extras.sort();
+    let deck = Deck {
+        schema_version: SCHEMA_VERSION,
+        name,
+        // Any card of the pool, like the enemy decks.
+        played_by: Some("enemy".to_string()),
+        notes: None,
+        main: entries(&main, bundle),
+        extra: entries(&extras, bundle),
+    };
+    let legal = check_deck(&deck, &bundle.cards, &bundle.banlist, &bundle.rules, None).is_empty();
+    legal.then_some(deck)
+}

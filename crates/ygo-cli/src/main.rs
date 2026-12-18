@@ -154,6 +154,10 @@ enum Command {
         /// Games of candidate against best (the gate).
         #[arg(long, default_value_t = 2000)]
         gate_games: u32,
+        /// Stop after this many gates in a row keep the best (0: run every
+        /// generation).
+        #[arg(long, default_value_t = 0)]
+        patience: usize,
         #[arg(long, default_value_t = 2)]
         epochs: usize,
         #[arg(long, default_value_t = 128)]
@@ -168,6 +172,34 @@ enum Command {
         threads: usize,
         #[command(flatten)]
         search: SearchArgs,
+    },
+    /// Write legal decks for training: random decks from the whole pool
+    /// under the ban list, or with `--from` mutants of the given decks
+    /// (each `--swaps` Main Deck cards changed), taken in turn.
+    GenDecks {
+        /// Directory for the decks, `<name>-<n>.json`.
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value_t = 20)]
+        count: usize,
+        /// Make mutants of these decks instead of random decks.
+        #[arg(long, num_args = 1..)]
+        from: Vec<PathBuf>,
+        /// Main Deck cards each mutant changes.
+        #[arg(long, default_value_t = 10)]
+        swaps: usize,
+        /// Main Deck size of a random deck.
+        #[arg(long, default_value_t = 40)]
+        size: usize,
+        /// Extra Deck cards of a random deck.
+        #[arg(long, default_value_t = 5)]
+        extra: usize,
+        /// File and deck name prefix [default: `random`, or the --from
+        /// deck's file name].
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
     },
     /// Moves a network's learned card vectors to the current card pool
     /// after cards were added or removed: each card keeps its own vector,
@@ -485,6 +517,45 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             )?;
             Ok(true)
         }
+        Command::GenDecks {
+            out,
+            count,
+            from,
+            swaps,
+            size,
+            extra,
+            name,
+            seed,
+        } => {
+            use rand_chacha::ChaCha8Rng;
+            use rand_core::SeedableRng;
+            use ygo_deckbuilder::slots::{mutate, random_deck};
+            let parents = from
+                .iter()
+                .map(|d| decks::load_legal(d, &bundle))
+                .collect::<Result<Vec<_>, _>>()?;
+            let stem = |i: usize| match (&name, from.get(i % from.len().max(1))) {
+                (Some(n), _) => n.clone(),
+                (None, Some(path)) => path.file_stem().unwrap().to_string_lossy().into_owned(),
+                (None, None) => "random".to_string(),
+            };
+            std::fs::create_dir_all(&out)?;
+            let mut rng = ChaCha8Rng::seed_from_u64(seed);
+            for i in 0..count {
+                let label = format!("{}-{i:03}", stem(i));
+                // A draw can fail the deck check; the next one from the same
+                // generator is tried, so the run stays seeded.
+                let deck = (0..100).find_map(|_| match parents.get(i % parents.len().max(1)) {
+                    Some(p) => mutate(p, label.clone(), &bundle, None, swaps, &mut rng),
+                    None => random_deck(label.clone(), &bundle, size, extra, &mut rng),
+                });
+                let deck = deck.ok_or_else(|| format!("{label}: no legal deck in 100 draws"))?;
+                let path = out.join(format!("{label}.json"));
+                std::fs::write(&path, serde_json::to_string_pretty(&deck)? + "\n")?;
+            }
+            println!("{count} decks written to {}", out.display());
+            Ok(true)
+        }
         Command::RemapNetwork {
             old_cards,
             from,
@@ -663,6 +734,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             explore_turns,
             hard_targets,
             gate_games,
+            patience,
             epochs,
             batch,
             learning_rate,
@@ -701,6 +773,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     explore_turns,
                     hard_targets,
                     gate_games,
+                    patience,
                     search: bots.mcts.clone(),
                     train: ygo_train::imitation::Options {
                         epochs,
