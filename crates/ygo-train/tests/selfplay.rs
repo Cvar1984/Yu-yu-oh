@@ -5,12 +5,12 @@
 
 use ygo_ai::mcts::MctsSettings;
 use ygo_ai::neural::{Net, cpu};
-use ygo_engine::testing::{sample_deck, shared_from};
+use ygo_engine::testing::{pool_list, shared_from};
 use ygo_engine::{GameRecord, GameResult, GameSetup, PlayerView};
 use ygo_train::selfplay::{SelfPlayGame, play, samples};
 
 fn game(net: &Net, seed: u64) -> SelfPlayGame {
-    let deck = sample_deck("enemy_e3_removal.json");
+    let deck = pool_list(0);
     let settings = MctsSettings {
         iterations: 4,
         ..MctsSettings::default()

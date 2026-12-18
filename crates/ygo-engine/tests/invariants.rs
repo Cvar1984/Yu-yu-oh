@@ -3,16 +3,16 @@
 
 mod common;
 
-use common::{normal_deck, sample_deck, shared};
+use common::{normal_deck, pool_list, sample_deck, shared};
 use proptest::prelude::*;
 use ygo_engine::{DeckList, Game, GameSetup, InstanceId};
 
 fn decks() -> Vec<DeckList> {
     vec![
         normal_deck(40),
-        sample_deck("enemy_e3_removal.json"),
-        sample_deck("enemy_e4_big_beatdown.json"),
-        sample_deck("enemy_e5_dark_plasma_zone.json"),
+        sample_deck("owner_exodia_40.json"),
+        pool_list(0),
+        pool_list(1),
     ]
 }
 
@@ -58,7 +58,7 @@ proptest! {
 
 #[test]
 fn every_offered_action_applies_cleanly() {
-    let setup = GameSetup::new([normal_deck(40), sample_deck("enemy_e3_removal.json")], 5);
+    let setup = GameSetup::new([normal_deck(40), pool_list(2)], 5);
     let mut g = Game::new(shared(), &setup).unwrap();
     let mut lcg = 12345u64;
     for _ in 0..150 {

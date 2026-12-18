@@ -17,9 +17,9 @@ spell_trap_zones = 5
 field_spells_on_field = 1   # owner 2026-11-20: classic, one face-up Field Spell on the whole field; a new one from either player destroys it. 2 = modern, one per player
 
 [hand]
-opening_size = 5                # owner: official 5-card opening hand
-max_size = 6                    # checked only in the Draw Phase; the hand may exceed it during the turn (Pot of Greed)
-hand_limit_check = "after_draw" # owner 2026-11-20: discard down to max_size in your Draw Phase, after drawing; "end_phase" = at your End Phase (modern)
+opening_size = 6                # owner 2026-12-18: both players start with 6 cards (5 = official)
+max_size = 6                    # the hand may exceed it during the turn (Pot of Greed); checked as hand_limit_check says
+hand_limit_check = "end_phase"  # owner 2026-12-18: the turn player discards down to max_size in their End Phase (modern); "after_draw" = in your Draw Phase, after drawing
 
 [life]
 starting_lp = 8000

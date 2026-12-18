@@ -2,14 +2,16 @@
 
 use proptest::prelude::*;
 use ygo_data::CardId;
-use ygo_engine::testing::{check_invariants, sample_deck, shared_from};
+use ygo_engine::testing::{check_invariants, pool_list, sample_deck, shared_from};
 use ygo_engine::{CardIndex, DeckList, Game, GameSetup};
 
 fn decks() -> Vec<DeckList> {
     vec![
-        sample_deck("enemy_e3_removal.json"),
-        sample_deck("enemy_e4_big_beatdown.json"),
-        sample_deck("enemy_e5_dark_plasma_zone.json"),
+        sample_deck("owner_exodia_40.json"),
+        pool_list(0),
+        pool_list(3),
+        pool_list(6),
+        pool_list(9),
     ]
 }
 
@@ -42,8 +44,8 @@ proptest! {
 
     #[test]
     fn invariants_hold_with_scripts_active(
-        deck_a in 0usize..3,
-        deck_b in 0usize..3,
+        deck_a in 0usize..5,
+        deck_b in 0usize..5,
         seed in any::<u64>(),
         choices in prop::collection::vec(any::<u32>(), 0..500),
     ) {

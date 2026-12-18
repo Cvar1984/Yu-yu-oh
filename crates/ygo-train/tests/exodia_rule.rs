@@ -11,14 +11,14 @@ use ygo_cards::monsters::{EXODIA_LIMBS, EXODIA_THE_FORBIDDEN_ONE, SANGAN};
 use ygo_cards::spells::DARK_HOLE;
 use ygo_data::CardId;
 use ygo_engine::testing::{
-    CELTIC_GUARDIAN, in_hand, pass_all, play, sample_deck, shared_from, stacked, summon,
+    CELTIC_GUARDIAN, in_hand, pass_all, play, pool_list, sample_deck, shared_from, stacked, summon,
 };
 use ygo_engine::{Action, DecisionKind, Game, GameSetup, PlayerId};
 use ygo_train::selfplay::{self, loses_exodia_card};
 
 const P0: PlayerId = PlayerId(0);
 
-/// Player 0 goes first with `cards` on top of their Deck (the first five
+/// Player 0 goes first with `cards` on top of their Deck (the first six
 /// in the opening hand), Celtic Guardians below.
 fn game(cards: &[CardId]) -> Game {
     Game::new(
@@ -75,11 +75,12 @@ fn discarding_a_piece_to_graceful_charity_loses_it() {
 
 #[test]
 fn a_search_that_adds_a_piece_to_the_hand_keeps_it() {
-    // Opening hand: Sangan, Dark Hole and three Celtic Guardians; Exodia
+    // Opening hand: Sangan, Dark Hole and four Celtic Guardians; Exodia
     // waits in the Deck.
     let mut g = game(&[
         SANGAN,
         DARK_HOLE,
+        CELTIC_GUARDIAN,
         CELTIC_GUARDIAN,
         CELTIC_GUARDIAN,
         CELTIC_GUARDIAN,
@@ -107,13 +108,7 @@ fn under_the_rule_self_play_loses_a_piece_only_when_nothing_else_is_left() {
     };
     let (mut offered, mut games) = (0, 0);
     for seed in 0..4 {
-        let setup = GameSetup::new(
-            [
-                sample_deck("owner_exodia_40.json"),
-                sample_deck("enemy_e3_removal.json"),
-            ],
-            seed,
-        );
+        let setup = GameSetup::new([sample_deck("owner_exodia_40.json"), pool_list(0)], seed);
         let g = selfplay::play(shared.clone(), &setup, &net, &settings, 2, true).unwrap();
         let mut state = g.record.start(&shared).unwrap();
         for (i, a) in g.record.actions.iter().enumerate() {

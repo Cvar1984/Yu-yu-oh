@@ -10,14 +10,11 @@ use burn::prelude::*;
 use ygo_ai::encode::{Encoded, encode};
 use ygo_ai::neural::{Inputs, Net, NeuralPlayer, cpu};
 use ygo_ai::{Player, RandomPlayer};
-use ygo_engine::testing::{sample_deck, shared_from};
+use ygo_engine::testing::{pool_list, shared_from};
 use ygo_engine::{Game, GameSetup, PlayerView};
 
 fn new_game(seed: u64) -> Game {
-    let decks = [
-        sample_deck("enemy_e3_removal.json"),
-        sample_deck("enemy_e4_big_beatdown.json"),
-    ];
+    let decks = [pool_list(0), pool_list(2)];
     Game::new(
         shared_from(ygo_cards::registry()),
         &GameSetup::new(decks, seed),

@@ -163,7 +163,8 @@ settings (16 candidates, race 16 then 48 games per gauntlet deck, 4 looks of
   race winners are within 2 points of the current deck. A race winner's
   score is the best of 16 noisy scores, so it overstates; the confirmation
   showed gains of −5 to +5 points.
-- **The deck** (`data/built/e1_toon.json`, report `data/built/e1_toon.md`):
+- **The deck** (`data/built/e1_toon.json`, report `data/built/e1_toon.md`;
+  removed 2026-12-18 with its style, after the game's limits put Mirror Force at 1):
   the 13 locked Toon cards stay; out went Solemn Judgment, Dust Tornado,
   Swords of Revealing Light, a Trap Hole and a Mystic Tomato; in came
   Milus Radiant, a 7 Colored Fish, a Blue-Winged Crown, a Mirror Force and

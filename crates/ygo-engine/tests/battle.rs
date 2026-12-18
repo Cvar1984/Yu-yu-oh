@@ -289,7 +289,7 @@ fn main_phase_two_follows_the_battle_phase() {
     );
     assert!(!actions.contains(&Action::EnterBattlePhase));
     assert_eq!(actions.last(), Some(&Action::EndTurn));
-    play(&mut g, Action::EndTurn);
+    next_turn(&mut g);
     assert_eq!(g.turn(), 6);
 }
 

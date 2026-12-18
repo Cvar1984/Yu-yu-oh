@@ -7,7 +7,7 @@ use std::sync::Arc;
 use ygo_ai::{Player, RandomPlayer, play_game};
 use ygo_data::{Deck, check_deck};
 use ygo_deckbuilder::arena::{Arena, Outcome};
-use ygo_engine::testing::{bundle, root, shared_from};
+use ygo_engine::testing::{bundle, pool_deck, root, shared_from};
 use ygo_engine::{DeckList, GameResult, GameSetup, PlayerId, Shared, WinReason};
 use ygo_train::league::{Kind, League, Settings};
 
@@ -63,21 +63,12 @@ impl Arena for RandomArena {
     }
 }
 
+/// The fixed decks: the shipped Exodia deck and three made from the pool.
 fn shipped() -> Vec<(String, Deck)> {
-    let mut files: Vec<_> = std::fs::read_dir(root().join("data/decks"))
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .collect();
-    files.sort();
-    files
-        .into_iter()
-        .map(|p| {
-            (
-                p.file_stem().unwrap().to_string_lossy().into_owned(),
-                Deck::load(&p).unwrap(),
-            )
-        })
-        .collect()
+    let exodia = Deck::load(&root().join("data/decks/owner_exodia_40.json")).unwrap();
+    let mut decks = vec![("owner_exodia_40".to_string(), exodia)];
+    decks.extend((0..3).map(|part| (format!("pool_{part}"), pool_deck(part))));
+    decks
 }
 
 fn small() -> Settings {

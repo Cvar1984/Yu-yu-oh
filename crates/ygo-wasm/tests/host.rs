@@ -2,25 +2,34 @@
 //! views out, as `ygo_handle` runs them in WebAssembly.
 
 use serde_json::{Value, json};
-use ygo_engine::testing::{root, shared_from};
+use ygo_engine::testing::{pool_deck, root, shared_from};
 use ygo_engine::{CardIndex, GameRecord};
 use ygo_play::testing::assert_no_hidden_names;
 use ygo_wasm::Host;
 
-const DECKS: [&str; 3] = [
-    "enemy_e3_removal.json",
-    "enemy_e5_dark_plasma_zone.json",
-    "enemy_e4_big_beatdown.json",
-];
+/// The Exodia deck from `data/decks/` and two decks made from the pool.
+const DECKS: [&str; 3] = ["owner_exodia_40.json", "pool_0.json", "pool_1.json"];
 
 fn read(path: &str) -> String {
     std::fs::read_to_string(root().join(path)).unwrap()
 }
 
+/// A deck's JSON text: `pool_<part>.json` is [`pool_deck`], anything else a
+/// file in `data/decks/`.
+fn deck_text(file: &str) -> String {
+    match file
+        .strip_prefix("pool_")
+        .and_then(|f| f.strip_suffix(".json"))
+    {
+        Some(part) => serde_json::to_string_pretty(&pool_deck(part.parse().unwrap())).unwrap(),
+        None => read(&format!("data/decks/{file}")),
+    }
+}
+
 fn init_command(extra_decks: &[(&str, String)]) -> Value {
     let mut decks: Vec<Value> = DECKS
         .iter()
-        .map(|d| json!({ "file": d, "text": read(&format!("data/decks/{d}")) }))
+        .map(|d| json!({ "file": d, "text": deck_text(d) }))
         .collect();
     decks.extend(
         extra_decks
@@ -80,7 +89,7 @@ fn init_offers_the_legal_decks_and_every_bot() {
     let mut host = Host::default();
     let net = std::fs::read(root().join("data/networks/best.bpk")).unwrap();
     host.set_network(net).unwrap();
-    let mut two_raigeki = read("data/decks/enemy_e3_removal.json");
+    let mut two_raigeki = deck_text("owner_exodia_40.json");
     two_raigeki = two_raigeki.replace(
         "\"name\": \"Raigeki\",\n   \"count\": 1",
         "\"name\": \"Raigeki\",\n   \"count\": 2",
@@ -143,7 +152,7 @@ fn the_deck_builder_gets_the_pool_and_checks_decks() {
         json!({ "main_min": 40, "main_max": 60, "extra_max": 15, "default_copy_limit": 3 })
     );
 
-    let legal = read("data/decks/enemy_e3_removal.json");
+    let legal = deck_text(DECKS[1]);
     let checked = ok(&mut host, json!({ "cmd": "check_deck", "text": legal }));
     assert_eq!(checked["problems"], json!([]));
     let small = json!({

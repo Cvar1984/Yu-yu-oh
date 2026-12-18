@@ -14,7 +14,7 @@ use ygo_cli::decks;
 use ygo_cli::play::{self, First, HUMAN, PlayOptions};
 use ygo_cli::session::PlaySession;
 use ygo_cli::tui::{self, App};
-use ygo_engine::testing::{bundle, root};
+use ygo_engine::testing::{bundle, pool_deck, root};
 use ygo_engine::{CardIndex, GameRecord, GameSetup, VisibleCard};
 
 fn deck(name: &str) -> PathBuf {
@@ -35,8 +35,8 @@ fn bots() -> Bots {
 
 fn start_with(bot: &str, seed: u64, first: First) -> PlaySession {
     let b = bundle();
-    let mine = decks::load_legal(&deck("enemy_e3_removal.json"), &b).unwrap();
-    let theirs = decks::load_legal(&deck("enemy_e5_dark_plasma_zone.json"), &b).unwrap();
+    let mine = decks::load_legal(&deck("owner_exodia_40.json"), &b).unwrap();
+    let theirs = decks::check_legal(pool_deck(1), &deck("pool part 1"), &b).unwrap();
     let mut bots = bots();
     // A light search keeps the test quick.
     bots.mcts.iterations = 10;

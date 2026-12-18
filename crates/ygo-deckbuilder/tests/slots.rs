@@ -4,15 +4,14 @@ use rand_chacha::ChaCha8Rng;
 use rand_core::SeedableRng;
 use ygo_data::{Bundle, Deck, check_deck};
 use ygo_deckbuilder::slots::{mutate, slots};
-use ygo_engine::testing::{bundle, root};
+use ygo_engine::testing::{bundle, pool_deck, root};
 
+/// The shipped Exodia deck and three decks made from the pool.
 fn shipped() -> Vec<Deck> {
-    let mut files: Vec<_> = std::fs::read_dir(root().join("data/decks"))
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .collect();
-    files.sort();
-    files.iter().map(|p| Deck::load(p).unwrap()).collect()
+    let exodia = Deck::load(&root().join("data/decks/owner_exodia_40.json")).unwrap();
+    let mut decks = vec![exodia];
+    decks.extend((0..3).map(pool_deck));
+    decks
 }
 
 fn problems(deck: &Deck, b: &Bundle) -> Vec<ygo_data::DeckProblem> {

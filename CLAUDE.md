@@ -11,7 +11,7 @@ Full spec: `docs/handoff.md` (its dated updates win over older sections). Each m
 - Card images are Konami-owned and never committed (`images/` is git-ignored); so are sounds (`audio/`).
 - Effects never go into `cards.json`; they are Rust scripts in `ygo-cards`, keyed by card id.
 - The trained network is the bot (owner, 2026-11-25); the random bot stays as the floor and the fuzzing driver.
-- Decks use the whole card pool under the ban list (owner, 2026-11-28: the save games, their decks and collections were removed). `data/decks/` holds the six enemy decks (`for: "enemy"`, the league's fixed opponents) and the owner's decks (`for: "owner"`): five themed ones (WATER, DARK, EARTH, Pyro, Dragon) and their Exodia deck (2026-12-03).
+- Decks use the whole card pool under the ban list (owner, 2026-11-28: the save games, their decks and collections were removed). `data/decks/` holds only the owner's Exodia deck (`for: "owner"`, 2026-12-03): the six enemy decks, the five themed owner decks and the built Toon deck broke the game's limits and were removed (owner, 2026-12-18), and so were their styles. Tests that need more decks use `ygo_engine::testing::pool_deck(part)` (40 different Main Deck cards in id order, legal, no file), never copies of removed decks.
 
 ## Layout
 
@@ -73,11 +73,11 @@ cargo run --release -p ygo-cli -- imitate <record dirs> --out <ckpt> [--wide|--c
 cargo run --release -p ygo-cli -- remap-network --old-cards <old cards.json> --from <net> --out <net>   # after cards change: each card keeps its learned vector
 cargo run --release -p ygo-cli -- league run --generations 50 [--league league/main.json] [--threads 4]
 cargo run --release -p ygo-cli -- league table [--export <dir>]
-cargo run --release -p ygo-cli -- build-deck --state build/<run>.json [--style "E1 Toon"]... [--rounds 20] [--max-minutes 110] [--seed S]
+cargo run --release -p ygo-cli -- build-deck --state build/<run>.json [--style "Exodia"]... [--rounds 20] [--max-minutes 110] [--seed S]
     # deck builder (M8): resumes the state; a changed setting or seed is refused; log in build/<run>.md
 cargo run --release -p ygo-cli -- build-deck --state build/<run>.json --report <dir> [--report-games 2000]   # built decks + reports
-tools/ladder.py --bot network --opponent random data/decks/enemy_*.json
-tools/deck_theme.py --theme water --out data/decks/owner_water_40.json data/decks/enemy_*.json
+tools/ladder.py --bot network --opponent random data/decks/*.json
+tools/deck_theme.py --theme water --out data/decks/owner_water_40.json <opponent decks>
 scripts/build-web.sh [--no-images] [--no-audio]   # browser game into web/play/dist (needs: rustup target add wasm32-unknown-unknown)
 python3 -m http.server -d web/play/dist           # play it locally
 ```
@@ -141,13 +141,13 @@ python3 -m http.server -d web/play/dist           # play it locally
 
 - Modern official rules and modern card text on the classic card pool, with these classic exceptions: one face-up Field Spell on the whole field, shared, a new one from either player destroys the old (`field_spells_on_field = 1`; 2 is modern); nobody draws on their own first turn (`first_player_skips_draw`, `second_player_skips_draw`; Pot of Greed and Graceful Charity still draw).
 - Turn 1: the first player may summon, Set and activate, but not attack (`first_player_can_attack = false`).
-- Hand: no cap during a turn; in your Draw Phase, after drawing, discard down to 6 (`hand_limit_check = "after_draw"`; `"end_phase"` is the modern rule). Six phases: Draw, Standby, Main 1, Battle, Main 2, End. Normal Summons, Sets, Special and Tribute Summons are allowed in Main Phase 2 (`summon_in_main_phase_2 = true`).
+- Hand (owner, 2026-12-18): both players start with 6 cards (`opening_size = 6`; 5 is official); no cap during a turn; the turn player discards down to 6 in their own End Phase (`hand_limit_check = "end_phase"`, the modern rule; `"after_draw"` was the rule from 2026-11-20). Pot of Greed may take a hand to 7 or more for the rest of the turn. Six phases: Draw, Standby, Main 1, Battle, Main 2, End. Normal Summons, Sets, Special and Tribute Summons are allowed in Main Phase 2 (`summon_in_main_phase_2 = true`).
 - Spells and Traps: no per-turn count, only the 5 zones. A Trap cannot be activated in the turn it was Set (`trap_activation_turn_set = false`). Spells may target a monster Set this turn (`spell_target_monster_set_this_turn = true`).
 - Flip and Special Summons have no per-turn count (config keys, may change). Fusion and Ritual Summons are allowed (`fusion_summons`, `ritual_summons`).
 - Revival follows the card text: Monster Reborn revives almost anything, except monsters that must first be summoned a certain way and were not (Ritual, Fusion, Toons, Gate Guardian, Harpie Lady Sisters, Wall Shadow), and monsters that "can only be Special Summoned" one way (Larvae Moth, Great Moth: `Tag::OnlyByProcedure`, never revived).
 - Cyber Jar Special Summons as many revealed monsters as the summon settings allow, controller's choice, rest to the hand. Toons play by the modern text.
 - Card text: both modern and original 2002 text are wanted; `cards.json` holds only modern text, so `text_version = "original_2002"` needs a second data source, keyed by id, before it can do anything. Scripts whose rulings differ by printing (Sangan, Witch of the Black Forest) must branch on this key once it exists.
-- Ban list: 13 cards at 1 per deck, enemies included: Pot of Greed, Upstart Goblin, Sangan, Witch of the Black Forest, Cyber Jar, Raigeki, Swords of Revealing Light, Monster Reborn, Left Arm of the Forbidden One, Change of Heart, Delinquent Duo, Confiscation, Card Destruction. No Exodia stall deck (too strong), except the owner's own Exodia deck (`owner_exodia_40`, 2026-12-03).
+- Ban list (owner, 2026-12-18: the game's limits, the red 1s and 2s of `docs/game-card-index.txt`): 28 cards at 1 (Swords of Revealing Light, Monster Reborn, Pot of Greed, the five Exodia pieces, Dark Hole, Raigeki, Change of Heart, Sangan, Witch of the Black Forest, Mirror Force, Upstart Goblin, Snatch Steal, Confiscation, Delinquent Duo, The Forceful Sentry, Painful Choice, Cyber Jar, Card Destruction, Premature Burial, Jinzo, Call of the Haunted, Ceasefire, Limiter Removal, Imperial Order) and 4 at 2 (Heavy Storm, Backup Soldier, Nobleman of Crossout, Morphing Jar #2), for every player. No Exodia stall deck (too strong), except the owner's own Exodia deck (`owner_exodia_40`, 2026-12-03).
 - Deck search counts deck-out wins as draws and rejects self-locking decks (a deck should win by playing).
 - Deck-out is a loss.
 - The browser board follows the owner's playmat: per side, Field | 5 Monster zones | Graveyard above Extra Deck | 5 Spell & Trap zones | Deck.
@@ -157,4 +157,4 @@ python3 -m http.server -d web/play/dist           # play it locally
 
 ## Still open
 
-Nothing. M8's gate (owner, 2026-11-29): in a league, the deck builder's best deck of each style ranks above that style's fixed deck.
+- New fixed decks (2026-12-18): only the Exodia deck and its style are left, so the league has one fixed member, `tools/ship_check.py` has no non-Exodia mirrors to judge (it stops and says so), and M8's gate (owner, 2026-11-29: in a league, the deck builder's best deck of each style ranks above that style's fixed deck) has one style. New decks under the new limits are the owner's call.

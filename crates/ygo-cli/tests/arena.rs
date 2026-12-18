@@ -6,14 +6,14 @@ use ygo_cli::bots::Bots;
 use ygo_cli::decks;
 use ygo_cli::league::BotArena;
 use ygo_deckbuilder::arena::{Arena, tally};
-use ygo_engine::testing::{bundle, root};
+use ygo_engine::testing::{bundle, pool_deck, root};
 
 #[test]
 fn outcomes_come_in_game_order_whatever_the_threads() {
     let b = bundle();
     let bots = Bots::new(&b);
-    let load = |f: &str| decks::load_legal(&root().join("data/decks").join(f), &b).unwrap();
-    let (a, d) = (load("enemy_e3_removal.json"), load("owner_water_40.json"));
+    let a = decks::load_legal(&root().join("data/decks/owner_exodia_40.json"), &b).unwrap();
+    let d = pool_deck(0);
     let arena = |threads| BotArena {
         bots: &bots,
         bot: "random",

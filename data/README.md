@@ -4,10 +4,10 @@
 | --- | --- | --- |
 | `cards.json` | The 536 cards of the owner's game: LOB, MRD, SRL and PSV (Pharaoh's Servant, added 2026-11-21) (479) plus 57 EXTRA cards (Lord of D. added 2026-12-18); `in_game_index` says which list each sits under | yes, from the data bundle |
 | `extra_cards.txt` | Names of the 57 EXTRA cards, for `refresh_cards.py` | yes |
-| `banlist.json` | Copy limits (0, 1 or 2) from the owner's game, kept by hand; every player follows them | yes |
+| `banlist.json` | Copy limits from the owner's game (the red 1s and 2s of its card index, `docs/game-card-index.txt`, 2026-12-18: 28 cards at 1, 4 at 2); every player follows them | yes |
 | `tokens.json` | Tokens cards create (Scapegoat's Sheep Token): id and name from YGOPRODeck, stats from the making card's text; never in a deck or collection (owner, 2026-11-23) | yes |
-| `decks/*.json` | The six enemy decks (`for: "enemy"`, the league's fixed opponents) and the owner's decks (`for: "owner"`: five themed ones, WATER, DARK, EARTH, Pyro, Dragon, built by `tools/deck_theme.py` from the whole pool, and the owner's Exodia deck), with results in `notes` | yes |
-| `built/*.json`, `built/*.md` | Decks built by the deck builder (`ygo build-deck`, M8) and their reports (fresh-seed scores next to the fixed deck's, head to head, odds, every round); `for: "owner"`, outside `decks/` so they join neither the gauntlet nor the league. `e1_toon` (2026-12-15): 20 rounds from E1 Toon | yes |
+| `decks/*.json` | The owner's Exodia deck (`for: "owner"`), with results in `notes`. The six enemy decks and the five themed owner decks broke the game's limits and were removed (owner, 2026-12-18); `for: "enemy"` still marks a league opponent | yes |
+| `built/*.json`, `built/*.md` | Decks built by the deck builder (`ygo build-deck`, M8) and their reports; `for: "owner"`, outside `decks/` so they join neither the gauntlet nor the league. None now: the built Toon deck broke the limits and was removed (2026-12-18) | when there are some |
 | `networks/best.bpk` | The best trained network (burn checkpoint, from `ygo train`; wide widths with a card table, `Widths::CARDS`, 4.4 MB, 2026-12-05), the `network` bot, the default opponent of `ygo play` and the browser game; replaced only when a new one passes the shipping rule (`tools/ship_check.py`, `docs/network-v2-plan.md`) | yes |
 | `../images/full`, `../images/small` | One JPEG per card id | no: Konami-owned, fetched locally |
 

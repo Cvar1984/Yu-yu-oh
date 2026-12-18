@@ -1,13 +1,28 @@
 {
  "schema_version": 1,
  "name": "Owner's game (observed)",
- "updated": "2026-11-19",
+ "updated": "2026-12-18",
  "default_limit": 3,
- "note": "Red '1' badges seen in the game's deck and card-list screens (11 on 2026-11-19 deck screen, + Confiscation and Card Destruction from the 'All' list). Limits apply to every player, enemies included.",
+ "note": "The red deck-limit badges on the owner's in-game card list (All, 536 cards, all 34 pages read 2026-12-18; docs/game-card-index.txt). Unmarked cards: 3. Limits apply to every player, enemies included.",
  "limits": [
+  {
+   "id": 36280194,
+   "name": "Backup Soldier",
+   "limit": 2
+  },
+  {
+   "id": 97077563,
+   "name": "Call of the Haunted",
+   "limit": 1
+  },
   {
    "id": 72892473,
    "name": "Card Destruction",
+   "limit": 1
+  },
+  {
+   "id": 36468556,
+   "name": "Ceasefire",
    "limit": 1
   },
   {
@@ -26,8 +41,33 @@
    "limit": 1
   },
   {
+   "id": 53129443,
+   "name": "Dark Hole",
+   "limit": 1
+  },
+  {
    "id": 44763025,
    "name": "Delinquent Duo",
+   "limit": 1
+  },
+  {
+   "id": 33396948,
+   "name": "Exodia the Forbidden One",
+   "limit": 1
+  },
+  {
+   "id": 19613556,
+   "name": "Heavy Storm",
+   "limit": 2
+  },
+  {
+   "id": 61740673,
+   "name": "Imperial Order",
+   "limit": 1
+  },
+  {
+   "id": 77585513,
+   "name": "Jinzo",
    "limit": 1
   },
   {
@@ -36,8 +76,38 @@
    "limit": 1
   },
   {
+   "id": 44519536,
+   "name": "Left Leg of the Forbidden One",
+   "limit": 1
+  },
+  {
+   "id": 23171610,
+   "name": "Limiter Removal",
+   "limit": 1
+  },
+  {
+   "id": 44095762,
+   "name": "Mirror Force",
+   "limit": 1
+  },
+  {
    "id": 83764718,
    "name": "Monster Reborn",
+   "limit": 1
+  },
+  {
+   "id": 79106360,
+   "name": "Morphing Jar #2",
+   "limit": 2
+  },
+  {
+   "id": 71044499,
+   "name": "Nobleman of Crossout",
+   "limit": 2
+  },
+  {
+   "id": 74191942,
+   "name": "Painful Choice",
    "limit": 1
   },
   {
@@ -46,8 +116,23 @@
    "limit": 1
   },
   {
+   "id": 70828912,
+   "name": "Premature Burial",
+   "limit": 1
+  },
+  {
    "id": 12580477,
    "name": "Raigeki",
+   "limit": 1
+  },
+  {
+   "id": 70903634,
+   "name": "Right Arm of the Forbidden One",
+   "limit": 1
+  },
+  {
+   "id": 8124921,
+   "name": "Right Leg of the Forbidden One",
    "limit": 1
   },
   {
@@ -56,8 +141,18 @@
    "limit": 1
   },
   {
+   "id": 45986603,
+   "name": "Snatch Steal",
+   "limit": 1
+  },
+  {
    "id": 72302403,
    "name": "Swords of Revealing Light",
+   "limit": 1
+  },
+  {
+   "id": 42829885,
+   "name": "The Forceful Sentry",
    "limit": 1
   },
   {

@@ -9,7 +9,7 @@ use ygo_ai::neural::{Net, cpu};
 use ygo_cli::bots::Bots;
 use ygo_cli::decks;
 use ygo_cli::sim::{self, SimOptions};
-use ygo_engine::testing::{bundle, root};
+use ygo_engine::testing::{bundle, pool_deck, root};
 
 fn bots() -> Bots {
     Bots::new(&bundle())
@@ -20,8 +20,7 @@ fn sim_plays_a_saved_network_by_name() {
     let path: PathBuf =
         std::env::temp_dir().join(format!("ygo-cli-neural-{}.bpk", std::process::id()));
     Net::new(&cpu()).save(&path).unwrap();
-    let b = bundle();
-    let deck = decks::load_legal(&root().join("data/decks/enemy_e3_removal.json"), &b).unwrap();
+    let deck = pool_deck(0);
     let name = format!("neural:{}", path.display());
     let opts = SimOptions {
         deck_a: &deck,
@@ -52,8 +51,7 @@ fn sim_plays_the_network_guided_search_bot_by_name() {
     let path: PathBuf =
         std::env::temp_dir().join(format!("ygo-cli-nsearch-{}.bpk", std::process::id()));
     Net::new(&cpu()).save(&path).unwrap();
-    let b = bundle();
-    let deck = decks::load_legal(&root().join("data/decks/enemy_e3_removal.json"), &b).unwrap();
+    let deck = pool_deck(0);
     let name = format!("neural-search:{}", path.display());
     let mut bots = bots();
     bots.mcts.iterations = 5;
@@ -76,8 +74,7 @@ fn sim_plays_the_network_guided_search_bot_by_name() {
 
 #[test]
 fn the_shipped_network_plays_by_the_name_network() {
-    let b = bundle();
-    let deck = decks::load_legal(&root().join("data/decks/enemy_e3_removal.json"), &b).unwrap();
+    let deck = pool_deck(0);
     let opts = SimOptions {
         deck_a: &deck,
         deck_b: &deck,
@@ -102,7 +99,7 @@ fn the_shipped_network_plays_by_the_name_network() {
 fn a_training_generation_saves_a_candidate_and_gates_it() {
     use ygo_cli::train::{self, Gate, TrainOptions};
     let b = bundle();
-    let deck = decks::load_legal(&root().join("data/decks/enemy_e3_removal.json"), &b).unwrap();
+    let deck = pool_deck(0);
     // Paired against the Exodia deck under the bootstrap rule.
     let exodia = decks::load_legal(&root().join("data/decks/owner_exodia_40.json"), &b).unwrap();
     let out = std::env::temp_dir().join(format!("ygo-cli-train-{}", std::process::id()));
@@ -158,8 +155,7 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
 #[test]
 fn keep_training_builds_on_the_latest_candidate() {
     use ygo_cli::train::{self, TrainOptions};
-    let b = bundle();
-    let deck = decks::load_legal(&root().join("data/decks/enemy_e3_removal.json"), &b).unwrap();
+    let deck = pool_deck(0);
     let search = ygo_ai::mcts::MctsSettings {
         iterations: 3,
         ..Default::default()

@@ -22,7 +22,8 @@ index, at least 15 theme monsters). A stopgap until M8's deck builder.
 
 Usage (release build first):
   tools/deck_theme.py --theme water --out data/decks/owner_water_40.json \
-      data/decks/enemy_*.json [--rounds 60] [--games 30] [--final-games 250]
+      <opponent decks>.json [--rounds 60] [--games 30] [--final-games 250]
+(The enemy decks it was first run against were removed on 2026-12-18.)
 """
 import argparse
 import json
@@ -182,7 +183,7 @@ def main():
                  f"{MIN_THEME} {label} monsters (it has {theme_count(final, pool, is_theme)}). Built by "
                  f"tools/deck_theme.py: seeded from a staple core, {label} support and the strongest {label} "
                  f"monsters, then {args.rounds} swap rounds ({kept} kept); the network on both sides against "
-                 f"the six enemy decks, deck-out wins and draws counting a half. On fresh seeds ({n} games): "
+                 f"{len(opponents)} opponent decks, deck-out wins and draws counting a half. On fresh seeds ({n} games): "
                  f"seed deck {report[0][1]:.1%} ±{report[0][2]:.1%}, searched deck {report[1][1]:.1%} "
                  f"±{report[1][2]:.1%}; this is the {'searched' if searched_wins else 'seed'} deck.")
         deck = deck_json(final, pool, name, notes)

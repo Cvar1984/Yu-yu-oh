@@ -60,6 +60,10 @@ def main():
     new = "neural:" + args.candidate
     decks = sorted(str(d.relative_to(ROOT)) for d in (ROOT / "data" / "decks").glob("*.json"))
     others = [d for d in decks if d != EXODIA]
+    if not others:
+        # Since 2026-12-18 the Exodia deck is the only shipped deck.
+        raise SystemExit("ship_check: the rule judges the mirrors of decks other than Exodia, "
+                         "and data/decks/ holds none; add decks first")
 
     print(f"# {args.candidate} against the shipped network")
     mirrors, pairings = {}, []

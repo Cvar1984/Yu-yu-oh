@@ -87,7 +87,7 @@ fn ygo_real(args: &[&str]) -> Output {
 #[test]
 fn sim_plays_named_bots_and_refuses_unknown_ones() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let deck = root.join("data/decks/enemy_e3_removal.json");
+    let deck = root.join("data/decks/owner_exodia_40.json");
     let deck = deck.to_str().unwrap();
     let out = ygo_real(&[
         "sim", deck, deck, "-n", "6", "--bot-a", "network", "--bot-b", "random",
@@ -120,8 +120,8 @@ fn sim_plays_named_bots_and_refuses_unknown_ones() {
 #[test]
 fn play_and_sim_refuse_a_deck_over_the_ban_list() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let legal = root.join("data/decks/enemy_e3_removal.json");
-    // The owner's deck with its one Raigeki doubled: 46 cards, 2 Raigeki.
+    let legal = root.join("data/decks/owner_exodia_40.json");
+    // The Exodia deck with its one Raigeki doubled: 41 cards, 2 Raigeki.
     let text = std::fs::read_to_string(&legal).unwrap();
     let illegal_text = text.replace(
         "\"name\": \"Raigeki\",\n   \"count\": 1",
@@ -180,7 +180,7 @@ fn build_deck_runs_resumes_refuses_changed_flags_and_reports() {
             "--state",
             state,
             "--style",
-            "E1 Toon",
+            "Exodia",
             "--rounds",
             rounds,
         ];
@@ -194,10 +194,10 @@ fn build_deck_runs_resumes_refuses_changed_flags_and_reports() {
         "{stdout}{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    assert!(stdout.contains("E1 Toon round 1: 3 candidates"), "{stdout}");
+    assert!(stdout.contains("Exodia round 1: 3 candidates"), "{stdout}");
     let out = run("2", &small);
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("E1 Toon round 2"), "{stdout}");
+    assert!(stdout.contains("Exodia round 2"), "{stdout}");
     assert!(
         !stdout.contains("round 1"),
         "a resumed run plays on: {stdout}"
@@ -220,7 +220,7 @@ fn build_deck_runs_resumes_refuses_changed_flags_and_reports() {
         "--state",
         state,
         "--style",
-        "E1 Toon",
+        "Exodia",
         "--bot",
         "random",
         "--report",
@@ -234,12 +234,12 @@ fn build_deck_runs_resumes_refuses_changed_flags_and_reports() {
         String::from_utf8_lossy(&out.stderr)
     );
     let deck: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(report.join("e1_toon.json")).unwrap())
+        serde_json::from_str(&std::fs::read_to_string(report.join("exodia.json")).unwrap())
             .unwrap();
     assert_eq!(deck["for"], "owner");
-    let md = std::fs::read_to_string(report.join("e1_toon.md")).unwrap();
+    let md = std::fs::read_to_string(report.join("exodia.md")).unwrap();
     assert!(
-        md.contains("Head to head") && md.contains("| Opening hand of 5 |"),
+        md.contains("Head to head") && md.contains("| Opening hand of 6 |"),
         "{md}"
     );
     std::fs::remove_dir_all(&dir).unwrap();

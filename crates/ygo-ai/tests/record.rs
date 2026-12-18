@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ygo_ai::{Player, RandomPlayer, play_game};
-use ygo_engine::testing::{sample_deck, shared_from, with_rules};
+use ygo_engine::testing::{pool_list, shared_from, with_rules};
 use ygo_engine::{Action, GameRecord, GameSetup, RecordError, Shared};
 
 fn shared() -> Arc<Shared> {
@@ -11,10 +11,7 @@ fn shared() -> Arc<Shared> {
 }
 
 fn random_record(shared: Arc<Shared>, seed: u64) -> (ygo_engine::Game, GameRecord) {
-    let decks = [
-        sample_deck("enemy_e3_removal.json"),
-        sample_deck("enemy_e5_dark_plasma_zone.json"),
-    ];
+    let decks = [pool_list(0), pool_list(1)];
     let setup = GameSetup::new(decks, seed);
     let mut a = RandomPlayer::new(seed);
     let mut b = RandomPlayer::new(seed + 1);

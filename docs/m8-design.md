@@ -119,6 +119,9 @@ round 1, ...), so a stopped run leaves every style equally far along.
 }
 ```
 
+(An example from 2026-12-07: since 2026-12-18 only the Exodia style is left,
+the other decks having broken the game's limits.)
+
 - `deck` names a file in `data/decks/`; the style's lane starts from it,
   and it is that style's fixed deck in the gate.
 - `theme` (optional): exactly one of `attribute` or `race`, and the least

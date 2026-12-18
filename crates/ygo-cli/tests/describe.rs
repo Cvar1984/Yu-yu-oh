@@ -9,10 +9,10 @@ use common::{assert_no_hidden_names, assert_no_hidden_names_across};
 use ygo_cli::describe;
 use ygo_data::CardId;
 use ygo_engine::testing::{
-    CELTIC_GUARDIAN, MYSTICAL_ELF, SUMMONED_SKULL, in_hand, next_turn, pass_all, play, sample_deck,
+    CELTIC_GUARDIAN, MYSTICAL_ELF, SUMMONED_SKULL, in_hand, next_turn, pass_all, play, pool_list,
     shared_from, stacked, summon,
 };
-use ygo_engine::{Action, Game, GameSetup, PlayerId, Shared};
+use ygo_engine::{Action, Event, Game, GameSetup, PlayerId, Shared};
 
 const P0: PlayerId = PlayerId(0);
 const P1: PlayerId = PlayerId(1);
@@ -138,18 +138,11 @@ fn two_copies_on_the_field_are_told_apart_by_zone() {
 #[test]
 fn nothing_hidden_is_ever_named_in_random_games() {
     let shared = shared();
-    let decks = [
-        "enemy_e3_removal.json",
-        "enemy_e5_dark_plasma_zone.json",
-        "enemy_e4_big_beatdown.json",
-    ];
     let mut lcg = 11u64;
     for seed in 0..24u64 {
+        // Successive pool parts: every Main Deck card gets played.
         let setup = GameSetup::new(
-            [
-                sample_deck(decks[seed as usize % decks.len()]),
-                sample_deck(decks[(seed as usize + 1) % decks.len()]),
-            ],
+            [pool_list(seed as usize), pool_list(seed as usize + 1)],
             seed,
         );
         let mut g = Game::new(shared.clone(), &setup).unwrap();
@@ -161,7 +154,18 @@ fn nothing_hidden_is_ever_named_in_random_games() {
                 // Log lines may name a card as the viewer saw it before the
                 // action (a card returned to the Deck).
                 let prior = &before[viewer.index()];
-                let lines = describe::events(prior, &obs, &shared.pool, &events).join("\n");
+                let mut lines = describe::events(prior, &obs, &shared.pool, &events).join("\n");
+                // A private look (Ancient Telescope) names its cards to the
+                // looker only.
+                for e in &events {
+                    if let Event::LookedAt { player, cards } = e
+                        && *player == viewer
+                    {
+                        for (_, id) in cards {
+                            lines = lines.replace(describe::card_name(&shared.pool, *id), "#");
+                        }
+                    }
+                }
                 assert_no_hidden_names_across(&lines, &[prior, &obs], &shared);
                 let mut text = describe::board(&obs, &shared.pool);
                 if g.pending_decision().is_some_and(|d| d.player == viewer) {

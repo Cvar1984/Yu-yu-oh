@@ -12,8 +12,8 @@ browser game runs the whole engine in WebAssembly.
 
 ```sh
 scripts/check.sh                                   # format, lint, tests
-cargo run -p ygo-cli -- check-deck data/decks/owner_water_40.json
-cargo run --release -p ygo-cli -- play --deck data/decks/owner_water_40.json
+cargo run -p ygo-cli -- check-deck data/decks/owner_exodia_40.json
+cargo run --release -p ygo-cli -- play --deck data/decks/owner_exodia_40.json
 scripts/build-web.sh && python3 -m http.server -d web/play/dist
 ```
 

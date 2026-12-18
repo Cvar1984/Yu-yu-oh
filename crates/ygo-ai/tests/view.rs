@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ygo_ai::{Player, RandomPlayer};
-use ygo_engine::testing::{sample_deck, shared_from};
+use ygo_engine::testing::{pool_list, shared_from};
 use ygo_engine::{CardIndex, Game, GameSetup, Location, PlayerView, Shared};
 
 fn shared() -> Arc<Shared> {
@@ -14,10 +14,7 @@ fn shared() -> Arc<Shared> {
 }
 
 fn new_game(seed: u64) -> Game {
-    let decks = [
-        sample_deck("enemy_e3_removal.json"),
-        sample_deck("enemy_e5_dark_plasma_zone.json"),
-    ];
+    let decks = [pool_list(0), pool_list(1)];
     Game::new(shared(), &GameSetup::new(decks, seed)).unwrap()
 }
 
@@ -68,7 +65,11 @@ fn a_sample_looks_the_same_to_the_decider_and_keeps_every_card() {
                 let stats = sample.shared().pool.get(a.card);
                 match a.location {
                     Location::MonsterZone(_) => assert!(stats.is_monster()),
-                    Location::SpellTrapZone(_) | Location::FieldZone => {
+                    // Face-up, a monster may sit there as an Equip (Kiseitai,
+                    // a monster Relinquished absorbed); a Set card never is one.
+                    Location::SpellTrapZone(_) | Location::FieldZone
+                        if !a.position.is_face_up() =>
+                    {
                         assert!(!stats.is_monster())
                     }
                     Location::Extra => assert!(stats.is_extra_deck()),

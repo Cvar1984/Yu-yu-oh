@@ -4,11 +4,11 @@
 //! seed, so two decks on the same seeds get paired results, as real games
 //! nearly do.
 
-use ygo_data::{CardDb, Deck, Styles};
+use ygo_data::{CardDb, Deck, Style, Styles, Theme};
 use ygo_deckbuilder::arena::{Arena, Outcome};
 use ygo_deckbuilder::build::{Build, Settings};
 use ygo_deckbuilder::mix;
-use ygo_engine::testing::{bundle, root};
+use ygo_engine::testing::{bundle, pool_deck, root};
 
 /// Each beater (Level 4 or lower, 1,600 ATK or more) is worth `points`.
 struct Beaters<'a> {
@@ -48,31 +48,49 @@ impl Arena for Beaters<'_> {
     }
 }
 
-fn styles() -> Styles {
-    Styles::load(&root().join("data/styles.json")).unwrap()
-}
-
-fn deck(file: &str) -> Deck {
-    Deck::load(&root().join("data/decks").join(file)).unwrap()
+/// A style and its starting deck: the shipped `Exodia`, or one made here
+/// on a deck from the pool: `Theme` keeps pool part 0's DARK monsters,
+/// `Locked` keeps pool part 1's first five cards.
+fn lane(name: &str, cards: &CardDb) -> (Style, Deck) {
+    let made = |deck: Deck, theme, locked| {
+        let style = Style {
+            name: name.into(),
+            deck: String::new(),
+            theme,
+            locked,
+        };
+        (style, deck)
+    };
+    match name {
+        "Theme" => {
+            let deck = pool_deck(0);
+            let mut theme = Theme {
+                attribute: Some("DARK".into()),
+                race: None,
+                min_monsters: 0,
+            };
+            theme.min_monsters = theme.monsters(&deck, cards);
+            assert!(theme.min_monsters > 0, "pool part 0 holds DARK monsters");
+            made(deck, Some(theme), Vec::new())
+        }
+        "Locked" => {
+            let deck = pool_deck(1);
+            let locked = deck.main[..5].to_vec();
+            made(deck, None, locked)
+        }
+        _ => {
+            let styles = Styles::load(&root().join("data/styles.json")).unwrap();
+            let s = styles.styles.into_iter().find(|s| s.name == name).unwrap();
+            let d = Deck::load(&root().join("data/decks").join(&s.deck)).unwrap();
+            (s, d)
+        }
+    }
 }
 
 fn build(names: &[&str], settings: Settings, seed: u64) -> Build {
-    let styles = styles();
-    let lanes = names
-        .iter()
-        .map(|n| {
-            let s = styles.styles.iter().find(|s| s.name == *n).unwrap().clone();
-            let d = deck(&s.deck);
-            (s, d)
-        })
-        .collect();
-    let gauntlet = [
-        "enemy_e3_removal.json",
-        "enemy_e4_big_beatdown.json",
-        "owner_water_40.json",
-    ]
-    .map(deck)
-    .into();
+    let b = bundle();
+    let lanes = names.iter().map(|n| lane(n, &b.cards)).collect();
+    let gauntlet = (2..5).map(pool_deck).collect();
     Build::new(lanes, gauntlet, settings, seed).unwrap()
 }
 
@@ -95,7 +113,7 @@ fn a_better_deck_is_kept_and_only_a_better_one() {
         cards: &b.cards,
         points: 10,
     };
-    let mut run = build(&["E3 Removal"], Settings::default(), 1);
+    let mut run = build(&["Locked"], Settings::default(), 1);
     let mut kept = 0;
     for _ in 0..8 {
         let before = arena.count(&run.lanes[0].deck);
@@ -122,7 +140,7 @@ fn a_deck_no_better_is_refused() {
         cards: &b.cards,
         points: 0,
     };
-    let mut run = build(&["WATER"], small(), 2);
+    let mut run = build(&["Theme"], small(), 2);
     let start = run.lanes[0].deck.clone();
     for _ in 0..4 {
         let round = run.run_round(0, &arena, &b).unwrap();
@@ -138,7 +156,7 @@ fn a_deck_no_better_is_refused() {
 
 #[test]
 fn lanes_take_turns() {
-    let run = build(&["WATER", "E3 Removal", "Exodia"], small(), 3);
+    let run = build(&["Theme", "Locked", "Exodia"], small(), 3);
     assert_eq!(run.next_lane(&[]), Some(0));
     assert_eq!(run.next_lane(&[2, 1]), Some(1));
     let b = bundle();
@@ -159,7 +177,7 @@ fn a_resumed_run_equals_a_straight_run() {
         cards: &b.cards,
         points: 10,
     };
-    let names = ["WATER", "Exodia"];
+    let names = ["Theme", "Exodia"];
     let mut straight = build(&names, small(), 4);
     for _ in 0..6 {
         let lane = straight.next_lane(&[]).unwrap();
@@ -185,7 +203,7 @@ fn a_resumed_run_equals_a_straight_run() {
 
 #[test]
 fn a_state_from_another_version_is_refused() {
-    let mut run = build(&["WATER"], small(), 5);
+    let mut run = build(&["Theme"], small(), 5);
     run.schema_version = 99;
     let dir = std::env::temp_dir().join(format!("ygo-build-v-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -198,9 +216,7 @@ fn a_state_from_another_version_is_refused() {
 
 #[test]
 fn bad_settings_are_refused() {
-    let styles = styles();
-    let s = styles.styles[0].clone();
-    let d = deck(&s.deck);
+    let (s, d) = lane("Exodia", &bundle().cards);
     let zero = Settings {
         candidates: 0,
         ..Settings::default()
