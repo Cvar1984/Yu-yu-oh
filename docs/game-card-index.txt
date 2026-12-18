@@ -255,6 +255,23 @@ Milus Radiant
 Flame Cerebrus
 Niwatori
 Dark Elf
+== 16
+Mushroom Man #2
+Lava Battleguard
+Witch of the Black Forest
+Little Chimera
+Bladefly
+Lady of Faith
+Twin-Headed Thunder Dragon
+Witch's Apprentice
+Blue-Winged Crown
+Skull Knight
+Gazelle the King of Mythical Beasts
+Garnecia Elefantis
+Barrel Dragon
+Solemn Judgment
+Magic Jammer
+Seven Tools of the Bandit
 == 17
 Horn of Heaven
 Shield & Sword
@@ -553,10 +570,10 @@ Insect Barrier
 Beast of Talwar
 Imperial Order
 Lord of D.
-# Deck limits shown in red on the cards (unmarked cards: 3), pages 1-15 and 17-34:
+# Deck limits shown in red on the cards (unmarked cards: 3), all 34 pages:
 # 1: Swords of Revealing Light (p7), Monster Reborn, Pot of Greed, Right Leg, Left Leg, Right Arm and
 #    Left Arm of the Forbidden One, Exodia the Forbidden One (p8), Dark Hole, Raigeki (p4),
-#    Change of Heart (p12), Sangan (p13), Mirror Force (p17), Upstart Goblin (p19), Snatch Steal,
+#    Change of Heart (p12), Sangan (p13), Witch of the Black Forest (p16), Mirror Force (p17), Upstart Goblin (p19), Snatch Steal,
 #    Confiscation, Delinquent Duo, The Forceful Sentry, Painful Choice (p20), Cyber Jar (p22),
 #    Card Destruction (p25), Premature Burial (p27), Jinzo (p28), Call of the Haunted (p29),
 #    Ceasefire (p30), Limiter Removal (p31), Imperial Order (p34)
