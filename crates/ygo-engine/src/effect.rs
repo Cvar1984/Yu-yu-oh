@@ -178,6 +178,7 @@ impl Effect {
             speed,
             timing: always,
             targets: None,
+            non_targeting: false,
             cost_choices: None,
             cost: None,
             resolve,
@@ -198,6 +199,7 @@ impl Effect {
             race: None,
             spell_immune: None,
             unattackable: None,
+            untargetable: None,
         }
     }
 
@@ -337,6 +339,10 @@ pub struct Effect {
     pub timing: fn(&Game, Source, &Window) -> bool,
     /// Every legal target set; `None` for effects without targets.
     pub targets: Option<fn(&Game, Source) -> TargetSets>,
+    /// `targets` only remembers cards the text does not target (Kotodama,
+    /// Solemn Judgment, a Ritual Spell's Tributes), so cards that cannot
+    /// be targeted stay in its sets.
+    pub non_targeting: bool,
     /// Every legal choice of cards to pay the cost with (a discard, a
     /// tribute); `None` when the cost needs no choice.
     pub cost_choices: Option<fn(&Game, Source) -> TargetSets>,
@@ -391,6 +397,9 @@ pub struct Effect {
     /// Continuous: the source cannot be targeted for attacks while this
     /// holds (The Legendary Fisherman).
     pub unattackable: Option<SelfHook>,
+    /// Continuous: while the source is active, `card` cannot be targeted
+    /// by card effects (Lord of D.).
+    pub untargetable: Option<fn(&Game, Source, InstanceId) -> bool>,
 }
 
 impl std::fmt::Debug for Effect {

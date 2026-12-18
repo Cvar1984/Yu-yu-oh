@@ -2,8 +2,8 @@
 
 | File | Contents | In git |
 | --- | --- | --- |
-| `cards.json` | The 535 cards of the owner's game: LOB, MRD, SRL and PSV (Pharaoh's Servant, added 2026-11-21) (479) plus 56 EXTRA cards; `in_game_index` says which list each sits under | yes, from the data bundle |
-| `extra_cards.txt` | Names of the 56 EXTRA cards, for `refresh_cards.py` | yes |
+| `cards.json` | The 536 cards of the owner's game: LOB, MRD, SRL and PSV (Pharaoh's Servant, added 2026-11-21) (479) plus 57 EXTRA cards (Lord of D. added 2026-12-18); `in_game_index` says which list each sits under | yes, from the data bundle |
+| `extra_cards.txt` | Names of the 57 EXTRA cards, for `refresh_cards.py` | yes |
 | `banlist.json` | Copy limits (0, 1 or 2) from the owner's game, kept by hand; every player follows them | yes |
 | `tokens.json` | Tokens cards create (Scapegoat's Sheep Token): id and name from YGOPRODeck, stats from the making card's text; never in a deck or collection (owner, 2026-11-23) | yes |
 | `decks/*.json` | The six enemy decks (`for: "enemy"`, the league's fixed opponents) and the owner's decks (`for: "owner"`: five themed ones, WATER, DARK, EARTH, Pyro, Dragon, built by `tools/deck_theme.py` from the whole pool, and the owner's Exodia deck), with results in `notes` | yes |

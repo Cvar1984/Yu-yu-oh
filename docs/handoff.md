@@ -387,3 +387,11 @@ Milestone changes: M8's gate named "the prototype's best decks", which are gone;
 ## Update 2026-11-29: styles in the league; M8's gate (owner)
 
 The owner settled both open points with the league. The league now keeps every style evolving: each shipped deck (the five themed decks and the six enemy decks) is a lineage that starts with two population agents and always keeps at least one (`lineage_quota`, default 1); an agent that leaves is replaced by a mutant of the best living agent of its own lineage. M8's gate is judged in such a league: the deck builder's best deck of each style must rank above that style's fixed deck.
+
+## Update 2026-12-18: the game's card list (owner)
+
+The owner sent their in-game card list (All, "536/536 owned", 34 pages of 16), transcribed in `docs/game-card-index.txt`. Every one of our 535 cards is on it, so nothing was removed; the 536th is Lord of D. (DARK Spellcaster, Level 4, 1200/1100: "Neither player can target Dragon monsters on the field with card effects"), added as an EXTRA card. It brings The Flute of Summoning Dragon to life, whose text needs Lord of D. on the field.
+
+- Engine: a continuous `untargetable` hook; activation drops any target set that holds a card it protects. Effects whose `targets` only remember cards they do not target are marked `non_targeting` (Kotodama, Solemn Judgment, Magic Jammer, Seven Tools of the Bandit, Infinite Dismissal, Vampire Baby, Gearfried the Iron Knight, Gryphon Wing, Magic Drain, Forced Requisition, Skull Invitation, World Suppression, the Ritual Spells' Tributes). Protection is checked when an effect is activated, not again on resolution.
+- Network: a new card moves the rows of every card with a larger id (426 here). `ygo remap-network` moves each card's learned vector to its new row by id and starts a new card at zeros; the shipped network was remapped this way. Check: 100 games (4 deck pairs, seed 7, the network on both sides) played by the build before the change and the build after it gave identical records, 12,849 lines.
+- The game lists the 56 older EXTRA cards and 10 Pharaoh's Servant cards in one block between Spell Ruler and the rest of Pharaoh's Servant; only `in_game_index` labels would differ, so the order was left as it is.

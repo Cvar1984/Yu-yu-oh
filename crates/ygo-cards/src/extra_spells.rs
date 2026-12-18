@@ -8,6 +8,7 @@ use ygo_engine::{
 };
 
 use crate::continuous::{equip_resolve, equipped_bonus, face_up_monsters};
+use crate::extra_monsters::LORD_OF_D;
 use crate::positions;
 
 pub const ANCIENT_TELESCOPE: CardId = CardId(17092736);
@@ -28,8 +29,6 @@ pub const PREMATURE_BURIAL: CardId = CardId(70828912);
 pub const SWORD_OF_DARK_DESTRUCTION: CardId = CardId(37120512);
 pub const THE_FLUTE_OF_SUMMONING_DRAGON: CardId = CardId(43973174);
 pub const THE_INEXPERIENCED_SPY: CardId = CardId(81820689);
-/// Not in the pool: The Flute of Summoning Dragon can never be activated here.
-pub const LORD_OF_D: CardId = CardId(17985575);
 
 /// "An <attribute> monster equipped with this card gains 400 ATK and
 /// loses 200 DEF."
@@ -486,7 +485,7 @@ pub fn register(r: &mut Registry) {
         },
     );
     // Special Summon up to 2 Dragons from your hand while "Lord of D." is
-    // face-up on the field. Lord of D. is not in this pool.
+    // face-up on the field.
     r.register(
         THE_FLUTE_OF_SUMMONING_DRAGON,
         single(Effect {

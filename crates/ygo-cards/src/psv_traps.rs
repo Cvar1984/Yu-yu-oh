@@ -554,6 +554,7 @@ pub fn register(r: &mut Registry) {
         WORLD_SUPPRESSION,
         single(Effect {
             timing: |g, _, _| activates(g, CardKind::Spell, ygo_engine::SpellTrapType::Field),
+            non_targeting: true,
             targets: Some(|g, _| g.last_link().map(|l| vec![l.card]).into_iter().collect()),
             ..Effect::activate(2, |g, ctx| {
                 g.negate_until_end_of_turn(ctx.source, ctx.targets[0]);
@@ -732,6 +733,7 @@ pub fn register(r: &mut Registry) {
                     timing: |g, s, w| {
                         face_up_on_field(g, s.card) && !discards_by(w, s.controller).is_empty()
                     },
+                    non_targeting: true,
                     targets: Some(|g, s| vec![discards_by(&open_window(g), s.controller)]),
                     ..Effect::trigger(true, |g, ctx| {
                         ctx.value = ctx.targets.len() as i32;
@@ -772,6 +774,7 @@ pub fn register(r: &mut Registry) {
         INFINITE_DISMISSAL,
         continuous_trap(vec![Effect {
             timing: |g, s, w| face_up_on_field(g, s.card) && !dismissed(g, w).is_empty(),
+            non_targeting: true,
             targets: Some(|g, _| vec![dismissed(g, &open_window(g))]),
             ..Effect::trigger(true, |g, ctx| {
                 let turn = g.turn();
@@ -791,6 +794,7 @@ pub fn register(r: &mut Registry) {
         MAGIC_DRAIN,
         single(Effect {
             timing: |g, s, _| spell_to_drain(g, s).is_some(),
+            non_targeting: true,
             targets: Some(|g, s| spell_to_drain(g, s).map(|c| vec![c]).into_iter().collect()),
             damage_step: true,
             ..Effect::activate(3, |g, ctx| {
@@ -1087,6 +1091,7 @@ pub fn register(r: &mut Registry) {
         SKULL_INVITATION,
         continuous_trap(vec![Effect {
             timing: |g, s, w| face_up_on_field(g, s.card) && !sent_to_graveyard(w).is_empty(),
+            non_targeting: true,
             targets: Some(|g, _| vec![sent_to_graveyard(&open_window(g))]),
             damage_step: true,
             ..Effect::trigger(true, |g, ctx| {

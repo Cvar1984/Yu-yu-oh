@@ -384,6 +384,7 @@ pub fn register(r: &mut Registry) {
                     && g.can_special_summon(s.controller)
                     && destroyed_by(g, s).iter().any(|&c| g.special_summonable(c))
             },
+            non_targeting: true,
             targets: Some(|g, s| {
                 singles(
                     destroyed_by(g, s)
@@ -541,6 +542,7 @@ pub fn register(r: &mut Registry) {
         GEARFRIED_THE_IRON_KNIGHT,
         single(Effect {
             timing: |g, s, w| !equipped_to_gearfried(g, s, w.events).is_empty(),
+            non_targeting: true,
             targets: Some(|g, s| {
                 let events = g.window().map_or(&[][..], |(_, e)| e);
                 vec![equipped_to_gearfried(g, s, events)]

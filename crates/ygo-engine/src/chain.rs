@@ -502,9 +502,12 @@ impl Game {
             let costs: TargetSets = effect
                 .cost_choices
                 .map_or_else(|| vec![Vec::new()], |f| f(self, source));
-            let targets: TargetSets = effect
+            let mut targets: TargetSets = effect
                 .targets
                 .map_or_else(|| vec![Vec::new()], |f| f(self, source));
+            if !effect.non_targeting {
+                targets.retain(|set| set.iter().all(|&c| !self.cannot_be_targeted(c)));
+            }
             if effect.kind == EffectKind::Procedure {
                 if self.summons_locked(source.controller) {
                     continue;

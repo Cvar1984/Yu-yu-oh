@@ -173,6 +173,7 @@ pub fn register(r: &mut Registry) {
                             && g.can_special_summon(s.controller)
                             && !ritual_targets(g, s).is_empty()
                     },
+                    non_targeting: true,
                     targets: Some(ritual_targets),
                     ..Effect::activate(1, |g, ctx| {
                         let monster = ctx.targets[0];

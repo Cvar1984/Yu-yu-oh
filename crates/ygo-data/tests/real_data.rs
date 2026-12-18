@@ -18,14 +18,14 @@ fn deck(name: &str) -> Deck {
 }
 
 #[test]
-fn all_535_cards_load_with_the_handoff_counts() {
+fn all_536_cards_load_with_the_handoff_counts() {
     let b = bundle();
-    assert_eq!(b.cards.len(), 535);
+    assert_eq!(b.cards.len(), 536);
     assert_eq!(
         b.cards.count_by_kind(),
         vec![
             (CardKind::Normal, 193),
-            (CardKind::Effect, 119),
+            (CardKind::Effect, 120),
             (CardKind::Fusion, 26),
             (CardKind::Ritual, 5),
             (CardKind::Spell, 121),
@@ -41,9 +41,9 @@ fn all_535_cards_load_with_the_handoff_counts() {
             by_index(GameIndex::Psv),
             by_index(GameIndex::Extra),
         ],
-        [126, 144, 104, 105, 56]
+        [126, 144, 104, 105, 57]
     );
-    // The 56 EXTRA cards are the ones data/extra_cards.txt names.
+    // The 57 EXTRA cards are the ones data/extra_cards.txt names.
     let names = std::fs::read_to_string(root().join("data/extra_cards.txt")).unwrap();
     let mut listed: Vec<&str> = names
         .lines()
@@ -124,21 +124,21 @@ fn every_built_deck_is_legal_and_keeps_its_style() {
 }
 
 #[test]
-fn the_sheep_token_loads_outside_the_535_cards() {
+fn the_sheep_token_loads_outside_the_536_cards() {
     let b = bundle();
     let sheep = b.cards.token(CardId(73915052)).expect("tokens.json loads");
     assert_eq!(sheep.name, "Sheep Token");
     assert_eq!(b.cards.get(sheep.made_by).unwrap().name, "Scapegoat");
     assert_eq!((sheep.level, sheep.atk, sheep.def), (1, 0, 0));
     assert!(!b.cards.contains(sheep.id), "never a deck card");
-    assert_eq!(b.cards.len(), 535);
+    assert_eq!(b.cards.len(), 536);
 }
 
 #[test]
 fn a_token_must_have_its_own_id_and_a_maker_in_the_pool() {
     let b = bundle();
     let mut token = b.cards.token(CardId(73915052)).unwrap().clone();
-    // The 535 cards without their Tokens.
+    // The 536 cards without their Tokens.
     let cards = || ygo_data::CardDb::from_cards(b.cards.iter().cloned().collect()).unwrap();
     token.id = CardId(73915051); // Scapegoat's own id
     assert!(cards().with_tokens(vec![token.clone()]).is_err());

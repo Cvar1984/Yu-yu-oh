@@ -240,6 +240,7 @@ fn the_pool_order_behind_the_card_rows_is_pinned() {
     assert_eq!((pool.len(), hash), (POOL_LEN, POOL_HASH));
 }
 
-/// The 535 cards and the Token, measured 2026-12-05.
-const POOL_LEN: usize = 536;
-const POOL_HASH: u64 = 0x4e02_933c_ff86_e484;
+/// The 536 cards and the Token, measured 2026-12-18 (Lord of D. added;
+/// the shipped network's rows were moved with `ygo remap-network`).
+const POOL_LEN: usize = 537;
+const POOL_HASH: u64 = 0x8e6c_33ba_c94e_275e;

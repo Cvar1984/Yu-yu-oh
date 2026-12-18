@@ -868,6 +868,21 @@ impl Game {
         forbidden
     }
 
+    /// Whether a continuous effect keeps card effects from targeting `card`
+    /// (Lord of D.). Checked when an effect is activated.
+    pub fn cannot_be_targeted(&self, card: InstanceId) -> bool {
+        if self.hooks & crate::pool::HOOK_TARGET == 0 {
+            return false;
+        }
+        let mut shielded = false;
+        self.for_each_continuous(|source, effect| {
+            if !shielded && effect.untargetable.is_some_and(|f| f(self, source, card)) {
+                shielded = true;
+            }
+        });
+        shielded
+    }
+
     /// `card`'s current Type: a face-up monster's may be changed by a
     /// continuous effect (the last one found wins); otherwise its own.
     pub fn race(&self, card: InstanceId) -> &str {

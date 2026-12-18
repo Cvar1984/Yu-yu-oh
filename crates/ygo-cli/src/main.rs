@@ -169,6 +169,20 @@ enum Command {
         #[command(flatten)]
         search: SearchArgs,
     },
+    /// Moves a network's learned card vectors to the current card pool
+    /// after cards were added or removed: each card keeps its own vector,
+    /// a new card starts with zeros. A network without vectors is copied.
+    RemapNetwork {
+        /// The `cards.json` the network was trained with.
+        #[arg(long)]
+        old_cards: PathBuf,
+        /// The network to remap.
+        #[arg(long)]
+        from: PathBuf,
+        /// Where to save the remapped network.
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// The league (M7): decks played by the network, rated generation after
     /// generation; the weakest leave, mutants of the best come in.
     League {
@@ -471,6 +485,14 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             )?;
             Ok(true)
         }
+        Command::RemapNetwork {
+            old_cards,
+            from,
+            out,
+        } => {
+            remap_network(&bundle, &old_cards, &from, &out)?;
+            Ok(true)
+        }
         Command::League { action } => match action {
             LeagueCommand::Run {
                 league: path,
@@ -769,6 +791,62 @@ fn load_collection(path: &Path, bundle: &Bundle) -> Result<Collection, DataError
 }
 
 /// `ygo imitate`: reads the records, trains, saves the network.
+/// `ygo remap-network`: card rows follow each card's id from the old pool
+/// (the old cards with today's Tokens) to the current one.
+fn remap_network(
+    bundle: &ygo_data::Bundle,
+    old_cards: &Path,
+    from: &Path,
+    out: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::collections::HashMap;
+    use ygo_ai::encode::CARD_ROWS;
+    use ygo_ai::neural::{Net, cpu};
+    use ygo_engine::{CardIndex, CardPool};
+    let tokens = bundle.cards.tokens().cloned().collect();
+    let old = CardPool::from_db(&ygo_data::CardDb::load(old_cards)?.with_tokens(tokens)?);
+    let new = CardPool::from_db(&bundle.cards);
+    if new.len() >= CARD_ROWS {
+        return Err(format!("{} cards do not fit {CARD_ROWS} rows", new.len()).into());
+    }
+    let ids = |pool: &CardPool| -> Vec<ygo_data::CardId> {
+        (0..pool.len() as u16)
+            .map(|i| pool.get(CardIndex(i)).id)
+            .collect()
+    };
+    let old_rows: HashMap<_, usize> = ids(&old)
+        .into_iter()
+        .enumerate()
+        .map(|(i, id)| (id, i + 1))
+        .collect();
+    // Row 0 is a hidden card; a card's row is its pool index plus 1.
+    let mut rows = vec![Some(0)];
+    rows.extend(ids(&new).iter().map(|id| old_rows.get(id).copied()));
+    let added: Vec<String> = (0..new.len() as u16)
+        .map(|i| new.get(CardIndex(i)))
+        .filter(|c| !old_rows.contains_key(&c.id))
+        .map(|c| c.name.clone())
+        .collect();
+    let removed = old_rows.len() + added.len() - new.len();
+    let moved = rows
+        .iter()
+        .enumerate()
+        .filter(|&(r, s)| s.is_some_and(|o| o != r))
+        .count();
+    Net::load(from, &cpu())?.remap_card_rows(&rows).save(out)?;
+    println!(
+        "{} cards: {moved} moved, {removed} removed, new: {}",
+        new.len(),
+        if added.is_empty() {
+            "none".to_string()
+        } else {
+            added.join(", ")
+        }
+    );
+    println!("saved {}", out.display());
+    Ok(())
+}
+
 fn imitate(
     bundle: &ygo_data::Bundle,
     dirs: &[PathBuf],

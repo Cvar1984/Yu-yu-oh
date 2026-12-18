@@ -128,7 +128,7 @@ fn the_deck_builder_gets_the_pool_and_checks_decks() {
     let mut host = Host::default();
     let answer = ok(&mut host, init_command(&[]));
     let pool = answer["pool"].as_array().unwrap();
-    assert_eq!(pool.len(), 535, "every deck card, no Tokens");
+    assert_eq!(pool.len(), 536, "every deck card, no Tokens");
     let card = |id: u64| pool.iter().find(|c| c["id"] == id).unwrap();
     assert_eq!(card(55144522)["limit"], 1, "Pot of Greed is limited");
     assert_eq!(card(89631139)["limit"], 3, "Blue-Eyes White Dragon");

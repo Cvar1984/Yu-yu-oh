@@ -273,6 +273,32 @@ impl Net {
         self
     }
 
+    /// This network with its card table moved to a changed card pool: new
+    /// row `r` takes old row `from[r]`, or zeros for a card the old pool
+    /// lacked (no learned identity yet); rows past `from` keep their values.
+    /// Every other weight is unchanged, so each old card plays as before. A
+    /// network without a card table is returned unchanged.
+    pub fn remap_card_rows(mut self, from: &[Option<usize>]) -> Self {
+        if let Some(t) = self.cards.as_mut() {
+            let weight = t.rows.weight.clone();
+            t.rows.weight = weight.map(|w| {
+                let [rows, dim] = w.dims();
+                let device = w.device();
+                let old: Vec<f32> = w.into_data().try_to_vec::<f32>().expect("f32 card rows");
+                let mut new = old.clone();
+                for (r, source) in from.iter().enumerate().take(rows) {
+                    let row = &mut new[r * dim..(r + 1) * dim];
+                    match source {
+                        Some(o) => row.copy_from_slice(&old[o * dim..(o + 1) * dim]),
+                        None => row.fill(0.0),
+                    }
+                }
+                Tensor::from_data(TensorData::new(new, vec![rows, dim]), &device)
+            });
+        }
+        self
+    }
+
     /// The widths of this network's hidden layers.
     pub fn widths(&self) -> Widths {
         let [_, card] = self.card1.weight.dims();
@@ -426,5 +452,30 @@ impl Player for NeuralPlayer {
             chosen
         };
         view.actions()[best].clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rows(net: &Net) -> Vec<f32> {
+        let t = net.cards.as_ref().expect("a card table");
+        t.rows.weight.val().into_data().try_to_vec::<f32>().unwrap()
+    }
+
+    #[test]
+    fn remapping_moves_card_rows_and_zeroes_new_cards() {
+        let device = cpu();
+        let net = Net::with_widths(&device, Widths::CARDS);
+        let dim = Widths::CARDS.cards;
+        let before = rows(&net);
+        let row = |v: &[f32], r: usize| v[r * dim..(r + 1) * dim].to_vec();
+        // Row 0 stays, a new card takes row 1, the old row 1 moves to 2.
+        let after = rows(&net.remap_card_rows(&[Some(0), None, Some(1)]));
+        assert_eq!(row(&after, 0), row(&before, 0));
+        assert!(row(&after, 1).iter().all(|&x| x == 0.0));
+        assert_eq!(row(&after, 2), row(&before, 1));
+        assert_eq!(row(&after, 3), row(&before, 3), "past the map: unchanged");
     }
 }
