@@ -190,10 +190,10 @@ fn a_broken_style_file_is_refused() {
         let text = format!(r#"{{"schema_version": 1, "styles": [{styles}]}}"#);
         Styles::parse(&text, Path::new("styles.json")).and_then(|s| s.validate(&b.cards, &decks))
     };
-    let casters = r#"{"name": "Casters", "deck": "owner_exodia_40.json", "theme": {"race": "Spellcaster", "min_monsters": 10}}"#;
+    let casters = r#"{"name": "Casters", "deck": "owner_exodia_40.json", "theme": {"race": "Spellcaster", "min_monsters": 9}}"#;
     assert!(check(casters).is_ok());
-    // The deck holds 10 Spellcasters.
-    let too_many = casters.replace("10", "11");
+    // The deck holds 9 Spellcasters.
+    let too_many = casters.replace(r#""min_monsters": 9"#, r#""min_monsters": 10"#);
     assert!(
         matches!(check(&too_many), Err(DataError::InvalidStyle { ref style, .. }) if style == "Casters")
     );

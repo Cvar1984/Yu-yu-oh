@@ -2,7 +2,7 @@
  "schema_version": 1,
  "name": "Exodia (owner)",
  "for": "owner",
- "notes": "Owner 2026-12-03: their Exodia deck, read from a screenshot (16 monsters, 15 Spells, 9 Traps; Twin-Headed Thunder Dragon in the Extra Deck); added on the owner's request although the 2026-11-22 rule said no Exodia stall deck. Played by the shipped network on both sides, 250 games against each shipped deck (seed 31000): 14.6% won overall (4.4% against E5 DARK Plasma to 44.0% against E4 Big Beatdown), 1 win by Exodia in 2,750 games, 30% of its losses by deck-out: the network had never seen an Exodia deck.",
+ "notes": "Owner 2026-12-18: save slot 1 of their game, read from a screenshot in the game's order (13 monsters, 16 Spells, 11 Traps; Twin-Headed Thunder Dragon in the Extra Deck). It replaces the 2026-12-03 version (which ran 3 Thunder Dragon, Giant Soldier of Stone, Mystical Elf, Cannon Soldier, Fissure, Snatch Steal, Last Will, 2 Trap Hole, Mirror Force; in came Penguin Soldier, 2 Mask of Darkness, 2 Messenger of Peace, a third Graceful Charity, Premature Burial, 2 Magic Jammer, a second Backup Soldier, a third Jar of Greed, Call of the Haunted). Measured 2026-12-18 (the shipped network on both sides, seed 525000, 1,000 games): 8.2% ±1.7 against slot 3. Network against random, mirror, 400 games (seed 525500): 98.8% ±1.1.",
  "main": [
   {
    "id": 8124921,
@@ -25,14 +25,24 @@
    "count": 1
   },
   {
-   "id": 33396948,
-   "name": "Exodia the Forbidden One",
-   "count": 1
-  },
-  {
    "id": 31560081,
    "name": "Magician of Faith",
    "count": 3
+  },
+  {
+   "id": 93920745,
+   "name": "Penguin Soldier",
+   "count": 1
+  },
+  {
+   "id": 28933734,
+   "name": "Mask of Darkness",
+   "count": 2
+  },
+  {
+   "id": 33396948,
+   "name": "Exodia the Forbidden One",
+   "count": 1
   },
   {
    "id": 26202165,
@@ -40,29 +50,9 @@
    "count": 1
   },
   {
-   "id": 13039848,
-   "name": "Giant Soldier of Stone",
-   "count": 1
-  },
-  {
-   "id": 15025844,
-   "name": "Mystical Elf",
-   "count": 1
-  },
-  {
    "id": 78010363,
    "name": "Witch of the Black Forest",
    "count": 1
-  },
-  {
-   "id": 11384280,
-   "name": "Cannon Soldier",
-   "count": 1
-  },
-  {
-   "id": 31786629,
-   "name": "Thunder Dragon",
-   "count": 3
   },
   {
    "id": 53129443,
@@ -72,11 +62,6 @@
   {
    "id": 12580477,
    "name": "Raigeki",
-   "count": 1
-  },
-  {
-   "id": 66788016,
-   "name": "Fissure",
    "count": 1
   },
   {
@@ -100,19 +85,14 @@
    "count": 1
   },
   {
-   "id": 45986603,
-   "name": "Snatch Steal",
-   "count": 1
-  },
-  {
    "id": 74191942,
    "name": "Painful Choice",
    "count": 1
   },
   {
-   "id": 85602018,
-   "name": "Last Will",
-   "count": 1
+   "id": 44656491,
+   "name": "Messenger of Peace",
+   "count": 2
   },
   {
    "id": 73915051,
@@ -122,16 +102,16 @@
   {
    "id": 79571449,
    "name": "Graceful Charity",
-   "count": 2
+   "count": 3
+  },
+  {
+   "id": 70828912,
+   "name": "Premature Burial",
+   "count": 1
   },
   {
    "id": 43711255,
    "name": "Prohibition",
-   "count": 2
-  },
-  {
-   "id": 4206964,
-   "name": "Trap Hole",
    "count": 2
   },
   {
@@ -140,19 +120,24 @@
    "count": 1
   },
   {
-   "id": 44095762,
-   "name": "Mirror Force",
-   "count": 1
+   "id": 77414722,
+   "name": "Magic Jammer",
+   "count": 2
   },
   {
    "id": 36280194,
    "name": "Backup Soldier",
-   "count": 1
+   "count": 2
   },
   {
    "id": 83968380,
    "name": "Jar of Greed",
-   "count": 2
+   "count": 3
+  },
+  {
+   "id": 97077563,
+   "name": "Call of the Haunted",
+   "count": 1
   },
   {
    "id": 85742772,

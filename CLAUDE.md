@@ -11,7 +11,7 @@ Full spec: `docs/handoff.md` (its dated updates win over older sections). Each m
 - Card images are Konami-owned and never committed (`images/` is git-ignored); so are sounds (`audio/`).
 - Effects never go into `cards.json`; they are Rust scripts in `ygo-cards`, keyed by card id.
 - The trained network is the bot (owner, 2026-11-25); the random bot stays as the floor and the fuzzing driver.
-- Decks use the whole card pool under the ban list (owner, 2026-11-28: the save games, their decks and collections were removed). `data/decks/` holds only the owner's Exodia deck (`for: "owner"`, 2026-12-03): the six enemy decks, the five themed owner decks and the built Toon deck broke the game's limits and were removed (owner, 2026-12-18), and so were their styles. Tests that need more decks use `ygo_engine::testing::pool_deck(part)` (40 different Main Deck cards in id order, legal, no file), never copies of removed decks.
+- Decks use the whole card pool under the ban list (owner, 2026-11-28: the save games, their decks and collections were removed). `data/decks/` holds the owner's in-game save slots (2026-12-18, read from screenshots): slot 1, their Exodia deck (`owner_exodia_40.json`, replacing the 2026-12-03 version), and slot 3 (`owner_slot3_40.json`, style "Slot 3" with no rule). The six enemy decks, the five themed owner decks and the built Toon deck broke the game's limits and were removed (owner, 2026-12-18), and so were their styles. Tests that need more decks use `ygo_engine::testing::pool_deck(part)` (40 different Main Deck cards in id order, legal, no file), never copies of removed decks.
 
 ## Layout
 
@@ -157,4 +157,4 @@ python3 -m http.server -d web/play/dist           # play it locally
 
 ## Still open
 
-- New fixed decks (2026-12-18): only the Exodia deck and its style are left, so the league has one fixed member, `tools/ship_check.py` has no non-Exodia mirrors to judge (it stops and says so), and M8's gate (owner, 2026-11-29: in a league, the deck builder's best deck of each style ranks above that style's fixed deck) has one style. New decks under the new limits are the owner's call.
+- Fixed decks (2026-12-18): the owner is sending their save slots; slots 1 and 3 are in. With two shipped decks the league has two fixed members and `tools/ship_check.py` one non-Exodia mirror (slot 3). Slot 3's style has no rule until the owner gives one.
