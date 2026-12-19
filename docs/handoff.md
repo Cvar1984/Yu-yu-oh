@@ -411,3 +411,7 @@ The owner is sending the decks of their in-game save slots (screenshots of the g
 ## Update 2026-12-18: a network for any deck (owner)
 
 The owner wants a bot that finds good card combinations for any type of deck, starting with a network trained until it plays any deck well (CPU only for now). `docs/generalization-plan.md` holds the plan and results: `ygo gen-decks` (random legal decks and mutants), held-out decks in `data/bench/`, `ygo train` covering a large deck pool over the generations with `--patience`. The baseline: the shipped network beats random 92.57% ±0.66 on the held-out decks. The new decks found an engine bug, fixed: after a chain inside a summon's negation window resolved without negating it, a speed-2 card could start a chain before the summon succeeded.
+
+## Update 2026-12-19: a new network, trained on the owner's decks
+
+Self-play on new decks failed until the value head was calibrated (`docs/generalization-plan.md`); trained then on the owner's two decks, generation 5 passed the shipping rule (alone 57.40% ±1.94 over 2,500 games, slot 3 mirror 54.50% ±3.09, with search 46.00% ±6.91 over 200 games) and is `data/networks/best.bpk`.

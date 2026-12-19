@@ -149,3 +149,41 @@ Generation 1 plays any deck better than the shipped network against random
 search is ahead of the shipped network's, but alone it only ties the
 shipped network, so it fails the shipping rule (alone, the 95% interval
 above 50%). `data/networks/best.bpk` stays; the owner decides.
+
+### Training on the owner's two decks, and the network shipped (2026-12-19)
+
+Owner, 2026-12-19: "continue teaching it to play both of my deck". `ygo train
+data/decks/owner_exodia_40.json data/decks/owner_slot3_40.json --against
+<the same two> --from checkpoints/any-4/gen-1.bpk --keep-training
+--keep-pieces 2 --generations 20 --games 576 --epochs 1 --patience 3 --seed
+65000000` (`checkpoints/owner`; 144 games per ordered pair a generation, the
+Exodia bootstrap rule in generations 1 and 2):
+
+| Generation | Decisions | Value error after | Gate (alone against the run's best) |
+| --- | --- | --- | --- |
+| 1 | 115,622 | 0.899 | **52.5% ±2.2, promoted** |
+| 2 | 95,008 | 0.994 | 51.9% ±2.2, kept |
+| 3 | 71,621 | 0.853 | **52.4% ±2.2, promoted** |
+| 4 | 76,827 | 0.781 | 51.3% ±2.2, kept |
+| 5 | 74,270 | 0.803 | **57.2% ±2.2, promoted** |
+
+Generation 5 against the network shipped 2026-12-05, fresh seeds
+(`tools/ship_check.py checkpoints/owner/gen-5.bpk --seed 9950000
+--mirror-games 1000 --exodia-games 250 --search-games 100`; with one
+non-Exodia deck left, 250 mirror games leave an interval of ±6, too wide to
+judge, so the mirrors got 1,000 games):
+
+| Alone against alone | Result |
+| --- | --- |
+| Exodia mirror (1,000) | 58.9% |
+| slot 3 mirror (1,000) | **54.50% ±3.09** |
+| new plays slot 1 against slot 3 (250) | 29.6% (the shipped network on both sides: 8.2%) |
+| new plays slot 3 against slot 1 (250) | 90.8% |
+| overall (2,500) | **57.40% ±1.94** |
+| with search, both mirrors (200) | 46.00% ±6.91 (not clearly below 50%) |
+
+It passes the shipping rule and replaced `data/networks/best.bpk`; the
+earlier one is kept as `checkpoints/v2-shipped.bpk` (git-ignored). Generation
+3, checked earlier with 250 mirror games, passed overall (55.20% ±3.56) but
+not the slot 3 mirror's interval (52.8% ±6.19). The run goes on from
+generation 5.

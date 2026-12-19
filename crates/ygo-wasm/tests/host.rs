@@ -299,7 +299,17 @@ fn steps_carry_cues_for_each_visible_move() {
         let mut rng = seed;
         loop {
             for step in answer["steps"].as_array().unwrap() {
-                for cue in step["cues"].as_array().unwrap() {
+                let cues = step["cues"].as_array().unwrap();
+                // A card that leaves the field within the step (an attacker
+                // destroyed in battle, a Token removed) may be gone from its view.
+                let left = |inst: u64| {
+                    cues.iter().any(|c| {
+                        c["card"].as_u64() == Some(inst)
+                            && ["destroy", "banish", "graveyard", "to_hand", "to_deck"]
+                                .contains(&c["kind"].as_str().unwrap())
+                    })
+                };
+                for cue in cues {
                     let kind = cue["kind"].as_str().unwrap().to_string();
                     assert!(
                         cue.get("name").is_none() && cue.get("id").is_none(),
@@ -309,7 +319,7 @@ fn steps_carry_cues_for_each_visible_move() {
                         let inst = cue["card"].as_u64().unwrap();
                         let shown = step["view"].to_string();
                         assert!(
-                            shown.contains(&format!("\"instance\":{inst},")),
+                            shown.contains(&format!("\"instance\":{inst},")) || left(inst),
                             "{kind}: instance {inst} is in the step's view"
                         );
                     }

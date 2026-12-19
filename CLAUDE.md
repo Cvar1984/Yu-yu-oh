@@ -30,7 +30,7 @@ Full spec: `docs/handoff.md` (its dated updates win over older sections). Each m
 | `config/rules.toml` | House rules; also names the card, ban list and Token files | |
 | `data/` | Cards, ban list, Tokens, decks, styles (`styles.json`), built decks (`built/`), held-out decks (`bench/`), the shipped network (`data/networks/best.bpk`); see `data/README.md` | |
 | `tools/` | `refresh_cards.py` (cards and images), `deck_trim.py` and `deck_theme.py` (network-judged deck building), `ladder.py` (bot ladder), `ship_check.py` (the shipping rule for a new network), `web_*_check.js` (browser checks, Node and Playwright) | |
-| git-ignored | `images/`, `audio/`, `records/` (game records), `build/` (deck builder runs), `checkpoints/` (networks; `owner-2.bpk`, `train/best.bpk` and `wide-shipped.bpk` are the earlier shipped networks, oldest first), `league/` (league files) | |
+| git-ignored | `images/`, `audio/`, `records/` (game records), `build/` (deck builder runs), `checkpoints/` (networks; `owner-2.bpk`, `train/best.bpk`, `wide-shipped.bpk` and `v2-shipped.bpk` are the earlier shipped networks, oldest first), `league/` (league files) | |
 
 ## Status
 
@@ -41,7 +41,7 @@ Milestones and gates: `docs/handoff.md`. Do not start a milestone before the pre
 - M7 passed (2026-11-28, `docs/m7-plan.md`): the league ran 50 generations unattended (23.5 minutes, 80,280 games); its best decks, all descended from the E5 DARK Plasma deck, score 72.7% ±5.4 against the fixed decks.
 - Since 2026-11-29 the league keeps every style evolving (`lineage_quota`, below).
 - Network v2 shipped (2026-12-05, `docs/network-v2-plan.md`, `docs/adr/0001-network-card-identity.md`): the network also learns a vector per card (`Widths::CARDS`); trained from the shipped weights by self-play over all 144 deck pairings, it beats the network before it alone 54.95% ±1.29 (5,750 games, 54.13% ±1.86 in the non-Exodia mirrors) and with search 52.67% ±4.00.
-- Generalization (2026-12-18, `docs/generalization-plan.md`, CPU only): train the network on random legal decks and mutants of the save slots (`ygo gen-decks`) until it stops improving, judged on held-out decks (`data/bench/`), then build decks with it. Baseline: the shipped network beats random 92.57% ±0.66 on the held-out decks.
+- Generalization (2026-12-18, `docs/generalization-plan.md`, CPU only): train the network on random legal decks and mutants of the save slots (`ygo gen-decks`) until it stops improving, judged on held-out decks (`data/bench/`), then build decks with it. Self-play stalled until the value head was calibrated on the new decks (it misjudged them, which misled the search). Shipped 2026-12-19: calibrated, then trained on the owner's two decks; against the network before it, alone, 57.40% ±1.94 (2,500 games; slot 3 mirror 54.50% ±3.09, Exodia mirror 58.90%), with search 46.00% ±6.91 (200 games). The earlier network is `checkpoints/v2-shipped.bpk` (git-ignored).
 - Next: M8, the deck builder; its gate is judged in a league (see "Still open").
 
 ## Conventions
