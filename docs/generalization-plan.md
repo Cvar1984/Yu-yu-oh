@@ -38,6 +38,9 @@ network runs on burn's pure-Rust `flex` backend).
    `--patience K` stops the run after K gates in a row keep the best.
    Peak: 3 failed gates in a row, and less than 1 point gained on the
    held-out decks since the last promotion.
+   Before self-play, the value head is calibrated on the new decks (games
+   of the network alone, then `ygo imitate --from`): see "Training runs"
+   below for why.
 5. **Ship** with `tools/ship_check.py` against the current network, and
    report the held-out results.
 6. **Deck building** with the new network: `ygo build-deck` per style.
@@ -84,3 +87,46 @@ Afterwards, random bots on every new deck found no other panic: each of
 the 126 bench and training decks in a mirror (300 games each, 37,800
 games), and 400 more random decks (`--seed 777`) each against another
 (150 games each, 60,000 games).
+
+### Training runs and why the first ones failed
+
+All runs: `ygo train <pool> --against <pool> --keep-training --games 576
+--patience 3`, gates alone against the run's best (at first the start
+network), 2,000 games each.
+
+| Run | Start | Pool | Epochs | Rules | Gates |
+| --- | --- | --- | --- | --- | --- |
+| `any` | shipped | 102 decks | 2 | current | 46.0% (then the container restarted) |
+| `any-2` | shipped | 102 decks | 1 | current | 49.9%, 47.2%, 46.1%: stopped |
+| `any-3` | shipped | 42 (mutants and slots) | 1 | current | 44.0% (stopped by hand) |
+| `any-old` | shipped | 42 (mutants and slots) | 1 | 5-card hand, after-draw limit | 45.8% (stopped by hand) |
+
+Every candidate lost to the network it came from, while Network v2 run 2
+(the 12 built decks of the time, the same recipe) gated 50.7% to 53.0%.
+Neither the pool nor the epochs nor the hand rules explained it. What did:
+before training, the shipped network's value error on these games was
+1.13 to 1.45 (mean squared error against +1 or -1; always guessing 0 scores
+about 1.0). It judged most positions won for the player deciding (1 + 0.67²
+= 1.45), so its search was steered by a wrong value, and the policy learned
+from that search's visits got worse each generation. Its own play was not
+the problem: on the held-out decks it beats random as well as before.
+
+The card table is part of the story but not the cause: the 121 cards of
+the old training decks have trained vectors (rms 0.152), the other 416
+still their random start (rms 0.098, started at 0.1). Zeroing those 416
+changed nothing measurable (92.35% against random; 50.47% ±1.27 against
+the shipped network on the held-out decks).
+
+**Calibration** (`checkpoints/calib/calib.bpk`, git-ignored): 2,000 games of
+the shipped network alone on both sides over 500 random pairs of the
+training pool (4 games each, seeds 70,000,000 + 100 a pair,
+`records/calib`), then `ygo imitate records/calib --from
+data/networks/best.bpk --epochs 2 --learning-rate 3e-4 --seed 7`: held-out
+value error 1.127, then 0.633, then 0.591; agreement with its own moves
+100%, then 95.1%, 95.3%. On the held-out decks against the shipped network:
+alone 47.57% ±1.26 (6,000 games, seed 33,000,000); **with search on both
+sides 56.67% ±4.43** (480 games, 20 a deck, seed 34,000,000). The search is
+what a better value helps, and it now beats the shipped network's search.
+
+Next: self-play from the calibrated network (`any-4`, the 102-deck pool,
+1 epoch, seed 64,000,000).
