@@ -128,5 +128,24 @@ alone 47.57% ±1.26 (6,000 games, seed 33,000,000); **with search on both
 sides 56.67% ±4.43** (480 games, 20 a deck, seed 34,000,000). The search is
 what a better value helps, and it now beats the shipped network's search.
 
-Next: self-play from the calibrated network (`any-4`, the 102-deck pool,
-1 epoch, seed 64,000,000).
+**Self-play from the calibrated network** (`any-4`: `ygo train build/pool/*.json
+--against build/pool/*.json --from checkpoints/calib/calib.bpk
+--keep-training --generations 20 --games 576 --epochs 1 --patience 3 --seed
+64000000`): gates against the calibrated network 52.0%, 50.5%, 50.5% (each
+±2.2), then the patience rule stopped it: the plateau of this recipe on this
+container. Held-out value error stayed at 0.56 to 0.62.
+
+On the held-out decks (`data/bench/`), the same seeds for every network:
+
+| Network | Alone against random (6,000 games) | Alone against the shipped network (6,000) | Search against its search (480) |
+| --- | --- | --- | --- |
+| shipped (2026-12-05) | 92.57% ±0.66 | | |
+| calibrated | | 47.57% ±1.26 | 56.67% ±4.43 |
+| `any-4` generation 1 | **94.27% ±0.59** | 49.80% ±1.27 | 53.96% ±4.46 |
+| `any-4` generation 3 | | 49.43% ±1.27 | |
+
+Generation 1 plays any deck better than the shipped network against random
+(the intervals do not overlap; bench-random-012 66.0% to 90.0%), and its
+search is ahead of the shipped network's, but alone it only ties the
+shipped network, so it fails the shipping rule (alone, the 95% interval
+above 50%). `data/networks/best.bpk` stays; the owner decides.
