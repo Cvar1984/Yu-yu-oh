@@ -166,6 +166,9 @@ Exodia bootstrap rule in generations 1 and 2):
 | 3 | 71,621 | 0.853 | **52.4% ±2.2, promoted** |
 | 4 | 76,827 | 0.781 | 51.3% ±2.2, kept |
 | 5 | 74,270 | 0.803 | **57.2% ±2.2, promoted** |
+| 6 | 61,185 | 0.806 | 48.1% ±2.2, kept |
+| 7 | 80,222 | 0.704 | 47.2% ±2.2, kept |
+| 8 | 73,440 | 0.816 | 49.5% ±2.2, kept; the run stopped (`--patience 3`) |
 
 Generation 5 against the network shipped 2026-12-05, fresh seeds
 (`tools/ship_check.py checkpoints/owner/gen-5.bpk --seed 9950000
@@ -185,5 +188,8 @@ judge, so the mirrors got 1,000 games):
 It passes the shipping rule and replaced `data/networks/best.bpk`; the
 earlier one is kept as `checkpoints/v2-shipped.bpk` (git-ignored). Generation
 3, checked earlier with 250 mirror games, passed overall (55.20% ±3.56) but
-not the slot 3 mirror's interval (52.8% ±6.19). The run goes on from
-generation 5.
+not the slot 3 mirror's interval (52.8% ±6.19). After generation 5 three
+gates in a row kept the best and the run stopped (about 4.6 hours in all):
+generation 5 is this setting's plateau on the owner's two decks. Each
+candidate trains on from the one before it (`--keep-training`), and none of
+the three came within the gate's interval of beating generation 5.
