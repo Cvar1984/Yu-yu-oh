@@ -221,3 +221,27 @@ At 100 steps the search is no better than the network it guides, so
 AlphaZero has nothing to learn; at 400 it is. The next run
 (`checkpoints/owner-3`, seed 68000000) is the second run's settings with
 `--iterations 400`; its self-play costs about four times as much.
+
+The 400-step run (`checkpoints/owner-3`) lost its first two gates too (45.9%
+±2.2, 39.7% ±2.1) and was stopped. So were a run with `--learning-rate 1e-4`
+(`checkpoints/owner-4`, 38.8% ±2.1) and one without the Exodia bootstrap rule
+(`checkpoints/owner-5`, 41.2% ±2.2). Every first generation trained from the
+shipped network has lost its gate. A control, the shipped network trained one
+epoch at a learning rate of 1e-9 (`ygo imitate`), plays exactly like it, so
+the save, load and training path is sound: what the candidates learn is
+worse. Split by deck pairing (each candidate alone against the shipped
+network, 250 games each, seed 70000000), the loss sits mostly in the Exodia
+mirror:
+
+| Candidate | Exodia mirror | Exodia against slot 3 | Slot 3 against Exodia | Slot 3 mirror |
+| --- | --- | --- | --- | --- |
+| shipped network against itself | 50% | 22.0% | 77.6% | 50% |
+| 400 steps, bootstrap rule (owner-3 gen 1) | 34.0% | 23.6% | 71.6% | 52.4% |
+| learning rate 1e-4, bootstrap rule (owner-4 gen 1) | 29.2% | 16.8% | 66.8% | 44.8% |
+| no bootstrap rule (owner-5 gen 1) | 32.4% | 16.4% | 69.6% | 45.2% |
+| control (learning rate 1e-9) | 50.4% | | 77.6% | |
+
+In the Exodia mirror the shipped network beats each candidate mostly on Life
+Points, not by Exodia. Learning from the search's Exodia games, at 100 or 400
+steps, makes the network's own Exodia play worse; with 400 steps the slot 3
+games no longer hurt.
