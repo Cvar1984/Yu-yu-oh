@@ -142,6 +142,17 @@ fn who_goes_first_follows_the_choice() {
     }
 }
 
+/// `network-search` plays with the search network when one is loaded, and
+/// `network` never does.
+#[test]
+fn the_search_bot_plays_with_its_own_network() {
+    let mut only_search = bots();
+    only_search.search_network = only_search.network.take();
+    assert!(only_search.make("network-search", 1).is_ok());
+    let err = only_search.make("network", 1).err().expect("no network");
+    assert!(err.contains("no network is loaded"), "{err}");
+}
+
 #[test]
 fn the_screen_shows_the_board_and_never_a_hidden_card() {
     let shared = ygo_engine::testing::shared_from(ygo_cards::registry());

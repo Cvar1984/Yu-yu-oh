@@ -117,6 +117,7 @@ fn init_offers_the_legal_decks_and_every_bot() {
     assert_eq!(answer["default_bot"], "random");
     assert_eq!(answer["bots"], json!(["random"]));
     assert!(bare.set_network(b"not a network".to_vec()).is_err());
+    assert!(bare.set_search_network(b"not a network".to_vec()).is_err());
 
     let refused = call(
         &mut host,

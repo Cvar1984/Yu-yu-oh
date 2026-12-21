@@ -2,9 +2,9 @@
 //! generation the best network's search plays itself on the decks (mirror
 //! games, each deck equally often, each side first in half), a candidate
 //! trains from the best on the last `buffer` generations' games, and the
-//! candidate plays the best, both alone (most likely action), over
-//! `gate_games`: it becomes the best only if its 95% interval lies above
-//! 50% (the M6 gate). Every candidate is saved as `gen-<g>.bpk` and the
+//! candidate plays the best, both alone (most likely action) or with
+//! `gate_search` both searching, over `gate_games`: it becomes the best only
+//! if its 95% interval lies above 50% (the M6 gate). Every candidate is saved as `gen-<g>.bpk` and the
 //! best as `best.bpk` in `out`. With `against` decks, games pair each deck
 //! with each of those instead of mirrors; with `keep_pieces`, the first
 //! generations play under the Exodia bootstrap rule (`docs/exodia-plan.md`).
@@ -51,6 +51,10 @@ pub struct TrainOptions<'a> {
     /// Stop after this many gates in a row keep the best; 0 never stops
     /// early.
     pub patience: usize,
+    /// Gate with these search settings on both sides instead of alone:
+    /// self-play can make a network a better guide for the search and a
+    /// worse player alone (`docs/generalization-plan.md`).
+    pub gate_search: Option<MctsSettings>,
     pub search: MctsSettings,
     pub train: Options,
     pub seed: u64,
@@ -188,8 +192,10 @@ fn self_play(
     Ok(games)
 }
 
-/// The candidate alone against the best alone, the games split over the
-/// deck pairs; in a pair of two decks each network plays each deck.
+/// The candidate against the best, both alone or, with `search`, both
+/// searching, the games split over the deck pairs; in a pair of two decks
+/// each network plays each deck.
+#[allow(clippy::too_many_arguments)]
 pub fn gate(
     bots: &Bots,
     candidate: &Path,
@@ -198,10 +204,20 @@ pub fn gate(
     games: u32,
     seed: u64,
     threads: usize,
+    search: Option<&MctsSettings>,
 ) -> Result<Gate, String> {
+    let mut searching;
+    let (bots, kind) = match search {
+        Some(s) => {
+            searching = bots.clone();
+            searching.mcts = s.clone();
+            (&searching, "neural-search")
+        }
+        None => (bots, "neural"),
+    };
     let (a, b) = (
-        format!("neural:{}", candidate.display()),
-        format!("neural:{}", best.display()),
+        format!("{kind}:{}", candidate.display()),
+        format!("{kind}:{}", best.display()),
     );
     let sides: Vec<(&Deck, &Deck)> = pairs
         .iter()
@@ -305,6 +321,7 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
             opts.gate_games,
             opts.seed.wrapping_add(generation as u64 * 7_919),
             opts.threads,
+            opts.gate_search.as_ref(),
         )?;
         let verdict = if g.passed() {
             "promoted"
@@ -312,7 +329,12 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
             "kept the best"
         };
         println!(
-            "  gate: candidate {:.1}% ±{:.1} against the best over {} games: {verdict}",
+            "  gate{}: candidate {:.1}% ±{:.1} against the best over {} games: {verdict}",
+            if opts.gate_search.is_some() {
+                " (both searching)"
+            } else {
+                ""
+            },
             100.0 * g.score,
             100.0 * g.half,
             g.games

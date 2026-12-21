@@ -10,10 +10,16 @@ if, against the shipped network on fresh seeds,
 2. search against search (100 iterations), every deck's mirror
    (--search-games a deck): the 95% interval reaches 50% (not clearly worse).
 
+With --search the candidate is judged for data/networks/search.bpk, the
+network the `network-search` bot plays with (owner, 2026-12-21): rule 1 with
+search on both sides (`neural-search:` against `network-search`, 100
+iterations), and no rule 2.
+
 Draws count half. Prints every result and a verdict; changes nothing.
 
 Usage (release build first):
   tools/ship_check.py checkpoints/v2/run-2/gen-4.bpk --seed 9800000
+  tools/ship_check.py checkpoints/owner-3/gen-1.bpk --search --seed 9990000
 """
 import argparse
 import math
@@ -56,8 +62,12 @@ def main():
     p.add_argument("--exodia-games", type=int, default=125)
     p.add_argument("--search-games", type=int, default=50)
     p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--search", action="store_true",
+                   help="judge it for the search bot: rule 1 with search on both sides")
     args = p.parse_args()
-    new = "neural:" + args.candidate
+    mode, new, old = (("search", "neural-search:", "network-search") if args.search
+                      else ("alone", "neural:", "network"))
+    new += args.candidate
     decks = sorted(str(d.relative_to(ROOT)) for d in (ROOT / "data" / "decks").glob("*.json"))
     others = [d for d in decks if d != EXODIA]
     if not others:
@@ -65,23 +75,28 @@ def main():
         raise SystemExit("ship_check: the rule judges the mirrors of decks other than Exodia, "
                          "and data/decks/ holds none; add decks first")
 
-    print(f"# {args.candidate} against the shipped network")
+    print(f"# {args.candidate} against the shipped network ({old})")
     mirrors, pairings = {}, []
     for k, d in enumerate(decks):
-        r = sim(d, d, new, "network", args.mirror_games, args.seed + k * 1000, args.threads)
+        r = sim(d, d, new, old, args.mirror_games, args.seed + k * 1000, args.threads)
         mirrors[d] = r
-        print(f"  alone, {Path(d).stem} mirror: {(r[0] + r[1] / 2) / r[2]:.1%} ({r[2]})", flush=True)
+        print(f"  {mode}, {Path(d).stem} mirror: {(r[0] + r[1] / 2) / r[2]:.1%} ({r[2]})", flush=True)
     for k, o in enumerate(others):
         for side, (a, b) in enumerate([(EXODIA, o), (o, EXODIA)]):
             seed = args.seed + 100_000 + k * 1000 + side * 500
-            r = sim(a, b, new, "network", args.exodia_games, seed, args.threads)
+            r = sim(a, b, new, old, args.exodia_games, seed, args.threads)
             pairings.append(r)
-            print(f"  alone, new plays {Path(a).stem} against {Path(b).stem}: "
+            print(f"  {mode}, new plays {Path(a).stem} against {Path(b).stem}: "
                   f"{(r[0] + r[1] / 2) / r[2]:.1%} ({r[2]})", flush=True)
-    low_all, _ = pooled("alone, overall", list(mirrors.values()) + pairings)
-    low_others, _ = pooled("alone, non-Exodia mirrors", [mirrors[d] for d in others])
-    pooled("alone, Exodia mirror", [mirrors[EXODIA]])
-    pooled("alone, Exodia pairings", pairings)
+    low_all, _ = pooled(f"{mode}, overall", list(mirrors.values()) + pairings)
+    low_others, _ = pooled(f"{mode}, non-Exodia mirrors", [mirrors[d] for d in others])
+    pooled(f"{mode}, Exodia mirror", [mirrors[EXODIA]])
+    pooled(f"{mode}, Exodia pairings", pairings)
+    if args.search:
+        passed = low_all > 0.5 and low_others > 0.5
+        print(f"VERDICT: {'passes' if passed else 'fails'} (search overall low {low_all:.2%}, "
+              f"non-Exodia mirrors low {low_others:.2%})")
+        return
     search = []
     for k, d in enumerate(decks):
         r = sim(d, d, "neural-search:" + args.candidate, "network-search", args.search_games,

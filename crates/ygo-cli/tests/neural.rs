@@ -121,7 +121,8 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
         hard_targets: false,
         gate_games: 4,
         patience: 0,
-        search,
+        gate_search: None,
+        search: search.clone(),
         train: ygo_train::imitation::Options {
             epochs: 1,
             batch: 16,
@@ -136,7 +137,20 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
     assert!(out.join("best.bpk").exists() && out.join("gen-1.bpk").exists());
     // In a pair of two decks the gate gives each network each deck.
     let best = out.join("best.bpk");
-    let g = train::gate(&bots(), &best, &best, &[(&deck, &exodia)], 4, 9, 2).unwrap();
+    let g = train::gate(&bots(), &best, &best, &[(&deck, &exodia)], 4, 9, 2, None).unwrap();
+    assert_eq!(g.games, 4);
+    // With search settings both networks search.
+    let g = train::gate(
+        &bots(),
+        &best,
+        &best,
+        &[(&deck, &exodia)],
+        4,
+        9,
+        2,
+        Some(&search),
+    )
+    .unwrap();
     assert_eq!(g.games, 4);
     std::fs::remove_dir_all(&out).ok();
     // The gate passes only when the whole interval lies above 50%.
@@ -181,6 +195,7 @@ fn keep_training_builds_on_the_latest_candidate() {
             hard_targets: false,
             gate_games: 0,
             patience: 0,
+            gate_search: None,
             search: search.clone(),
             train: ygo_train::imitation::Options {
                 epochs: 1,
@@ -283,6 +298,7 @@ fn patience_stops_after_that_many_failed_gates() {
         hard_targets: false,
         gate_games: 0,
         patience: 1,
+        gate_search: None,
         search: ygo_ai::mcts::MctsSettings {
             iterations: 3,
             ..Default::default()

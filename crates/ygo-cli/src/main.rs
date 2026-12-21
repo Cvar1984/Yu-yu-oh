@@ -22,10 +22,13 @@ struct Cli {
     /// Directory that relative paths in the rules file resolve against.
     #[arg(long, global = true, default_value = ".")]
     data_root: PathBuf,
-    /// The trained network the `network` and `network-search` bots play
-    /// with.
+    /// The trained network the `network` bot plays with (and
+    /// `network-search` when the search network's file is missing).
     #[arg(long, global = true, default_value = "data/networks/best.bpk")]
     network: PathBuf,
+    /// The trained network the `network-search` bot plays with.
+    #[arg(long, global = true, default_value = "data/networks/search.bpk")]
+    search_network: PathBuf,
     #[command(subcommand)]
     command: Command,
 }
@@ -158,6 +161,10 @@ enum Command {
         /// generation).
         #[arg(long, default_value_t = 0)]
         patience: usize,
+        /// Gate with search on both sides, at this many network evaluations
+        /// per decision, instead of each network alone (slower).
+        #[arg(long)]
+        gate_iterations: Option<u32>,
         #[arg(long, default_value_t = 2)]
         epochs: usize,
         #[arg(long, default_value_t = 128)]
@@ -497,7 +504,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 })?;
             }
             let mut bots = bots::Bots::new(&bundle);
-            load_network(&mut bots, &cli.network)?;
+            load_network(&mut bots, &cli.network, &cli.search_network)?;
             search.apply(&mut bots)?;
             let deck_a = decks::load_legal(&deck_a, &bundle)?;
             let deck_b = decks::load_legal(&deck_b, &bundle)?;
@@ -578,7 +585,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 seed,
             } => {
                 let mut bots = bots::Bots::new(&bundle);
-                load_network(&mut bots, &cli.network)?;
+                load_network(&mut bots, &cli.network, &cli.search_network)?;
                 let arena = league::BotArena {
                     bots: &bots,
                     bot: &bot,
@@ -638,7 +645,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             // Data paths are relative to --data-root, like those in rules.toml.
             let (styles_file, decks) = (cli.data_root.join(styles_file), cli.data_root.join(decks));
             let mut bots = bots::Bots::new(&bundle);
-            load_network(&mut bots, &cli.network)?;
+            load_network(&mut bots, &cli.network, &cli.search_network)?;
             let arena = league::BotArena {
                 bots: &bots,
                 bot: &bot,
@@ -735,6 +742,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             hard_targets,
             gate_games,
             patience,
+            gate_iterations,
             epochs,
             batch,
             learning_rate,
@@ -774,6 +782,10 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     hard_targets,
                     gate_games,
                     patience,
+                    gate_search: gate_iterations.map(|iterations| ygo_ai::mcts::MctsSettings {
+                        iterations,
+                        ..bots.mcts.clone()
+                    }),
                     search: bots.mcts.clone(),
                     train: ygo_train::imitation::Options {
                         epochs,
@@ -804,7 +816,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 .unwrap_or_default();
             let seed = seed.unwrap_or(now.as_nanos() as u64);
             let mut bots = bots::Bots::new(&bundle);
-            load_network(&mut bots, &cli.network)?;
+            load_network(&mut bots, &cli.network, &cli.search_network)?;
             search.apply(&mut bots)?;
             let deck = decks::load_legal(&deck, &bundle)?;
             let bot_deck = bot_deck
@@ -848,12 +860,17 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     }
 }
 
-/// The shipped network, when its file exists; the `network` bots refuse
-/// to play without it.
-fn load_network(bots: &mut bots::Bots, path: &Path) -> Result<(), String> {
-    if path.exists() {
-        bots.network = Some(ygo_ai::neural::Net::load(path, &ygo_ai::neural::cpu())?);
-    }
+/// The shipped networks, when their files exist; the `network` bots refuse
+/// to play without the first, and `network-search` falls back to it
+/// without the second.
+fn load_network(bots: &mut bots::Bots, path: &Path, search: &Path) -> Result<(), String> {
+    let load = |p: &Path| -> Result<_, String> {
+        p.exists()
+            .then(|| ygo_ai::neural::Net::load(p, &ygo_ai::neural::cpu()))
+            .transpose()
+    };
+    bots.network = load(path)?;
+    bots.search_network = load(search)?;
     Ok(())
 }
 
