@@ -245,3 +245,30 @@ In the Exodia mirror the shipped network beats each candidate mostly on Life
 Points, not by Exodia. Learning from the search's Exodia games, at 100 or 400
 steps, makes the network's own Exodia play worse; with 400 steps the slot 3
 games no longer hurt.
+
+### The candidates are better with search (2026-12-21)
+
+A run on slot 3 games only (`checkpoints/owner-6`: slot 3 against slot 3 and
+against slot 1, 400 steps) lost its first gate as well (46.1% ±2.2): alone it
+held the slot 3 mirror (49.6%) and lost where Exodia played (69.2% against
+77.6%, 15.6% against 22.0%). Yet the 400-step search is far stronger than
+the network alone in those games (200 each, seed 73000000): slot 3 against
+slot 1 84.5% ±5.0 (alone against alone 77.6%), slot 1 against slot 3 45.5%
+±6.9 (22.0%, with 86 Exodia wins).
+
+So the candidates were judged with search, the way `network-search` plays
+(100 steps on both sides, 100 games a pairing, seed 74000000):
+
+| Network with search against the shipped network with search | Exodia mirror | Slot 1 against slot 3 | Slot 3 against slot 1 | Slot 3 mirror |
+| --- | --- | --- | --- | --- |
+| shipped network against itself | 50% | 28.0% ±8.8 | 78.0% ±8.1 | 50% |
+| owner-3 gen 1 (400-step self-play) | **76.0% ±8.4** | 39.0% ±9.6 | 88.0% ±6.4 | **63.0% ±9.5** |
+| owner-3 gen 2 | **70.0% ±9.0** | | | **62.0% ±9.5** |
+
+With search the first candidate is better in every pairing (66.5% of 400
+games, where the shipped network scores 51.5%), while alone it is worse
+(45.9%). Self-play improves the network as the search's guide (its value and
+its priors) and hurts it as a player on its own; the gate and the shipping
+rule judge it alone, so they threw these networks away. The `network` bot
+(alone) is the default opponent in `ygo play` and the deck builder's player,
+so which network to ship is the owner's call.
