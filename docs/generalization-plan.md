@@ -272,3 +272,23 @@ its priors) and hurts it as a player on its own; the gate and the shipping
 rule judge it alone, so they threw these networks away. The `network` bot
 (alone) is the default opponent in `ygo play` and the deck builder's player,
 so which network to ship is the owner's call.
+
+### The search bot's own network, shipped (2026-12-21)
+
+The owner chose two networks (`network` alone keeps `best.bpk`;
+`network-search` plays with `data/networks/search.bpk`) and a gate with search
+(`ygo train --gate-iterations N`). Owner-3 generation 1 against the shipped
+network, both searching at 100 steps, fresh seeds (`tools/ship_check.py
+checkpoints/owner-3/gen-1.bpk --search --seed 9990000`):
+
+| With search against with search | Result |
+| --- | --- |
+| Exodia mirror (250) | 73.2% |
+| slot 3 mirror (250) | **61.20% ±6.04** |
+| new plays slot 1 against slot 3 (125) | 35.2% (the shipped network against itself: 28.0%) |
+| new plays slot 3 against slot 1 (125) | 76.8% (78.0%) |
+| overall (750) | **63.47% ±3.45** |
+
+It passes the rule with search and is `data/networks/search.bpk`. The browser
+game loads both networks, and a whole game against `network-search` played by
+tapping (`tools/web_ui_check.js` with that bot) showed no errors.

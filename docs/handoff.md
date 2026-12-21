@@ -415,3 +415,7 @@ The owner wants a bot that finds good card combinations for any type of deck, st
 ## Update 2026-12-19: a new network, trained on the owner's decks
 
 Self-play on new decks failed until the value head was calibrated (`docs/generalization-plan.md`); trained then on the owner's two decks, generation 5 passed the shipping rule (alone 57.40% ±1.94 over 2,500 games, slot 3 mirror 54.50% ±3.09, with search 46.00% ±6.91 over 200 games) and is `data/networks/best.bpk`.
+
+## Update 2026-12-21: the search bot gets its own network
+
+Self-play on the owner's decks kept failing its gate, which judges each network alone: every candidate trained from the shipped network played worse alone, mostly in Exodia games, but was a much better guide for the search (`docs/generalization-plan.md`). The owner chose two networks: `network` keeps `data/networks/best.bpk`, `network-search` plays with `data/networks/search.bpk` (`--search-network`; the browser game loads `data/search.bpk`). The first one, generation 1 of the 400-step run `checkpoints/owner-3`, passed the shipping rule with search on both sides (`tools/ship_check.py --search --seed 9990000`): 63.47% ±3.45 over 750 games, slot 3 mirror 61.20% ±6.04. Training now gates with search (`ygo train --gate-iterations 100`).
