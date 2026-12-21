@@ -193,3 +193,31 @@ gates in a row kept the best and the run stopped (about 4.6 hours in all):
 generation 5 is this setting's plateau on the owner's two decks. Each
 candidate trains on from the one before it (`--keep-training`), and none of
 the three came within the gate's interval of beating generation 5.
+
+### Why self-play stalled on the owner's decks, and more search (2026-12-21)
+
+A second run trained every candidate from the shipped network instead of from
+the last candidate (`checkpoints/owner-2`, no `--keep-training`, otherwise the
+same settings, seed 66000000). It got worse with every generation, although
+each started from the same weights:
+
+| Generation | Training samples (buffer of 3 generations) | Gate |
+| --- | --- | --- |
+| 1 | 53,077 | 47.9% ±2.2, kept |
+| 2 | 106,631 | 42.2% ±2.2, kept |
+| 3 | 160,794 | 38.2% ±2.1, kept; stopped |
+
+Only the amount of the search's games grew, so learning the search's choices
+made the network worse: the search no longer improved on the network.
+Measured on fresh seeds, the shipped network with search against itself
+alone, mirrors on the owner's decks, 200 games each:
+
+| Search steps per decision | Exodia mirror | Slot 3 mirror | Both (400) |
+| --- | --- | --- | --- |
+| 100 (`tools/ladder.py`, seed 67000000) | 45.0% ±6.9 | 57.0% ±6.9 | 51.00% ±4.90 |
+| 400 (`ygo sim --iterations 400`, seed 67000000) | 57.0% ±6.9 | 59.5% ±6.8 | 58.25% ±4.83 |
+
+At 100 steps the search is no better than the network it guides, so
+AlphaZero has nothing to learn; at 400 it is. The next run
+(`checkpoints/owner-3`, seed 68000000) is the second run's settings with
+`--iterations 400`; its self-play costs about four times as much.
