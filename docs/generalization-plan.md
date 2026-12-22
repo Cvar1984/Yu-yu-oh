@@ -292,3 +292,20 @@ checkpoints/owner-3/gen-1.bpk --search --seed 9990000`):
 It passes the rule with search and is `data/networks/search.bpk`. The browser
 game loads both networks, and a whole game against `network-search` played by
 tapping (`tools/web_ui_check.js` with that bot) showed no errors.
+
+Training then went on from the search network with the search gate
+(`checkpoints/search-1`: the owner's two decks, all four pairings,
+`--from data/networks/search.bpk --iterations 400 --gate-iterations 100
+--gate-games 1000 --patience 3 --seed 75000000`, each candidate from the
+best):
+
+| Generation | Decisions | Gate (both searching, 1,000 games) |
+| --- | --- | --- |
+| 1 | 59,345 | 49.9% ±3.1, kept |
+| 2 | 61,045 | 48.5% ±3.1, kept |
+| 3 | 59,856 | 52.4% ±3.1, kept; stopped |
+
+Unlike the gates judged alone, no candidate got worse, but none was clearly
+better: `data/networks/search.bpk` is this method's plateau on this CPU (576
+games a generation, about 2 hours each). More games a generation, on the
+owner's GPU machine, is the next step.
