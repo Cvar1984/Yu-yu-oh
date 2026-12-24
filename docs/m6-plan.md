@@ -367,3 +367,21 @@ averages, or normalises, every pooled set.
 
 Where it runs: the pipeline is built and checked here at small scale on
 CPU. Long training runs belong on the owner's NVIDIA machine.
+
+**Training on the GPU (2026-12-24).** The CLI built with `--features cuda`
+takes `--device cuda` (or `cuda:<n>`) in `ygo imitate` and `ygo train`; the
+default is `cpu`, and without the feature the name is a clear error, as is
+a GPU the driver does not list. The device is where the gradient steps and
+the held-out evaluation run (`imitation::Options.device`); `train_on` hands
+the network back on the CPU, so checkpoints, self-play, the gate and the
+bots are as before. Self-play asks the network about one position at a
+time, which a GPU does not speed up: that needs evaluations batched across
+games first. The build does not need the CUDA toolkit; running does (the
+driver and NVRTC). The first build downloads burn's LLVM bundle from GitHub
+(Linux, macOS and Windows only). Not yet run on a GPU: on the owner's
+machine,
+
+```sh
+cargo test --release -p ygo-cli --features cuda -- --ignored   # one tiny generation on the GPU
+cargo run --release -p ygo-cli --features cuda -- train data/decks/<deck>.json --device cuda
+```

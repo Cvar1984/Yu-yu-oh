@@ -160,6 +160,7 @@ pub fn run(bots: &Bots, start: Net, opts: &TrainOptions) -> Result<Net, String> 
     let best_path: PathBuf = opts.out.join("best.bpk");
     let mut best = start;
     save(&best, &best_path)?;
+    println!("training on {:?}", opts.train.device);
     let mut buffer: VecDeque<Vec<SelfPlayGame>> = VecDeque::new();
     for generation in 1..=opts.generations {
         let started = std::time::Instant::now();

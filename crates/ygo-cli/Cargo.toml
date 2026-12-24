@@ -26,6 +26,10 @@ rand_core = "0.10"
 rand_chacha = "0.10"
 ratatui = "0.30"
 
+[features]
+# `--device cuda` for `ygo imitate` and `ygo train`.
+cuda = ["ygo-ai/cuda"]
+
 [dev-dependencies]
 ygo-engine = { workspace = true, features = ["test-support"] }
 ygo-play = { workspace = true, features = ["test-support"] }

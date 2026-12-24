@@ -18,6 +18,7 @@ use std::path::Path;
 
 use burn::nn::{Linear, LinearConfig};
 use burn::prelude::*;
+pub use burn::tensor::Device;
 use burn::tensor::activation::relu;
 use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
@@ -270,6 +271,41 @@ impl Net {
 /// The CPU device the bots play on (burn's pure-Rust `flex` backend).
 pub fn cpu() -> Device {
     Device::flex()
+}
+
+/// The training device called `name`: `cpu`, `cuda` (the first NVIDIA GPU)
+/// or `cuda:<n>`. A GPU this build or this machine does not have is an
+/// error here; burn would panic at its first use.
+pub fn device(name: &str) -> Result<Device, String> {
+    if name == "cpu" {
+        return Ok(cpu());
+    }
+    let index = match name.strip_prefix("cuda") {
+        Some("") => Some(0),
+        Some(rest) => rest.strip_prefix(':').and_then(|n| n.parse().ok()),
+        None => None,
+    };
+    match index {
+        Some(index) => cuda(index),
+        None => Err("expected cpu, cuda or cuda:<n>".to_string()),
+    }
+}
+
+#[cfg(feature = "cuda")]
+fn cuda(index: usize) -> Result<Device, String> {
+    let found = Device::enumerate(burn::tensor::DeviceType::Cuda).len();
+    if index < found {
+        Ok(Device::cuda(index))
+    } else {
+        Err(format!(
+            "no NVIDIA GPU number {index}: the CUDA driver lists {found}"
+        ))
+    }
+}
+
+#[cfg(not(feature = "cuda"))]
+fn cuda(_index: usize) -> Result<Device, String> {
+    Err("this build has no GPU support (build with --features cuda)".to_string())
 }
 
 /// A bot that plays by the network's policy: the most likely action, or

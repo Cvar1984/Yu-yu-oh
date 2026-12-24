@@ -76,6 +76,9 @@ pub struct Options {
     /// Samples mixed before batching.
     pub pool: usize,
     pub seed: u64,
+    /// Where the network trains and is evaluated (`ygo_ai::neural::device`);
+    /// it comes back on the device it was on.
+    pub device: Device,
 }
 
 impl Default for Options {
@@ -87,6 +90,7 @@ impl Default for Options {
             holdout: 10,
             pool: 2048,
             seed: 1,
+            device: ygo_ai::neural::cpu(),
         }
     }
 }
@@ -151,6 +155,8 @@ pub fn train(
 /// Trains `net` on the samples of `games` games, `samples_of(i)` giving
 /// game `i`'s (encoded again each epoch, so memory holds only the games).
 /// The policy loss is the cross-entropy against each sample's target.
+/// The training runs on `opts.device`; the network returned is back on
+/// the device `net` was on, ready to play or save.
 pub fn train_on(
     mut net: Net,
     games: usize,
@@ -158,12 +164,14 @@ pub fn train_on(
     opts: &Options,
     report: &mut dyn FnMut(&Epoch),
 ) -> Result<Net, RecordError> {
-    let plain = net
+    let home = net
         .devices()
         .into_iter()
         .next()
         .unwrap_or_else(ygo_ai::neural::cpu);
+    let plain = opts.device.clone();
     let device = plain.clone().autodiff();
+    net = net.to_device(&plain);
     let mut held_out = Vec::new();
     let mut training = Vec::new();
     for i in 0..games {
@@ -254,6 +262,5 @@ pub fn train_on(
             seconds: started.elapsed().as_secs_f64(),
         });
     }
-    net = trained.valid().to_device(&plain);
-    Ok(net)
+    Ok(trained.valid().to_device(&home))
 }

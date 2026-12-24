@@ -178,6 +178,24 @@ fn the_network_search_is_repeatable_legal_and_counts_its_visits() {
 }
 
 #[test]
+fn devices_go_by_name_and_a_missing_gpu_is_an_error() {
+    use ygo_ai::neural::device;
+    assert_eq!(device("cpu").unwrap(), cpu());
+    for name in ["", "gpu", "cudas", "cuda:", "cuda:x", "cuda:-1"] {
+        let err = device(name).unwrap_err();
+        assert!(err.contains("expected cpu, cuda"), "{name}: {err}");
+    }
+    // No machine has this many: an error, not burn's panic at first use.
+    let err = device("cuda:999").unwrap_err();
+    if cfg!(feature = "cuda") {
+        assert!(err.contains("no NVIDIA GPU number 999"), "{err}");
+    } else {
+        assert!(err.contains("--features cuda"), "{err}");
+        assert_eq!(device("cuda").unwrap_err(), err);
+    }
+}
+
+#[test]
 fn a_checkpoint_loads_at_its_own_widths() {
     use ygo_ai::neural::Widths;
     let device = cpu();

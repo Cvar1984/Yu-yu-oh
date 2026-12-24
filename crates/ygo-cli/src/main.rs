@@ -101,6 +101,10 @@ enum Command {
         holdout: usize,
         #[arg(long, default_value_t = 1)]
         seed: u64,
+        /// Where the network trains: `cpu`, or `cuda` or `cuda:<n>` in a
+        /// build with `--features cuda`.
+        #[arg(long, default_value = "cpu", value_parser = ygo_ai::neural::device)]
+        device: ygo_ai::neural::Device,
     },
     /// Self-play training (AlphaZero): the best network's search plays
     /// itself, a candidate learns from the games, and it replaces the best
@@ -144,6 +148,11 @@ enum Command {
         seed: u64,
         #[arg(long, default_value_t = 4)]
         threads: usize,
+        /// Where the candidate trains: `cpu`, or `cuda` or `cuda:<n>` in a
+        /// build with `--features cuda`. Self-play and the gate stay on the
+        /// CPU (--threads).
+        #[arg(long, default_value = "cpu", value_parser = ygo_ai::neural::device)]
+        device: ygo_ai::neural::Device,
         #[command(flatten)]
         search: SearchArgs,
     },
@@ -337,6 +346,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             learning_rate,
             holdout,
             seed,
+            device,
         } => {
             imitate(
                 &bundle,
@@ -351,6 +361,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     learning_rate,
                     holdout,
                     seed,
+                    device,
                     ..Default::default()
                 },
             )?;
@@ -372,6 +383,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             holdout,
             seed,
             threads,
+            device,
             search,
         } => {
             let mut bots = bots::Bots::new(&bundle);
@@ -401,6 +413,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                         learning_rate,
                         holdout,
                         seed,
+                        device,
                         ..Default::default()
                     },
                     seed,
@@ -524,7 +537,12 @@ fn imitate(
         None if wide => Net::with_widths(&cpu(), Widths::WIDE),
         None => Net::new(&cpu()),
     };
-    println!("{} records from {} directories", records.len(), dirs.len());
+    println!(
+        "{} records from {} directories, training on {:?}",
+        records.len(),
+        dirs.len(),
+        opts.device
+    );
     let net = ygo_train::imitation::train(net, &records, &shared, &teacher, opts, &mut |e| {
         println!(
             "epoch {}: {} samples, loss {:.3}, held-out agreement {:.1}% and value error {:.3} ({} decisions), {:.0}s",

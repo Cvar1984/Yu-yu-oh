@@ -100,10 +100,23 @@ fn the_shipped_network_plays_by_the_name_network() {
 
 #[test]
 fn a_training_generation_saves_a_candidate_and_gates_it() {
+    one_generation("cpu", cpu());
+}
+
+/// The same generation trained on the GPU, by hand on a machine with one:
+/// `cargo test -p ygo-cli --features cuda -- --ignored`.
+#[cfg(feature = "cuda")]
+#[test]
+#[ignore = "needs an NVIDIA GPU"]
+fn a_training_generation_runs_on_the_gpu() {
+    one_generation("cuda", ygo_ai::neural::device("cuda").unwrap());
+}
+
+fn one_generation(name: &str, device: ygo_ai::neural::Device) {
     use ygo_cli::train::{self, Gate, TrainOptions};
     let b = bundle();
     let deck = decks::load_legal(&root().join("data/decks/enemy_e3_removal.json"), &b).unwrap();
-    let out = std::env::temp_dir().join(format!("ygo-cli-train-{}", std::process::id()));
+    let out = std::env::temp_dir().join(format!("ygo-cli-train-{name}-{}", std::process::id()));
     let search = ygo_ai::mcts::MctsSettings {
         iterations: 3,
         ..Default::default()
@@ -123,6 +136,7 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
             batch: 16,
             holdout: 0,
             pool: 32,
+            device,
             ..Default::default()
         },
         seed: 1,
