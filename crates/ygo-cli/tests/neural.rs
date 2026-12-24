@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use ygo_ai::neural::{Net, cpu};
+use ygo_ai::neural::{Judge, Net, cpu};
 use ygo_cli::bots::Bots;
 use ygo_cli::decks;
 use ygo_cli::sim::{self, SimOptions};
@@ -96,7 +96,8 @@ fn the_shipped_network_plays_by_the_name_network() {
     let err = sim::run(&bots(), &opts).unwrap_err().to_string();
     assert!(err.contains("no network is loaded"), "{err}");
     let mut bots = bots();
-    bots.network = Some(Net::load(&root().join("data/networks/best.bpk"), &cpu()).unwrap());
+    let net = Net::load(&root().join("data/networks/best.bpk"), &cpu()).unwrap();
+    bots.network = Some(Judge::from(&net));
     let tally = sim::run(&bots, &opts).unwrap();
     assert_eq!(tally.by_first.iter().flatten().sum::<u32>(), 2);
 }

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use rand_chacha::ChaCha8Rng;
 use rand_core::SeedableRng;
-use ygo_ai::neural::{Net, cpu};
+use ygo_ai::neural::{Judge, Net};
 use ygo_data::{Bundle, CardId, Collection, Deck, check_deck};
 use ygo_deckbuilder::build::{build, forecast};
 use ygo_deckbuilder::odds::odds;
@@ -69,14 +69,15 @@ pub fn run(
     if opts.opponents.is_empty() || opts.games == 0 || opts.tries == 0 {
         return Err("a deck is chosen by its games: give opponents, --games and --tries".into());
     }
-    let device = cpu();
+    let player = Judge::from(net);
+    let mut judge = player.clone();
     let pool = Pool::new(bundle, shared.clone(), opts.collection);
     let mut rng = ChaCha8Rng::seed_from_u64(opts.seed);
     let mut built: Vec<Vec<CardId>> = Vec::new();
     for i in 0..opts.tries {
         // The first is the network's own choice.
         let temperature = if i == 0 { 0.0 } else { opts.temperature };
-        let mut main = build(net, &device, &pool, &[], temperature, &mut rng)?;
+        let mut main = build(&mut judge, &pool, &[], temperature, &mut rng)?;
         main.sort_unstable();
         if !built.contains(&main) {
             built.push(main);
@@ -85,7 +86,15 @@ pub fn run(
     let opponents: Vec<DeckList> = opts.opponents.iter().map(DeckList::from).collect();
     let measure = |main: &[CardId], games: u32, seed: u64| {
         let list = pool.list(main);
-        score(&shared, net, &list, &opponents, games, seed, opts.threads)
+        score(
+            &shared,
+            &player,
+            &list,
+            &opponents,
+            games,
+            seed,
+            opts.threads,
+        )
     };
     let mut best: Option<(f64, usize)> = None;
     for (i, main) in built.iter().enumerate() {
@@ -93,7 +102,7 @@ pub fn run(
         println!(
             "deck {}: forecast {:.1}%, played {} over {} games",
             i + 1,
-            100.0 * forecast(net, &device, &pool, main),
+            100.0 * forecast(&mut judge, &pool, main),
             percent(&s),
             s.games()
         );

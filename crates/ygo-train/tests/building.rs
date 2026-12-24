@@ -3,7 +3,7 @@
 
 use rand_chacha::ChaCha8Rng;
 use rand_core::SeedableRng;
-use ygo_ai::neural::{Net, cpu};
+use ygo_ai::neural::{Judge, Net, cpu};
 use ygo_data::{Collection, OwnedCard};
 use ygo_deckbuilder::build::{build, forecast};
 use ygo_deckbuilder::pool::Pool;
@@ -67,12 +67,13 @@ fn the_network_learns_a_good_deck_and_a_forecast() {
     )
     .unwrap();
     let mut rng = ChaCha8Rng::seed_from_u64(1);
-    let built = build(&net, &cpu(), &pool, &[], 0.0, &mut rng).unwrap();
+    let mut judge = Judge::from(&net);
+    let built = build(&mut judge, &pool, &[], 0.0, &mut rng).unwrap();
     let kept = shared_cards(&built);
     assert!(kept >= 32, "only {kept} cards of the good deck");
     let (g, w) = (
-        forecast(&net, &cpu(), &pool, &good),
-        forecast(&net, &cpu(), &pool, &bad),
+        forecast(&mut judge, &pool, &good),
+        forecast(&mut judge, &pool, &bad),
     );
     assert!((g - 0.8).abs() < 0.15 && (w - 0.2).abs() < 0.15, "{g} {w}");
     // A proposal is a full deck near a good one or a new one.
@@ -84,6 +85,6 @@ fn the_network_learns_a_good_deck_and_a_forecast() {
     archive.add(good.clone(), points(16));
     assert!(archive.contains(&good) && archive.good().len() == 1);
     assert_eq!(archive.good()[0].score.mean(), 0.8, "best first");
-    let next = propose(&net, &cpu(), &pool, archive.good(), 1.0, &mut rng).unwrap();
+    let next = propose(&mut judge, &pool, archive.good(), 1.0, &mut rng).unwrap();
     assert_eq!(next.len(), 40);
 }

@@ -29,6 +29,7 @@ use crate::encode::{
     ACTION_CARDS, ACTION_F, CARD_F, DECK_FLAG, Encoded, GLOBAL_F, LINGER_CARDS, LINGER_F, TEXT_F,
     TEXT_START, encode,
 };
+pub use crate::judge::Judge;
 
 /// The sizes of the network's hidden layers. A checkpoint does not record
 /// them: `Net::load` tries each of `Widths::ALL` until one fits the file.
@@ -60,16 +61,16 @@ impl Widths {
 
 #[derive(Module, Debug)]
 pub struct Net {
-    card1: Linear,
-    card2: Linear,
-    linger1: Linear,
-    linger2: Linear,
-    state1: Linear,
-    state2: Linear,
-    act: Linear,
-    act_state: Linear,
-    act_out: Linear,
-    value: Linear,
+    pub(crate) card1: Linear,
+    pub(crate) card2: Linear,
+    pub(crate) linger1: Linear,
+    pub(crate) linger2: Linear,
+    pub(crate) state1: Linear,
+    pub(crate) state2: Linear,
+    pub(crate) act: Linear,
+    pub(crate) act_state: Linear,
+    pub(crate) act_out: Linear,
+    pub(crate) value: Linear,
 }
 
 /// A batch of decisions as tensors, padded to the largest one; masks mark
@@ -267,15 +268,6 @@ impl Net {
         (logits, value)
     }
 
-    /// The logits of one decision's options and its value.
-    pub fn judge(&self, decision: Encoded, device: &Device) -> (Vec<f32>, f32) {
-        let k = decision.action_count();
-        let (logits, value) = self.forward(&Inputs::new(&[decision], device));
-        let logits: Vec<f32> = logits.into_data().try_to_vec::<f32>().expect("f32 logits");
-        let value: Vec<f32> = value.into_data().try_to_vec::<f32>().expect("f32 value");
-        (logits[..k].to_vec(), value[0])
-    }
-
     /// Saves the weights to `path` (a burnpack file). The file is written
     /// next to it and renamed into place, so a bot loading `path` while
     /// training saves never reads half a file.
@@ -322,7 +314,8 @@ impl Net {
     }
 }
 
-/// The CPU device the bots play on (burn's pure-Rust `flex` backend).
+/// The CPU for networks as tensors (burn's pure-Rust `flex` backend).
+/// Bots play with a [`Judge`] instead.
 pub fn cpu() -> Device {
     Device::flex()
 }
@@ -367,17 +360,15 @@ fn cuda(_index: usize) -> Result<Device, String> {
 /// divided by it (self-play explores this way).
 #[derive(Debug, Clone)]
 pub struct NeuralPlayer {
-    net: Net,
-    device: Device,
+    judge: Judge,
     temperature: f32,
     rng: ChaCha8Rng,
 }
 
 impl NeuralPlayer {
-    pub fn new(net: Net, device: Device, temperature: f32, seed: u64) -> Self {
+    pub fn new(judge: Judge, temperature: f32, seed: u64) -> Self {
         Self {
-            net,
-            device,
+            judge,
             temperature,
             rng: ChaCha8Rng::seed_from_u64(seed),
         }
@@ -385,8 +376,8 @@ impl NeuralPlayer {
 
     /// The logits of `view`'s legal actions and the value of the position
     /// for the decider.
-    pub fn evaluate(&self, view: &PlayerView) -> (Vec<f32>, f32) {
-        self.net.judge(encode(view), &self.device)
+    pub fn evaluate(&mut self, view: &PlayerView) -> (Vec<f32>, f32) {
+        self.judge.judge(&encode(view))
     }
 }
 

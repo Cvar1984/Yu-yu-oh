@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use ygo_ai::neural::{Net, NeuralPlayer, cpu};
-use ygo_ai::{Player, play_game};
+use ygo_ai::neural::{Judge, NeuralPlayer};
+use ygo_ai::{Player, in_parallel, play_game};
 use ygo_engine::{DeckList, GameResult, GameSetup, PlayerId, Shared, WinReason};
 
 /// Results against each opponent, the scored deck going first and second.
@@ -51,13 +51,13 @@ impl Score {
     }
 }
 
-/// Plays `deck` against each of `opponents`, `games` games each, `net`
+/// Plays `deck` against each of `opponents`, `games` games each, the network
 /// playing its most likely action on both sides. The deck goes first in
 /// every other game. Decks scored with the same `seed` meet the same
 /// seeds; the result does not depend on `threads`.
 pub fn score(
     shared: &Arc<Shared>,
-    net: &Net,
+    judge: &Judge,
     deck: &DeckList,
     opponents: &[DeckList],
     games: u32,
@@ -73,8 +73,8 @@ pub fn score(
         );
         let first = (game % 2) as usize;
         setup.first_player = Some(PlayerId(first as u8));
-        let mut a = NeuralPlayer::new(net.clone(), cpu(), 0.0, setup.seed ^ 0xA);
-        let mut b = NeuralPlayer::new(net.clone(), cpu(), 0.0, setup.seed ^ 0xB);
+        let mut a = NeuralPlayer::new(judge.clone(), 0.0, setup.seed ^ 0xA);
+        let mut b = NeuralPlayer::new(judge.clone(), 0.0, setup.seed ^ 0xB);
         let mut players: [&mut dyn Player; 2] = [&mut a, &mut b];
         let labels = ["deck".to_string(), "opponent".to_string()];
         let (_, record) =
@@ -87,28 +87,14 @@ pub fn score(
         };
         Ok((opponent, first, half_points))
     };
-    let threads = threads.clamp(1, total.max(1) as usize);
-    let played: Vec<Result<Vec<_>, String>> = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads)
-            .map(|w| {
-                let play = &play;
-                scope.spawn(move || (w as u32..total).step_by(threads).map(play).collect())
-            })
-            .collect();
-        workers
-            .into_iter()
-            .map(|h| h.join().expect("a game panicked"))
-            .collect()
-    });
     let mut score = Score {
         against: vec![[(0, 0); 2]; opponents.len()],
     };
-    for part in played {
-        for (opponent, first, half_points) in part? {
-            let s = &mut score.against[opponent][first];
-            s.0 += half_points;
-            s.1 += 1;
-        }
+    for played in in_parallel(total, threads, play) {
+        let (opponent, first, half_points) = played?;
+        let s = &mut score.against[opponent][first];
+        s.0 += half_points;
+        s.1 += 1;
     }
     Ok(score)
 }

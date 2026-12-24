@@ -2,7 +2,7 @@
 //! decisions with a choice, with the action it took and the result; a
 //! short training run reports a baseline and an epoch and plays.
 
-use ygo_ai::neural::{Net, NeuralPlayer, cpu};
+use ygo_ai::neural::{Judge, Net, NeuralPlayer, cpu};
 use ygo_ai::{Player, RandomPlayer, play_game};
 use ygo_engine::testing::{sample_deck, shared_from};
 use ygo_engine::{GameRecord, GameResult, GameSetup, PlayerView, Shared};
@@ -88,7 +88,7 @@ fn a_short_run_reports_and_plays() {
         sample_deck("enemy_e3_removal.json"),
         sample_deck("enemy_e3_removal.json"),
     ];
-    let mut a = NeuralPlayer::new(net, cpu(), 0.0, 1);
+    let mut a = NeuralPlayer::new(Judge::from(&net), 0.0, 1);
     let mut b = RandomPlayer::new(1);
     let mut players: [&mut dyn Player; 2] = [&mut a, &mut b];
     let labels = ["neural".to_string(), "random".to_string()];

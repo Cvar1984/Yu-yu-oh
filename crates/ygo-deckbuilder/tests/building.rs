@@ -6,7 +6,7 @@ use std::sync::Arc;
 use rand_chacha::ChaCha8Rng;
 use rand_core::SeedableRng;
 use ygo_ai::encode::{ACTION_F, CARD_F, GLOBAL_F, encode_pick};
-use ygo_ai::neural::{Net, cpu};
+use ygo_ai::neural::{Judge, Net, cpu};
 use ygo_data::{Bundle, CardId, Collection, DeckProblem, OwnedCard, check_deck};
 use ygo_deckbuilder::build::{build, forecast};
 use ygo_deckbuilder::odds::odds;
@@ -46,13 +46,13 @@ fn built_decks_are_legal_and_owned() {
     let net = Net::new(&cpu());
     let mut rng = ChaCha8Rng::seed_from_u64(3);
     for temperature in [0.0, 1.0, 1.0] {
-        let main = build(&net, &cpu(), &pool, &[], temperature, &mut rng).unwrap();
+        let main = build(&mut Judge::from(&net), &pool, &[], temperature, &mut rng).unwrap();
         assert_eq!(main.len(), b.rules.deck.main_min);
         assert!(!pool.locks_itself(&main));
         let deck = pool.deck("test", Some("save A"), &main);
         let problems = check_deck(&deck, &b.cards, &b.banlist, &b.rules, Some(&owned));
         assert_eq!(problems, Vec::<DeckProblem>::new());
-        let f = forecast(&net, &cpu(), &pool, &main);
+        let f = forecast(&mut Judge::from(&net), &pool, &main);
         assert!((0.0..=1.0).contains(&f), "{f}");
     }
 }
@@ -83,7 +83,14 @@ fn options_keep_the_ban_list_and_the_copies_owned() {
     assert_eq!(pool.options(&[POT_OF_GREED, fissure, fissure]), []);
     // Three cards cannot fill a deck.
     let mut rng = ChaCha8Rng::seed_from_u64(1);
-    let err = build(&Net::new(&cpu()), &cpu(), &pool, &[], 0.0, &mut rng).unwrap_err();
+    let err = build(
+        &mut Judge::from(&Net::new(&cpu())),
+        &pool,
+        &[],
+        0.0,
+        &mut rng,
+    )
+    .unwrap_err();
     assert!(err.contains("only 3 cards"), "{err}");
     // Without a collection the whole Main Deck pool is on offer.
     let all = Pool::new(&b, shared, None);
@@ -152,7 +159,18 @@ fn a_score_counts_every_game_once() {
     let opponents: Vec<DeckList> = ["enemy_e1_toon.json", "enemy_e3_removal.json"]
         .map(sample_deck)
         .into();
-    let run = |threads| score(&shared, &net, &deck, &opponents, 2, 9, threads).unwrap();
+    let run = |threads| {
+        score(
+            &shared,
+            &Judge::from(&net),
+            &deck,
+            &opponents,
+            2,
+            9,
+            threads,
+        )
+        .unwrap()
+    };
     let one = run(1);
     assert_eq!(one, run(3));
     assert_eq!(one.games(), 4);

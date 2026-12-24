@@ -160,3 +160,24 @@ speeds up the training only. On the phone a run should be smaller:
 target/release/ygo train data/decks/enemy_*.json data/decks/save_a_tuned_40.json \
     --out checkpoints/joint --build 20 --games 200 --generations 10 --threads 7
 ```
+
+## Speed (2026-12-25)
+
+The first round on Colab (Tesla T4, 2 CPU cores; 200 self-play games, 20
+new decks) took 2,361 s: self-play 1,694 s, scoring the new decks 166 s,
+learning 28 s and then 9 s per epoch of 19,023 samples. The GPU was idle
+for nearly all of it: over 90% of a search step was the network on the CPU,
+which worked out some 59 cards again for every position, though nearly all
+were the same as in the one before.
+
+`ygo_ai::neural::Judge` keeps those results and skips zeros. Measured on one
+core of the owner's phone, per position: network 512 to 43 µs, a whole
+search step to 90 µs (network 43, encoding 22, the rest rules and tree).
+With 7 threads and the same seeds, `ygo sim` went from 26 to 204 games/s for
+the network and from 43.8 to 7.3 s for 7 games of the search. Over 94,460
+scores the two differ by at most 0.00001. In 35 of 200 games they part ways,
+each time between moves the network scores exactly equal.
+
+Sending self-play positions to the GPU in batches could now save at most the
+network's half of a step, less the cost of batching: not worth its
+complexity on 2 cores.

@@ -11,7 +11,7 @@ use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
 use ygo_ai::encode::encode;
 use ygo_ai::mcts::{MctsPlayer, MctsSettings};
-use ygo_ai::neural::{Net, NeuralPlayer};
+use ygo_ai::neural::{Judge, NeuralPlayer};
 use ygo_engine::{GameRecord, GameResult, GameSetup, PlayerView, RecordError, SetupError, Shared};
 
 use crate::imitation::Sample;
@@ -25,19 +25,18 @@ pub struct SelfPlayGame {
     pub targets: Vec<(usize, Vec<f32>)>,
 }
 
-/// Plays one game of `net`'s search against itself.
+/// Plays one game of the network's search against itself.
 pub fn play(
     shared: Arc<Shared>,
     setup: &GameSetup,
-    net: &Net,
+    judge: &Judge,
     settings: &MctsSettings,
     explore_turns: u32,
 ) -> Result<SelfPlayGame, SetupError> {
-    let device = ygo_ai::neural::cpu();
     let mut rng = ChaCha8Rng::seed_from_u64(setup.seed ^ 0x5E1F);
     let mut players = [0x5A, 0x5B].map(|salt| {
-        let judge = NeuralPlayer::new(net.clone(), device.clone(), 0.0, setup.seed ^ salt);
-        MctsPlayer::new(judge, settings.clone(), setup.seed ^ salt)
+        let player = NeuralPlayer::new(judge.clone(), 0.0, setup.seed ^ salt);
+        MctsPlayer::new(player, settings.clone(), setup.seed ^ salt)
     });
     let labels = ["self-play".to_string(), "self-play".to_string()];
     let mut record = GameRecord::new(&shared.rules, setup, labels);

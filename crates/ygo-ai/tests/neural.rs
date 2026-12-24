@@ -7,8 +7,8 @@
 use burn::nn::loss::CrossEntropyLossConfig;
 use burn::optim::{AdamConfig, GradientsParams};
 use burn::prelude::*;
-use ygo_ai::encode::{Encoded, encode};
-use ygo_ai::neural::{Inputs, Net, NeuralPlayer, cpu};
+use ygo_ai::encode::{Encoded, encode, encode_pick};
+use ygo_ai::neural::{Inputs, Judge, Net, NeuralPlayer, Widths, cpu};
 use ygo_ai::{Player, RandomPlayer};
 use ygo_engine::testing::{sample_deck, shared_from};
 use ygo_engine::{Game, GameSetup, PlayerView};
@@ -51,7 +51,7 @@ fn an_untrained_bot_plays_whole_games() {
     for seed in 0..3 {
         let mut g = new_game(seed);
         let mut players: [Box<dyn Player>; 2] = [
-            Box::new(NeuralPlayer::new(net.clone(), cpu(), 1.0, seed)),
+            Box::new(NeuralPlayer::new(Judge::from(&net), 1.0, seed)),
             Box::new(RandomPlayer::new(seed)),
         ];
         let mut decisions = 0;
@@ -87,6 +87,35 @@ fn a_padded_batch_gives_what_one_decision_at_a_time_gives() {
             "decision {i} value: {v} vs {}",
             values[i]
         );
+    }
+}
+
+/// The bots' evaluator is the network: the same answers at every width,
+/// with cards it has seen and without, for deck picks as well.
+#[test]
+fn the_judge_gives_what_the_network_gives() {
+    let device = cpu();
+    let shared = shared_from(ygo_cards::registry());
+    let deck = sample_deck("enemy_e3_removal.json").main;
+    let mut all = decisions(5, 150);
+    all.extend(decisions(6, 150));
+    assert!(all.iter().any(|e| e.lingering_count() > 0));
+    all.push(encode_pick(&shared, &deck[..9], &deck[9..30]));
+    all.push(encode_pick(&shared, &[], &deck[..5]));
+    all.push(encode_pick(&shared, &deck, &[]));
+    for w in Widths::ALL {
+        let net = Net::with_widths(&device, w);
+        let mut judge = Judge::from(&net);
+        for e in &all {
+            let (logits, value) = judge.judge(e);
+            assert_eq!(logits.len(), e.action_count());
+            assert_eq!((logits.clone(), value), judge.clone().judge(e), "memory");
+            let (want, v) = net.forward(&Inputs::new(std::slice::from_ref(e), &device));
+            for (a, b) in logits.iter().zip(floats(want)) {
+                assert!((a - b).abs() < 1e-4, "{a} vs {b}");
+            }
+            assert!((value - floats(v)[0]).abs() < 1e-4);
+        }
     }
 }
 
@@ -142,7 +171,7 @@ fn the_network_search_is_repeatable_legal_and_counts_its_visits() {
     };
     let search = |seed| {
         MctsPlayer::new(
-            NeuralPlayer::new(net.clone(), cpu(), 0.0, seed),
+            NeuralPlayer::new(Judge::from(&net), 0.0, seed),
             settings.clone(),
             seed,
         )

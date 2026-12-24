@@ -9,7 +9,7 @@
 use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
 use ygo_ai::encode::encode_pick;
-use ygo_ai::neural::{Device, Net};
+use ygo_ai::neural::Judge;
 use ygo_data::CardId;
 use ygo_deckbuilder::build::build;
 use ygo_deckbuilder::pool::Pool;
@@ -138,8 +138,7 @@ pub fn samples(
 /// none of it to all but one card), finished by the network with
 /// `temperature`.
 pub fn propose(
-    net: &Net,
-    device: &Device,
+    judge: &mut Judge,
     pool: &Pool,
     good: &[Scored],
     temperature: f32,
@@ -156,5 +155,5 @@ pub fn propose(
             start.clear();
         }
     }
-    build(net, device, pool, &start, temperature, rng)
+    build(judge, pool, &start, temperature, rng)
 }

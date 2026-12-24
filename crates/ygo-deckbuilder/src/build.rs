@@ -3,7 +3,7 @@
 
 use rand_chacha::ChaCha8Rng;
 use ygo_ai::encode::encode_pick;
-use ygo_ai::neural::{Device, Net, pick};
+use ygo_ai::neural::{Judge, pick};
 use ygo_data::CardId;
 
 use crate::pool::Pool;
@@ -12,8 +12,7 @@ use crate::pool::Pool;
 /// card each time, or with a `temperature` above 0 one drawn from its
 /// policy, so that decks differ.
 pub fn build(
-    net: &Net,
-    device: &Device,
+    judge: &mut Judge,
     pool: &Pool,
     start: &[CardId],
     temperature: f32,
@@ -29,7 +28,7 @@ pub fn build(
                 pool.size()
             ));
         }
-        let (logits, _) = net.judge(encode_pick(&pool.shared, &main, &options), device);
+        let (logits, _) = judge.judge(&encode_pick(&pool.shared, &main, &options));
         main.push(options[pick(&logits, temperature, rng)]);
     }
     Ok(main)
@@ -37,7 +36,7 @@ pub fn build(
 
 /// The score the network expects of the deck `main`, 0 to 1 (what
 /// `score::Score::mean` measures).
-pub fn forecast(net: &Net, device: &Device, pool: &Pool, main: &[CardId]) -> f64 {
-    let (_, value) = net.judge(encode_pick(&pool.shared, main, &[]), device);
+pub fn forecast(judge: &mut Judge, pool: &Pool, main: &[CardId]) -> f64 {
+    let (_, value) = judge.judge(&encode_pick(&pool.shared, main, &[]));
     (f64::from(value) + 1.0) / 2.0
 }

@@ -146,7 +146,7 @@ enum Command {
         holdout: usize,
         #[arg(long, default_value_t = 1)]
         seed: u64,
-        #[arg(long, default_value_t = 4)]
+        #[arg(long, default_value_t = all_cores())]
         threads: usize,
         /// Where the candidate trains: `cpu`, or `cuda` or `cuda:<n>` in a
         /// build with `--features cuda`. Self-play and the gate stay on the
@@ -201,7 +201,7 @@ enum Command {
         games: u32,
         #[arg(long, default_value_t = 1)]
         seed: u64,
-        #[arg(long, default_value_t = 4)]
+        #[arg(long, default_value_t = all_cores())]
         threads: usize,
     },
     /// Play against a bot in a full-screen terminal UI.
@@ -601,11 +601,17 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     }
 }
 
+/// The processor's cores: as many threads as can run at once.
+fn all_cores() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from)
+}
+
 /// The shipped network, when its file exists; the `network` bots refuse
 /// to play without it.
 fn load_network(bots: &mut bots::Bots, path: &Path) -> Result<(), String> {
     if path.exists() {
-        bots.network = Some(ygo_ai::neural::Net::load(path, &ygo_ai::neural::cpu())?);
+        let net = ygo_ai::neural::Net::load(path, &ygo_ai::neural::cpu())?;
+        bots.network = Some(ygo_ai::neural::Judge::from(&net));
     }
     Ok(())
 }

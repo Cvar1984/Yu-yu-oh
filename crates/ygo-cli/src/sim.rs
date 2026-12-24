@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use ygo_ai::{Player, play_game};
+use ygo_ai::{Player, in_parallel, play_game};
 use ygo_data::{DataError, Deck};
 use ygo_engine::{DeckList, GameResult, GameSetup, PlayerId, WinReason};
 
@@ -70,20 +70,17 @@ impl Tally {
 /// Plays the games, prints the report and returns the tally.
 pub fn run(bots: &Bots, opts: &SimOptions) -> Result<Tally, Box<dyn std::error::Error>> {
     let shared = bots.shared.clone();
-    // Refuse unknown names before the first game.
-    bots.make(opts.bot_a, 0)?;
-    bots.make(opts.bot_b, 0)?;
+    let (bot_a, bot_b) = (bots.load(opts.bot_a)?, bots.load(opts.bot_b)?);
     let (deck_a, deck_b) = (opts.deck_a, opts.deck_b);
     let decks = [DeckList::from(deck_a), DeckList::from(deck_b)];
 
     let started = Instant::now();
-    let threads = opts.threads.clamp(1, opts.games.max(1) as usize);
     let play = |i: u32| -> Result<Played, String> {
         let mut setup = GameSetup::new(decks.clone(), opts.seed.wrapping_add(u64::from(i)));
         setup.first_player = Some(PlayerId((i % 2) as u8));
         setup.max_turns = opts.max_turns;
-        let mut a = bots.make(opts.bot_a, setup.seed ^ 0xA)?;
-        let mut b = bots.make(opts.bot_b, setup.seed ^ 0xB)?;
+        let mut a = bot_a.player(setup.seed ^ 0xA);
+        let mut b = bot_b.player(setup.seed ^ 0xB);
         let mut players: [&mut dyn Player; 2] = [a.as_mut(), b.as_mut()];
         let labels = [opts.bot_a.to_string(), opts.bot_b.to_string()];
         let (game, record) =
@@ -100,31 +97,12 @@ pub fn run(bots: &Bots, opts: &SimOptions) -> Result<Tally, Box<dyn std::error::
             actions: record.actions.len(),
         })
     };
-    // Worker `w` plays games w, w + threads, w + 2 * threads...
-    let per_worker: Vec<Result<Vec<Played>, String>> = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads)
-            .map(|w| {
-                let play = &play;
-                scope.spawn(move || {
-                    (w as u32..opts.games)
-                        .step_by(threads)
-                        .map(play)
-                        .collect::<Result<Vec<_>, _>>()
-                })
-            })
-            .collect();
-        workers
-            .into_iter()
-            .map(|h| h.join().expect("a game panicked"))
-            .collect()
-    });
     let mut tally = Tally::default();
     let mut actions = 0u64;
-    for played in per_worker {
-        for p in played? {
-            tally.record(p.first, p.result, p.turns);
-            actions += p.actions as u64;
-        }
+    for played in in_parallel(opts.games, opts.threads, play) {
+        let p = played?;
+        tally.record(p.first, p.result, p.turns);
+        actions += p.actions as u64;
     }
     let elapsed = started.elapsed().as_secs_f64();
 

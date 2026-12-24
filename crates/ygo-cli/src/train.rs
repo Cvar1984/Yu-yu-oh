@@ -23,8 +23,9 @@ use std::path::{Path, PathBuf};
 
 use rand_chacha::ChaCha8Rng;
 use rand_core::SeedableRng;
+use ygo_ai::in_parallel;
 use ygo_ai::mcts::MctsSettings;
-use ygo_ai::neural::{Net, cpu};
+use ygo_ai::neural::{Judge, Net};
 use ygo_data::{CardId, Deck};
 use ygo_deckbuilder::build::{build, forecast};
 use ygo_deckbuilder::pool::Pool;
@@ -156,7 +157,7 @@ struct Workshop<'a> {
 }
 
 impl Workshop<'_> {
-    fn score(&self, player: &Net, main: &[CardId], seed: u64) -> Result<Score, String> {
+    fn score(&self, player: &Judge, main: &[CardId], seed: u64) -> Result<Score, String> {
         score(
             &self.bots.shared,
             player,
@@ -171,7 +172,7 @@ impl Workshop<'_> {
     /// Scores the good decks again, on new games: the best of many decks
     /// is partly luck. With `afresh` (another player) their old games no
     /// longer count and the other decks are forgotten.
-    fn measure_good(&mut self, player: &Net, seed: u64, afresh: bool) -> Result<(), String> {
+    fn measure_good(&mut self, player: &Judge, seed: u64, afresh: bool) -> Result<(), String> {
         let n = self.archive.good().len();
         if afresh {
             self.archive.decks.truncate(n);
@@ -191,15 +192,15 @@ impl Workshop<'_> {
 
     /// Lets `net` propose new decks and scores them; prints how they did
     /// and how well it foresaw it.
-    fn propose(&mut self, net: &Net, player: &Net, seed: u64) -> Result<(), String> {
+    fn propose(&mut self, net: &Net, player: &Judge, seed: u64) -> Result<(), String> {
         let started = std::time::Instant::now();
         let mut rng = ChaCha8Rng::seed_from_u64(seed);
+        let mut judge = Judge::from(net);
         let mut fresh: Vec<(Vec<CardId>, Score)> = Vec::new();
         let mut off = 0.0;
         for _ in 0..self.b.proposals {
             let mut main = propose(
-                net,
-                &cpu(),
+                &mut judge,
                 &self.b.pool,
                 self.archive.good(),
                 self.b.temperature,
@@ -210,7 +211,7 @@ impl Workshop<'_> {
                 continue;
             }
             let s = self.score(player, &main, seed)?;
-            off += (forecast(net, &cpu(), &self.b.pool, &main) - s.mean()).abs();
+            off += (forecast(&mut judge, &self.b.pool, &main) - s.mean()).abs();
             fresh.push((main, s));
         }
         let n = fresh.len().max(1) as f64;
@@ -230,19 +231,26 @@ impl Workshop<'_> {
     /// The mean score of decks `net` builds from nothing: its own choice,
     /// then varied ones. The same `seed` gives two networks the same
     /// draws and games, deck by deck.
-    fn built(&self, net: &Net, player: &Net, seed: u64) -> Result<Vec<f64>, String> {
+    fn built(&self, net: &Net, player: &Judge, seed: u64) -> Result<Vec<f64>, String> {
+        let mut judge = Judge::from(net);
         (0..self.b.gate_decks)
             .map(|i| {
                 let mut rng = ChaCha8Rng::seed_from_u64(seed.wrapping_add(i as u64));
                 let temperature = if i == 0 { 0.0 } else { self.b.temperature };
-                let main = build(net, &cpu(), &self.b.pool, &[], temperature, &mut rng)?;
+                let main = build(&mut judge, &self.b.pool, &[], temperature, &mut rng)?;
                 Ok(self.score(player, &main, seed)?.mean())
             })
             .collect()
     }
 
     /// Whether `candidate` builds better decks than `net`, deck by deck.
-    fn gate(&self, candidate: &Net, net: &Net, player: &Net, seed: u64) -> Result<Verdict, String> {
+    fn gate(
+        &self,
+        candidate: &Net,
+        net: &Net,
+        player: &Judge,
+        seed: u64,
+    ) -> Result<Verdict, String> {
         let (new, old) = (
             self.built(candidate, player, seed)?,
             self.built(net, player, seed)?,
@@ -321,8 +329,7 @@ fn matchup(opts: &TrainOptions, workshop: Option<&Workshop>, i: u32) -> ([DeckLi
     ([deck.clone(), deck], PlayerId((j / n % 2) as u8))
 }
 
-/// Plays `games` self-play games with `net`, worker `w` playing games
-/// w, w + threads, ...
+/// Plays a generation's self-play games with `net`.
 fn self_play(
     bots: &Bots,
     net: &Net,
@@ -330,6 +337,7 @@ fn self_play(
     workshop: Option<&Workshop>,
     generation: usize,
 ) -> Result<Vec<SelfPlayGame>, String> {
+    let judge = Judge::from(net);
     let play = |i: u32| -> Result<SelfPlayGame, String> {
         let (decks, first) = matchup(opts, workshop, i);
         let seed = opts
@@ -341,35 +349,15 @@ fn self_play(
         selfplay::play(
             bots.shared.clone(),
             &setup,
-            net,
+            &judge,
             &opts.search,
             opts.explore_turns,
         )
         .map_err(|e| e.to_string())
     };
-    let threads = opts.threads.clamp(1, opts.games.max(1) as usize);
-    let played: Vec<Result<Vec<SelfPlayGame>, String>> = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads)
-            .map(|w| {
-                let play = &play;
-                scope.spawn(move || {
-                    (w as u32..opts.games)
-                        .step_by(threads)
-                        .map(play)
-                        .collect::<Result<Vec<_>, _>>()
-                })
-            })
-            .collect();
-        workers
-            .into_iter()
-            .map(|h| h.join().expect("a self-play game panicked"))
-            .collect()
-    });
-    let mut games = Vec::new();
-    for p in played {
-        games.extend(p?);
-    }
-    Ok(games)
+    in_parallel(opts.games, opts.threads, play)
+        .into_iter()
+        .collect()
 }
 
 /// The candidate alone against the best alone, the games split over the
@@ -454,9 +442,10 @@ pub fn run(
 ) -> Result<Net, String> {
     let best_path: PathBuf = opts.out.join("best.bpk");
     let player_path: PathBuf = opts.out.join("player.bpk");
-    let (mut net, mut player) = (net, player);
+    let mut net = net;
     save(&net, &best_path)?;
     save(&player, &player_path)?;
+    let mut player = Judge::from(&player);
     println!("training on {:?}", opts.train.device);
     let before = match resume {
         true => numbered(opts.out, "gen-", ".bpk").last().map_or(0, |g| g.0),
@@ -566,8 +555,8 @@ pub fn run(
             net = candidate;
             save(&net, &best_path)?;
             if playing == Verdict::Better {
-                player = net.clone();
-                save(&player, &player_path)?;
+                player = Judge::from(&net);
+                save(&net, &player_path)?;
                 if let Some(w) = &mut workshop {
                     w.measure_good(&player, measuring_seed(opts, generation, 4), true)?;
                 }
