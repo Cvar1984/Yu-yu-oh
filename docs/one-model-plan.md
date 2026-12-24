@@ -9,7 +9,7 @@ that lock themselves rejected.
 | --- | --- |
 | 1. The network sees what cards do (inputs from the card text) | done |
 | 2. Today's network takes the new inputs at weight zero, then trains | loading done, training to do |
-| 3. Deck building as decisions of the same network: one card at a time from the save A collection, within the ban list, with a forecast of how the deck will do | to do |
+| 3. Deck building as decisions of the same network: one card at a time from the save A collection, within the ban list, with a forecast of how the deck will do | built; trained in step 4 |
 | 4. Both trained together, some games on fixed decks | to do; needs a GPU or a proper computer |
 | 5. Gate: its deck beats `save_a_tuned_40` on fresh games, and it plays at least as well as `data/networks/best.bpk` | to do |
 
@@ -54,3 +54,64 @@ deck, and 12 games of the network-guided search gave the same records, move
 for move. The wider input costs speed: 46 to 47 games/s against 64 to 70
 for the network alone (4 threads, the owner's phone), and the search took
 16.6 s against 13.1 s.
+
+## Step 3: the deck builder (2026-12-24)
+
+A pick is a decision of the network like any other (`encode::encode_pick`):
+the cards picked so far are its own Deck, each card that may come next is
+an action, and the value is the forecast of the finished deck's score. No
+phase, decision or action kind is set, which never happens in a game, so
+the network can tell building from playing. The network has no new layer or
+input. Each action also holds the copies already picked, which tells the
+Exodia limbs apart.
+
+- `ygo_deckbuilder::pool` decides what may come next: copies owned, the ban
+  list, 40 cards (`main_min`), and no Gravity Bind or Messenger of Peace
+  that would stop more than half of the deck's own monsters (owner,
+  2026-11-22). A lock that is not one of those two cards is not caught.
+  Fusion Monsters are not picked: with Polymerization in the deck, those
+  whose materials are in it come along.
+- `score` plays the deck against others, the network on both sides; a
+  deck-out counts as a draw, whoever's.
+- `ygo_train::building` turns scored decks into samples for
+  `imitation::train_on`: every deck trains the forecast, a good one also
+  the picks, the target being all cards still missing. `propose` makes the
+  next decks to score by letting the network finish part of a good one.
+- `ygo build-deck --out <file>` builds several decks from a collection,
+  measures them against the six enemy decks, measures the best again on
+  new games and saves it, with the odds of its opening hands.
+
+The shipped network has never learned to pick, so `ygo build-deck` with it
+gives poor decks until step 4 is done. Training on decks alone would also
+change how the network plays: step 4 has to mix games and decks.
+
+### Trial (2026-12-24, 27 minutes on the owner's phone)
+
+A copy of the shipped network learned to build from save A; the shipped
+network played every scoring game. It started from the five other save A
+decks, then ran 7 rounds of 20 proposed decks (120 games each), training on
+all decks so far and teaching the picks of the best 8.
+
+| Against the six enemy decks | Score |
+| --- | --- |
+| Six decks built from nothing, before training | 2.0% ±0.8 |
+| Six decks built from nothing, after | 35.6% ±2.9 |
+| Its own first choice, after (1,200 games) | 49.4% |
+| Proposed decks, first round to last | 24.3% to 50.6% |
+| `save_a_tuned_40` (2,400 new games) | 60.1% ±2.0 |
+| The best two decks found (2,400 new games each) | 61.9% and 62.7% ±1.9 |
+
+So the picks can be learned. The two best decks are variants of the tuned
+deck and not clearly better than it. The forecast is not useful yet: off by
+8 to 12 points, and its correlation with the score of new decks swung
+between -0.15 and 0.41 after the first round.
+
+Two lessons for step 4:
+
+- **Score decks with a fixed player.** With the trial network playing both
+  sides its own deck scored 62.3% ±5.5, with the shipped network 49.4%.
+  `ygo build-deck` uses one network for both, so compare decks only when
+  the same network played.
+- **Keep games in the mix.** After training on decks alone the network
+  scored 47.0% ±4.9 against the shipped one on the tuned deck: no clear
+  loss yet, but nothing protects its play.

@@ -267,6 +267,15 @@ impl Net {
         (logits, value)
     }
 
+    /// The logits of one decision's options and its value.
+    pub fn judge(&self, decision: Encoded, device: &Device) -> (Vec<f32>, f32) {
+        let k = decision.action_count();
+        let (logits, value) = self.forward(&Inputs::new(&[decision], device));
+        let logits: Vec<f32> = logits.into_data().try_to_vec::<f32>().expect("f32 logits");
+        let value: Vec<f32> = value.into_data().try_to_vec::<f32>().expect("f32 value");
+        (logits[..k].to_vec(), value[0])
+    }
+
     /// Saves the weights to `path` (a burnpack file). The file is written
     /// next to it and renamed into place, so a bot loading `path` while
     /// training saves never reads half a file.
@@ -377,40 +386,42 @@ impl NeuralPlayer {
     /// The logits of `view`'s legal actions and the value of the position
     /// for the decider.
     pub fn evaluate(&self, view: &PlayerView) -> (Vec<f32>, f32) {
-        let e = encode(view);
-        let k = e.action_count();
-        let (logits, value) = self.net.forward(&Inputs::new(&[e], &self.device));
-        let logits: Vec<f32> = logits.into_data().try_to_vec::<f32>().expect("f32 logits");
-        let value: Vec<f32> = value.into_data().try_to_vec::<f32>().expect("f32 value");
-        (logits[..k].to_vec(), value[0])
+        self.net.judge(encode(view), &self.device)
+    }
+}
+
+/// The option to take given its `logits`: the highest, or with a
+/// `temperature` above 0 one drawn from the softmax of the logits divided
+/// by it.
+pub fn pick(logits: &[f32], temperature: f32, rng: &mut ChaCha8Rng) -> usize {
+    if temperature <= 0.0 {
+        (0..logits.len())
+            .max_by(|&a, &b| logits[a].total_cmp(&logits[b]))
+            .expect("a decision has options")
+    } else {
+        let top = logits.iter().copied().fold(f32::MIN, f32::max);
+        let weights: Vec<f32> = logits
+            .iter()
+            .map(|x| ((x - top) / temperature).exp())
+            .collect();
+        let total: f32 = weights.iter().sum();
+        let mut pick = (rng.next_u64() as f64 / u64::MAX as f64) as f32 * total;
+        let mut chosen = weights.len() - 1;
+        for (i, w) in weights.iter().enumerate() {
+            if pick < *w {
+                chosen = i;
+                break;
+            }
+            pick -= w;
+        }
+        chosen
     }
 }
 
 impl Player for NeuralPlayer {
     fn choose(&mut self, view: &PlayerView) -> Action {
         let (logits, _) = self.evaluate(view);
-        let best = if self.temperature <= 0.0 {
-            (0..logits.len())
-                .max_by(|&a, &b| logits[a].total_cmp(&logits[b]))
-                .expect("a decision has legal actions")
-        } else {
-            let top = logits.iter().copied().fold(f32::MIN, f32::max);
-            let weights: Vec<f32> = logits
-                .iter()
-                .map(|x| ((x - top) / self.temperature).exp())
-                .collect();
-            let total: f32 = weights.iter().sum();
-            let mut pick = (self.rng.next_u64() as f64 / u64::MAX as f64) as f32 * total;
-            let mut chosen = weights.len() - 1;
-            for (i, w) in weights.iter().enumerate() {
-                if pick < *w {
-                    chosen = i;
-                    break;
-                }
-                pick -= w;
-            }
-            chosen
-        };
+        let best = pick(&logits, self.temperature, &mut self.rng);
         view.actions()[best].clone()
     }
 }

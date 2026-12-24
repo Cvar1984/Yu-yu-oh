@@ -4,5 +4,15 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+description = "Builds decks with the network and scores them by matches"
 
 [dependencies]
+ygo-data.workspace = true
+ygo-engine.workspace = true
+ygo-ai = { workspace = true, features = ["neural"] }
+rand_core = "0.10"
+rand_chacha = "0.10"
+
+[dev-dependencies]
+ygo-cards.workspace = true
+ygo-engine = { workspace = true, features = ["test-support"] }

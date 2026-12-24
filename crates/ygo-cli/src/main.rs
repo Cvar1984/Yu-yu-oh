@@ -1,6 +1,6 @@
 //! `ygo`: quick access to everything.
 
-use ygo_cli::{bots, decks, play, replay, sim, train, tui};
+use ygo_cli::{bots, build_deck, decks, play, replay, sim, train, tui};
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -155,6 +155,40 @@ enum Command {
         device: ygo_ai::neural::Device,
         #[command(flatten)]
         search: SearchArgs,
+    },
+    /// Build a deck with the network: it fills several from a collection
+    /// one card at a time, forecasts each, and the one that does best in
+    /// matches is measured again on new games and saved.
+    BuildDeck {
+        /// The cards to build from.
+        #[arg(long, default_value = "data/collection.json")]
+        collection: PathBuf,
+        /// Whose deck it is, for the deck file (`save A`, `save B`).
+        #[arg(long = "for", default_value = "save A")]
+        played_by: String,
+        /// Where to save the deck.
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "Built by the network")]
+        name: String,
+        /// Decks to measure it against [default: every deck in data/decks
+        /// whose `for` is `enemy`].
+        #[arg(long, num_args = 1..)]
+        against: Vec<PathBuf>,
+        /// Decks built: the network's own choice, then varied ones.
+        #[arg(long, default_value_t = 8)]
+        tries: usize,
+        /// How much the varied decks vary; 0 repeats the first.
+        #[arg(long, default_value_t = 1.0)]
+        temperature: f32,
+        /// Games against each opponent, per deck built; the saved deck is
+        /// measured on five times as many new ones.
+        #[arg(long, default_value_t = 100)]
+        games: u32,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value_t = 4)]
+        threads: usize,
     },
     /// Play against a bot in a full-screen terminal UI.
     Play {
@@ -416,6 +450,48 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                         device,
                         ..Default::default()
                     },
+                    seed,
+                    threads,
+                },
+            )?;
+            Ok(true)
+        }
+        Command::BuildDeck {
+            collection,
+            played_by,
+            out,
+            name,
+            against,
+            tries,
+            temperature,
+            games,
+            seed,
+            threads,
+        } => {
+            let bots = bots::Bots::new(&bundle);
+            let net = ygo_ai::neural::Net::load(&cli.network, &ygo_ai::neural::cpu())?;
+            let owned = load_collection(&collection, &bundle)?;
+            let opponents = if against.is_empty() {
+                build_deck::enemies(&cli.data_root.join("data/decks"), &bundle)?
+            } else {
+                against
+                    .iter()
+                    .map(|d| decks::load_legal(d, &bundle))
+                    .collect::<Result<Vec<_>, _>>()?
+            };
+            build_deck::run(
+                &bundle,
+                bots.shared.clone(),
+                &net,
+                &build_deck::BuildOptions {
+                    collection: &owned,
+                    played_by: &played_by,
+                    out: &out,
+                    name: &name,
+                    opponents: &opponents,
+                    tries,
+                    temperature,
+                    games,
                     seed,
                     threads,
                 },
