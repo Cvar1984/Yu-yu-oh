@@ -252,7 +252,7 @@ Each milestone ends at a gate; don't start the next until it passes. The engine 
 | M4 | CLI: human vs heuristic bots, game records, replay | The owner plays a full game in the terminal |
 | M5 | Search bot (information-set MCTS) | Beats every heuristic bot over at least 1,000 games |
 | M6 | Neural policy and value, self-play training | Each promoted checkpoint beats the previous one |
-| M7 | League with playstyles, elimination, hall of fame, exploiters | Ratings table runs unattended for many generations |
+| M7 (skipped, owner 2026-12-24: `docs/one-model-plan.md`) | League with playstyles, elimination, hall of fame, exploiters | Ratings table runs unattended for many generations |
 | M8 | Deck builder with co-evolution | Finds decks that beat the prototype's best decks from the same card pool |
 | M9 | Browser UI and server; human games feed training | The owner plays the bot in the browser |
 

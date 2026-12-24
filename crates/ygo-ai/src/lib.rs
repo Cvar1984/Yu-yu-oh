@@ -7,6 +7,7 @@
 pub mod encode;
 #[cfg(feature = "neural")]
 pub mod mcts;
+pub mod meaning;
 #[cfg(feature = "neural")]
 pub mod neural;
 

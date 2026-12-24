@@ -25,7 +25,10 @@ use rand_core::{Rng, SeedableRng};
 use ygo_engine::{Action, PlayerView};
 
 use crate::Player;
-use crate::encode::{ACTION_F, CARD_F, DECK_FLAG, Encoded, GLOBAL_F, LINGER_F, encode};
+use crate::encode::{
+    ACTION_CARDS, ACTION_F, CARD_F, DECK_FLAG, Encoded, GLOBAL_F, LINGER_CARDS, LINGER_F, TEXT_F,
+    TEXT_START, encode,
+};
 
 /// The sizes of the network's hidden layers. A checkpoint does not record
 /// them: `Net::load` tries each of `Widths::ALL` until one fits the file.
@@ -166,6 +169,27 @@ fn masked_mean(x: Tensor<3>, mask: Tensor<2>) -> Tensor<2> {
     sum / count
 }
 
+/// `layer` with `TEXT_F` more inputs, at weight zero, in each of the
+/// `cards` card vectors its input ends with.
+fn with_text_inputs(mut layer: Linear, cards: usize) -> Linear {
+    layer.weight = layer.weight.map(|w| {
+        let [inputs, outputs] = w.dims();
+        let old_f = CARD_F - TEXT_F;
+        let none = Tensor::zeros([TEXT_F, outputs], &w.device());
+        let mut rows = Vec::new();
+        let mut from = 0;
+        for card in 0..cards {
+            let text = inputs - (cards - card) * old_f + TEXT_START;
+            rows.push(w.clone().slice([from..text, 0..outputs]));
+            rows.push(none.clone());
+            from = text;
+        }
+        rows.push(w.slice([from..inputs, 0..outputs]));
+        Tensor::cat(rows, 0)
+    });
+    layer
+}
+
 impl Net {
     /// A new network of the base widths with random weights on `device`.
     pub fn new(device: &Device) -> Self {
@@ -174,19 +198,35 @@ impl Net {
 
     /// A new network of widths `w` with random weights on `device`.
     pub fn with_widths(device: &Device, w: Widths) -> Self {
+        Self::for_card_vectors(device, w, CARD_F)
+    }
+
+    /// A network whose card vectors are `card_f` numbers long: `CARD_F`, or
+    /// less for a file saved before the card text was read.
+    fn for_card_vectors(device: &Device, w: Widths, card_f: usize) -> Self {
         let l = |i, o| LinearConfig::new(i, o).init(device);
         Self {
-            card1: l(CARD_F, w.card),
+            card1: l(card_f, w.card),
             card2: l(w.card, w.card),
-            linger1: l(LINGER_F, w.linger),
+            linger1: l(LINGER_F - LINGER_CARDS * (CARD_F - card_f), w.linger),
             linger2: l(w.linger, w.linger),
             state1: l(2 * w.card + w.linger + GLOBAL_F, w.state),
             state2: l(w.state, w.state),
-            act: l(ACTION_F, w.action),
+            act: l(ACTION_F - ACTION_CARDS * (CARD_F - card_f), w.action),
             act_state: l(w.state, w.action),
             act_out: l(w.action, 1),
             value: l(w.state, 1),
         }
+    }
+
+    /// This network, made for card vectors without the `TEXT_F` numbers,
+    /// taking them in with weight zero: it plays as it did, and training
+    /// can start to use them.
+    fn with_card_text(mut self) -> Self {
+        self.card1 = with_text_inputs(self.card1, 1);
+        self.linger1 = with_text_inputs(self.linger1, LINGER_CARDS);
+        self.act = with_text_inputs(self.act, ACTION_CARDS);
+        self
     }
 
     /// The widths of this network's hidden layers.
@@ -250,17 +290,22 @@ impl Net {
 
     /// A network from the bytes of a saved file (the browser has no files).
     /// The file does not record the widths: each of `Widths::ALL` is tried
-    /// until the weights fit.
+    /// until the weights fit, then each for a file saved before the card
+    /// text was read (`with_card_text`).
     pub fn from_bytes(bytes: Vec<u8>, device: &Device) -> Result<Self, String> {
         let record =
             burn::store::ModuleRecord::from_bytes(burn::tensor::Bytes::from_bytes_vec(bytes))
                 .map_err(|e| e.to_string())?;
         let mut first_error = None;
-        for w in Widths::ALL {
-            match Net::with_widths(device, w).try_load_record(record.clone()) {
-                Ok(net) => return Ok(net),
-                Err(e) => {
-                    first_error.get_or_insert(e.to_string());
+        for card_f in [CARD_F, CARD_F - TEXT_F] {
+            for w in Widths::ALL {
+                let net = Net::for_card_vectors(device, w, card_f);
+                match net.try_load_record(record.clone()) {
+                    Ok(net) if card_f == CARD_F => return Ok(net),
+                    Ok(net) => return Ok(net.with_card_text()),
+                    Err(e) => {
+                        first_error.get_or_insert(e.to_string());
+                    }
                 }
             }
         }
@@ -367,5 +412,73 @@ impl Player for NeuralPlayer {
             chosen
         };
         view.actions()[best].clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `x` [.., cards at its end] without the text numbers of each card.
+    fn without_text(x: Tensor<3>, cards: usize) -> Tensor<3> {
+        let [b, n, f] = x.dims();
+        let mut parts = Vec::new();
+        let mut from = 0;
+        for card in 0..cards {
+            let text = f - (cards - card) * CARD_F + TEXT_START;
+            parts.push(x.clone().slice([0..b, 0..n, from..text]));
+            from = text + TEXT_F;
+        }
+        parts.push(x.slice([0..b, 0..n, from..f]));
+        Tensor::cat(parts, 2)
+    }
+
+    /// Networks saved before the card text was read load and judge every
+    /// position as they did, at every width.
+    #[test]
+    fn an_old_network_plays_as_before() {
+        let device = cpu();
+        let mut rng = ChaCha8Rng::seed_from_u64(7);
+        // Any numbers do: the layout is what is tested.
+        let mut numbers = |rows: usize, f: usize| -> Vec<f32> {
+            (0..rows * f)
+                .map(|_| (rng.next_u64() % 2001) as f32 / 1000.0 - 1.0)
+                .collect()
+        };
+        let mut e = Encoded {
+            cards: numbers(9, CARD_F),
+            globals: numbers(1, GLOBAL_F),
+            actions: numbers(6, ACTION_F),
+            lingering: numbers(3, LINGER_F),
+        };
+        for (i, card) in e.cards.chunks_mut(CARD_F).enumerate() {
+            card[DECK_FLAG] = f32::from(i > 5);
+        }
+        let x = Inputs::new(&[e], &device);
+        let old_x = Inputs {
+            cards: without_text(x.cards.clone(), 1),
+            lingering: without_text(x.lingering.clone(), LINGER_CARDS),
+            actions: without_text(x.actions.clone(), ACTION_CARDS),
+            ..x.clone()
+        };
+        for w in Widths::ALL {
+            let old = Net::for_card_vectors(&device, w, CARD_F - TEXT_F);
+            let bytes = old.clone().into_record().into_bytes().unwrap();
+            let new = Net::from_bytes(bytes.to_vec(), &device).unwrap();
+            assert_eq!(new.widths(), w);
+            let list = |(p, v): (Tensor<2>, Tensor<1>)| {
+                let mut all = p.into_data().try_to_vec::<f32>().unwrap();
+                all.extend(v.into_data().try_to_vec::<f32>().unwrap());
+                all
+            };
+            let (before, after) = (list(old.forward(&old_x)), list(new.forward(&x)));
+            for (a, b) in before.iter().zip(&after) {
+                assert!((a - b).abs() < 1e-4, "{before:?} {after:?}");
+            }
+            // Saved again, it is a network of today.
+            let bytes = new.into_record().into_bytes().unwrap();
+            let again = Net::from_bytes(bytes.to_vec(), &device).unwrap();
+            assert_eq!(list(again.forward(&x)), after);
+        }
     }
 }

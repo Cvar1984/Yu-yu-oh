@@ -27,8 +27,10 @@ use ygo_engine::{
     WindowKind,
 };
 
+use crate::meaning::{self, MEANING_F};
+
 /// The official monster Types; any other Type takes the last slot.
-const RACES: [&str; 26] = [
+pub(crate) const RACES: [&str; 26] = [
     "Aqua",
     "Beast",
     "Beast-Warrior",
@@ -56,7 +58,8 @@ const RACES: [&str; 26] = [
     "Wyrm",
     "Zombie",
 ];
-const ATTRIBUTES: [&str; 7] = ["DARK", "DIVINE", "EARTH", "FIRE", "LIGHT", "WATER", "WIND"];
+pub(crate) const ATTRIBUTES: [&str; 7] =
+    ["DARK", "DIVINE", "EARTH", "FIRE", "LIGHT", "WATER", "WIND"];
 /// Slots kept for tags (`Tag::ALL` grows at its end).
 const TAG_SLOTS: usize = 32;
 /// Answer options told apart (`Action::Answer`); later ones share the last.
@@ -75,6 +78,18 @@ enum At {
 /// The place, side and position numbers at the end of every card vector.
 const PLACE_F: usize = 10 + 2 + 5;
 
+/// The cards a card names: how many, monsters, Spells and Traps, Extra
+/// Deck cards, and the monsters' mean Level, ATK and DEF.
+const NAMED_F: usize = 4 + 3;
+
+/// What a card does (`meaning`) and names: the numbers just before its
+/// place. Networks trained before them load with these at weight zero
+/// (`Net::from_bytes`).
+pub(crate) const TEXT_F: usize = MEANING_F + NAMED_F;
+
+/// Within a card vector: where the `TEXT_F` numbers start.
+pub(crate) const TEXT_START: usize = CARD_F - PLACE_F - TEXT_F;
+
 /// Within a card vector: the flag of the place "the viewer's own Deck".
 pub const DECK_FLAG: usize = CARD_F - PLACE_F + 9;
 
@@ -90,6 +105,7 @@ pub const CARD_F: usize = 2 // known, hidden
     + 3 // fastest speed, once per turn, Damage Step
     + 15 // continuous hooks, targets, costs
     + TAG_SLOTS
+    + TEXT_F
     + 10 // place (with the viewer's Deck)
     + 2 // the viewer's, the opponent's
     + 5; // position
@@ -105,6 +121,10 @@ pub const GLOBAL_F: usize = 2 // Life Points
     + 6 // chain, its top link the viewer's, question, revealed, summon pending, lingering
     + 25; // the house rules
 
+/// Card vectors an action vector and a lingering-effect vector end with.
+pub(crate) const ACTION_CARDS: usize = 3;
+pub(crate) const LINGER_CARDS: usize = 2;
+
 /// Numbers per legal action.
 pub const ACTION_F: usize = 14 // kind
     + 1 // face-down
@@ -112,14 +132,14 @@ pub const ACTION_F: usize = 14 // kind
     + 1 // effect number
     + OPTION_SLOTS
     + 4 // targets, costs, tributes, a direct attack
-    + 3 * CARD_F; // the card, its targets (mean), its costs or tributes (mean)
+    + ACTION_CARDS * CARD_F; // the card, its targets (mean), its costs or tributes (mean)
 
 /// Numbers per lingering effect.
 pub const LINGER_F: usize = LINGER_SLOTS
     + 3 // the player it names: the viewer, the opponent, none
     + 2 // ATK and DEF change
     + 2 // turns left, a count (a zone, Standby Phases)
-    + 2 * CARD_F; // its source, the card it names
+    + LINGER_CARDS * CARD_F; // its source, the card it names
 
 /// One decision as numbers. `cards` holds `cards.len() / CARD_F` card
 /// vectors; `actions` one vector per legal action, in `view.actions()`
@@ -368,6 +388,7 @@ impl Encoder<'_> {
         flag(out, s.is_extra_deck());
         flag(out, script.is_some());
         self.script_features(script, out);
+        self.text_features(s, out);
         self.where_and_how(place, mine, position, out);
         debug_assert_eq!(out.len() - start, CARD_F);
     }
@@ -422,6 +443,32 @@ impl Encoder<'_> {
                 }
             }
         }
+    }
+
+    /// What the card does and the cards it names, from its text. A Normal
+    /// Monster's text is a story: nothing.
+    fn text_features(&self, s: &CardStats, out: &mut Vec<f32>) {
+        let start = out.len();
+        if s.kind == CardKind::Normal {
+            out.resize(start + TEXT_F, 0.0);
+            return;
+        }
+        meaning::push(&s.text, out);
+        let named: Vec<&CardStats> = s.names.iter().map(|&n| self.shared.pool.get(n)).collect();
+        let monsters: Vec<&&CardStats> = named.iter().filter(|c| c.is_monster()).collect();
+        let mean = |f: fn(&CardStats) -> f32| {
+            monsters.iter().map(|c| f(c)).sum::<f32>() / monsters.len().max(1) as f32
+        };
+        out.push(named.len().min(5) as f32 / 5.0);
+        flag(out, !monsters.is_empty());
+        flag(out, monsters.len() < named.len());
+        flag(out, named.iter().any(|c| c.is_extra_deck()));
+        out.extend([
+            mean(|c| f32::from(c.level) / 12.0),
+            mean(|c| c.atk as f32 / 5000.0),
+            mean(|c| c.def as f32 / 5000.0),
+        ]);
+        debug_assert_eq!(out.len() - start, TEXT_F);
     }
 
     /// Place, side and position: the last `PLACE_F` numbers of every card.
