@@ -7,9 +7,10 @@ use ygo_ai::neural::{Net, cpu};
 use ygo_data::{Collection, OwnedCard};
 use ygo_deckbuilder::build::{build, forecast};
 use ygo_deckbuilder::pool::Pool;
+use ygo_deckbuilder::score::Score;
 use ygo_engine::testing::{bundle, root, sample_deck, shared_from};
-use ygo_train::building::{propose, samples};
-use ygo_train::imitation::{Options, train_on};
+use ygo_train::building::{Archive, propose, samples};
+use ygo_train::imitation::{Options, Picks, train_on};
 
 /// Save A's tuned deck and the control deck, and only their cards, so the
 /// test is quick.
@@ -32,9 +33,8 @@ fn the_network_learns_a_good_deck_and_a_forecast() {
     let decks = [(&good, 0.8, true), (&bad, 0.2, false)];
     let opts = Options {
         epochs: 25,
-        batch: 9,
+        pick_batch: 9,
         holdout: 0,
-        pool: 18,
         learning_rate: 1e-3,
         ..Options::default()
     };
@@ -49,17 +49,21 @@ fn the_network_learns_a_good_deck_and_a_forecast() {
             })
             .count()
     };
-    let seed = std::cell::Cell::new(0);
+    // No games: the picks alone, in their own batches.
+    let picks = Picks {
+        decks: decks.len(),
+        samples_of: &|i, seed| {
+            let (main, score, teach) = decks[i];
+            samples(&pool, main, score, teach, 8, seed)
+        },
+    };
     let net = train_on(
         Net::new(&cpu()),
-        decks.len(),
-        &|i| {
-            seed.set(seed.get() + 1);
-            let (main, score, teach) = decks[i];
-            Ok(samples(&pool, main, score, teach, 8, seed.get()))
-        },
+        0,
+        &|_| unreachable!("no games"),
+        Some(&picks),
         &opts,
-        &mut |_| {},
+        &mut |e| assert!(e.epoch == 0 || e.samples == 18, "{e:?}"),
     )
     .unwrap();
     let mut rng = ChaCha8Rng::seed_from_u64(1);
@@ -72,14 +76,14 @@ fn the_network_learns_a_good_deck_and_a_forecast() {
     );
     assert!((g - 0.8).abs() < 0.15 && (w - 0.2).abs() < 0.15, "{g} {w}");
     // A proposal is a full deck near a good one or a new one.
-    let next = propose(
-        &net,
-        &cpu(),
-        &pool,
-        std::slice::from_ref(&good),
-        1.0,
-        &mut rng,
-    )
-    .unwrap();
+    let mut archive = Archive::new(1);
+    let points = |half_points| Score {
+        against: vec![[(half_points, 10); 2]],
+    };
+    archive.add(bad.clone(), points(4));
+    archive.add(good.clone(), points(16));
+    assert!(archive.contains(&good) && archive.good().len() == 1);
+    assert_eq!(archive.good()[0].score.mean(), 0.8, "best first");
+    let next = propose(&net, &cpu(), &pool, archive.good(), 1.0, &mut rng).unwrap();
     assert_eq!(next.len(), 40);
 }

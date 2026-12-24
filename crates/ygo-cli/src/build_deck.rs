@@ -1,5 +1,5 @@
-//! `ygo build-deck`: the network builds a deck from a collection
-//! (`ygo-deckbuilder`). It fills several decks, forecasts each and plays
+//! `ygo build-deck`: the network builds a deck (`ygo-deckbuilder`).
+//! It fills several decks, forecasts each and plays
 //! each against the opponents on the same seeds; the best is measured
 //! again on games it was not chosen by, and saved with its results.
 
@@ -19,7 +19,8 @@ use ygo_engine::{DeckList, Shared};
 use crate::decks;
 
 pub struct BuildOptions<'a> {
-    pub collection: &'a Collection,
+    /// Only these cards and copies; every card without one.
+    pub collection: Option<&'a Collection>,
     pub played_by: &'a str,
     pub out: &'a Path,
     pub name: &'a str,
@@ -69,7 +70,7 @@ pub fn run(
         return Err("a deck is chosen by its games: give opponents, --games and --tries".into());
     }
     let device = cpu();
-    let pool = Pool::new(bundle, shared.clone(), Some(opts.collection));
+    let pool = Pool::new(bundle, shared.clone(), opts.collection);
     let mut rng = ChaCha8Rng::seed_from_u64(opts.seed);
     let mut built: Vec<Vec<CardId>> = Vec::new();
     for i in 0..opts.tries {
@@ -83,10 +84,7 @@ pub fn run(
     }
     let opponents: Vec<DeckList> = opts.opponents.iter().map(DeckList::from).collect();
     let measure = |main: &[CardId], games: u32, seed: u64| {
-        let list = DeckList {
-            main: main.to_vec(),
-            extra: pool.extra_for(main),
-        };
+        let list = pool.list(main);
         score(&shared, net, &list, &opponents, games, seed, opts.threads)
     };
     let mut best: Option<(f64, usize)> = None;
@@ -145,7 +143,7 @@ pub fn run(
         &bundle.cards,
         &bundle.banlist,
         &bundle.rules,
-        Some(opts.collection),
+        opts.collection,
     );
     if let Some(p) = problems.first() {
         return Err(format!("the builder made an illegal deck: {p}").into());

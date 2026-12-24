@@ -5,12 +5,16 @@ them, and M7 (the league) is skipped for it. "Best" is measured as before:
 against the six enemy decks, a deck-out win counted as a draw, and decks
 that lock themselves rejected.
 
+Owner (2026-12-24, later the same day): there is no save game any more,
+every card is complete. So a deck may use every card, up to the ban list's
+limit; a collection file is an option (`--collection`), not the default.
+
 | Step | State |
 | --- | --- |
 | 1. The network sees what cards do (inputs from the card text) | done |
 | 2. Today's network takes the new inputs at weight zero, then trains | loading done, training to do |
-| 3. Deck building as decisions of the same network: one card at a time from the save A collection, within the ban list, with a forecast of how the deck will do | built; trained in step 4 |
-| 4. Both trained together, some games on fixed decks | to do; needs a GPU or a proper computer |
+| 3. Deck building as decisions of the same network: one card at a time from every card, within the ban list, with a forecast of how the deck will do | built; trained in step 4 |
+| 4. Both trained together, some games on fixed decks | written (`ygo train --build`); the long run is to do |
 | 5. Gate: its deck beats `save_a_tuned_40` on fresh games, and it plays at least as well as `data/networks/best.bpk` | to do |
 
 ## Step 1: inputs from the card text (2026-12-24)
@@ -115,3 +119,44 @@ Two lessons for step 4:
 - **Keep games in the mix.** After training on decks alone the network
   scored 47.0% ±4.9 against the shipped one on the tuned deck: no clear
   loss yet, but nothing protects its play.
+
+## Step 4: playing and building together
+
+`ygo train <decks> --build 20` runs the self-play generations of M6 with
+building added (`crates/ygo-cli/src/train.rs`). A generation:
+
+1. **Games.** The network's search plays itself: half mirror games on the
+   given decks as before, half a good built deck against an enemy deck.
+2. **Decks.** It proposes 20 decks, most by finishing part of a good one.
+   Each plays 20 games against each of the six enemy decks; the best 8 of
+   all decks so far play as many again, because the best of many is partly
+   luck.
+3. **Training.** A candidate learns from the games and all scored decks in
+   one pass. Deck picks have batches of their own: one lists some 500 cards.
+4. **Gate.** Playing: the candidate against the best player, 2,000 games
+   (M6). Building: both networks build 8 decks from nothing, compared deck
+   by deck. The candidate is adopted when its 95% interval is above the
+   other's at one job and not below it at the other.
+
+One fixed player scores every deck and stands at the playing gate: the last
+network that won that gate (`player.bpk`). So decks stay comparable, and a
+network adopted for its building cannot lose playing strength little by
+little. When a better player comes, the good decks are scored again.
+
+The run's folder holds `best.bpk` (the model), `player.bpk`, every
+`gen-<g>.bpk` and the good decks, `deck-1.json` the best. `--resume` goes on
+from it; the self-play games themselves are not kept.
+
+Checked with the shipped network (2026-12-25): one small generation (32
+self-play games, 4 new decks, 400 gate games) ran through in 5 minutes on
+the owner's phone and turned the candidate down (playing 48.8% ±4.9,
+building -0.1 ±1.2 points), as it should after so little training. Measured
+there, per generation of the default size (800 games, 100 search
+iterations): self-play about 55 minutes, training about 40, decks and gates
+about 10. Self-play runs on the CPU, so many cores help it most; a GPU
+speeds up the training only. On the phone a run should be smaller:
+
+```sh
+target/release/ygo train data/decks/enemy_*.json data/decks/save_a_tuned_40.json \
+    --out checkpoints/joint --build 20 --games 200 --generations 10 --threads 7
+```

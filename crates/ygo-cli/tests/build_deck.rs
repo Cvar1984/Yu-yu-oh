@@ -19,7 +19,7 @@ fn a_built_deck_is_saved_with_its_results() {
         Bots::new(&b).shared,
         &Net::new(&cpu()),
         &BuildOptions {
-            collection: &collection,
+            collection: Some(&collection),
             played_by: "save B",
             out: &out,
             name: "Test",

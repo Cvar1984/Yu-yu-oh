@@ -22,7 +22,8 @@ pub struct DeckEntry {
 pub struct Deck {
     pub schema_version: u32,
     pub name: String,
-    /// Who plays it, for humans: `enemy`, `save A`, `save B`.
+    /// Who plays it, for humans: `enemy`, `owner`, or the owner's former
+    /// saves, `save A` and `save B`.
     #[serde(rename = "for", default, skip_serializing_if = "Option::is_none")]
     pub played_by: Option<String>,
     /// Free-form: match results, the style it plays, where it came from.

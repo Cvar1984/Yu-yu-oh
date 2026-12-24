@@ -98,7 +98,8 @@ fn every_deck_is_legal_and_owned_decks_fit_their_collection() {
         let owned = match d.played_by.as_deref() {
             Some("save A") => Some(&save_a),
             Some("save B") => Some(&save_b),
-            Some("enemy") => None,
+            // The owner's cards are complete (2026-12-24).
+            Some("enemy" | "owner") => None,
             other => panic!("{name}: unknown player {other:?}"),
         };
         let problems = check_deck(&d, &b.cards, &b.banlist, &b.rules, owned);

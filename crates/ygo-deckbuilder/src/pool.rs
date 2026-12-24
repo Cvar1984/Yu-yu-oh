@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ygo_data::{Bundle, CardId, Collection, Deck, DeckEntry};
-use ygo_engine::{CardStats, Shared};
+use ygo_engine::{CardStats, DeckList, Shared};
 
 /// Which monsters a lock card stops.
 type Stops = fn(&CardStats) -> bool;
@@ -30,8 +30,9 @@ pub struct Pool {
 }
 
 impl Pool {
-    /// The cards of `collection` (the whole card pool without one), each
-    /// up to the copies owned and the ban list's limit.
+    /// Every card up to the ban list's limit (owner, 2026-12-24: their
+    /// cards are complete), or with a `collection` only its cards and
+    /// copies.
     pub fn new(bundle: &Bundle, shared: Arc<Shared>, collection: Option<&Collection>) -> Self {
         let owned: Option<HashMap<CardId, usize>> =
             collection.map(|c| c.cards.iter().map(|o| (o.id, o.copies)).collect());
@@ -127,6 +128,14 @@ impl Pool {
         extra.sort_by_key(|c| (std::cmp::Reverse(c.atk), c.id));
         extra.truncate(self.shared.rules.deck.extra_max);
         extra.iter().map(|c| c.id).collect()
+    }
+
+    /// `main` with its Extra Deck, ready to play.
+    pub fn list(&self, main: &[CardId]) -> DeckList {
+        DeckList {
+            main: main.to_vec(),
+            extra: self.extra_for(main),
+        }
     }
 
     /// `main` as a deck file's contents, with its Extra Deck: monsters,

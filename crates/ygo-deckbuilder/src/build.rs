@@ -24,7 +24,7 @@ pub fn build(
         let options = pool.options(&main);
         if options.is_empty() {
             return Err(format!(
-                "only {} cards fit the collection and the ban list; a deck needs {}",
+                "only {} cards may go in; a deck needs {}",
                 main.len(),
                 pool.size()
             ));

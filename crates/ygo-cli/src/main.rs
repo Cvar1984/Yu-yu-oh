@@ -153,18 +153,32 @@ enum Command {
         /// CPU (--threads).
         #[arg(long, default_value = "cpu", value_parser = ygo_ai::neural::device)]
         device: ygo_ai::neural::Device,
+        /// Also learn to build decks: this many new ones are tried per
+        /// generation (20 is a good start), from every card within the ban
+        /// list, scored against data/decks' enemy decks.
+        #[arg(long, default_value_t = 0)]
+        build: usize,
+        /// Games against each enemy deck, per deck tried.
+        #[arg(long, default_value_t = 20)]
+        build_games: u32,
+        /// Go on with the run in --out: its best.bpk, player.bpk and decks.
+        /// Self-play games are not kept, so the first generations train on
+        /// fewer.
+        #[arg(long, conflicts_with = "from")]
+        resume: bool,
         #[command(flatten)]
         search: SearchArgs,
     },
-    /// Build a deck with the network: it fills several from a collection
-    /// one card at a time, forecasts each, and the one that does best in
-    /// matches is measured again on new games and saved.
+    /// Build a deck with the network: it fills several one card
+    /// at a time, forecasts each, and the one that does best in matches is
+    /// measured again on new games and saved.
     BuildDeck {
-        /// The cards to build from.
-        #[arg(long, default_value = "data/collection.json")]
-        collection: PathBuf,
-        /// Whose deck it is, for the deck file (`save A`, `save B`).
-        #[arg(long = "for", default_value = "save A")]
+        /// Use only the cards and copies of this collection file [default:
+        /// every card, within the ban list].
+        #[arg(long)]
+        collection: Option<PathBuf>,
+        /// Whose deck it is, for the deck file.
+        #[arg(long = "for", default_value = "owner")]
         played_by: String,
         /// Where to save the deck.
         #[arg(long)]
@@ -418,6 +432,9 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             seed,
             threads,
             device,
+            build,
+            build_games,
+            resume,
             search,
         } => {
             let mut bots = bots::Bots::new(&bundle);
@@ -426,11 +443,35 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 .iter()
                 .map(|d| decks::load_legal(d, &bundle))
                 .collect::<Result<Vec<_>, _>>()?;
-            let from = from.unwrap_or_else(|| cli.network.clone());
+            let from = match resume {
+                true => out.join("best.bpk"),
+                false => from.unwrap_or_else(|| cli.network.clone()),
+            };
             let start = ygo_ai::neural::Net::load(&from, &ygo_ai::neural::cpu())?;
+            let player = match resume {
+                true => ygo_ai::neural::Net::load(&out.join("player.bpk"), &ygo_ai::neural::cpu())?,
+                false => start.clone(),
+            };
+            let opponents = build_deck::enemies(&cli.data_root.join("data/decks"), &bundle)?;
+            let mut first = decks.clone();
+            if resume {
+                for path in train::saved_decks(&out) {
+                    first.push(decks::load_legal(&path, &bundle)?);
+                }
+            }
+            let building = (build > 0).then(|| {
+                let pool = ygo_deckbuilder::pool::Pool::new(&bundle, bots.shared.clone(), None);
+                train::Building {
+                    proposals: build,
+                    games: build_games,
+                    ..train::Building::new(pool, &opponents, &first)
+                }
+            });
             train::run(
                 &bots,
                 start,
+                player,
+                resume,
                 &train::TrainOptions {
                     decks: &decks,
                     out: &out,
@@ -452,6 +493,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     },
                     seed,
                     threads,
+                    building,
                 },
             )?;
             Ok(true)
@@ -470,7 +512,9 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
         } => {
             let bots = bots::Bots::new(&bundle);
             let net = ygo_ai::neural::Net::load(&cli.network, &ygo_ai::neural::cpu())?;
-            let owned = load_collection(&collection, &bundle)?;
+            let owned = collection
+                .map(|path| load_collection(&path, &bundle))
+                .transpose()?;
             let opponents = if against.is_empty() {
                 build_deck::enemies(&cli.data_root.join("data/decks"), &bundle)?
             } else {
@@ -484,7 +528,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 bots.shared.clone(),
                 &net,
                 &build_deck::BuildOptions {
-                    collection: &owned,
+                    collection: owned.as_ref(),
                     played_by: &played_by,
                     out: &out,
                     name: &name,

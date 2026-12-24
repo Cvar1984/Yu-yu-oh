@@ -6,8 +6,8 @@
 | `extra_cards.txt` | Names of the 56 EXTRA cards, for `refresh_cards.py` | yes |
 | `banlist.json` | Copy limits (0, 1 or 2) from the owner's game, kept by hand; every player follows them | yes |
 | `tokens.json` | Tokens cards create (Scapegoat's Sheep Token): id and name from YGOPRODeck, stats from the making card's text; never in a deck or collection (owner, 2026-11-23) | yes |
-| `collection.json` | Save A: the owner's cards and copy counts | yes, from the data bundle |
-| `collection_save_b.json` | Save B | yes, from the data bundle |
+| `collection.json` | The former save A: cards and copy counts. Since 2026-12-24 every card is complete, so nothing reads it by default | yes, from the data bundle |
+| `collection_save_b.json` | The former save B, likewise | yes, from the data bundle |
 | `decks/*.json` | Six enemy decks, save A's best overall (`save_a_best_overall_40`), control and current decks, the current deck tuned with Snatch Steal, Call of the Haunted and Mirror Force (`save_a_tuned_40`), and save B's best, with results in `notes`; `for` says whose cards a deck uses | yes |
 | `networks/best.bpk` | The best trained network (burn checkpoint, from `ygo train`; wide widths, 4.1 MB), the `network` bot, the default opponent of `ygo play` and the browser game; replaced only when a new one passes the M6 gate (`docs/m6-plan.md`) | yes |
 | `../images/full`, `../images/small` | One JPEG per card id | no: Konami-owned, fetched locally |

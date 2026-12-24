@@ -10,7 +10,7 @@ three sets (Legend of Blue Eyes, Metal Raiders, Spell Ruler), written in Rust.
 ```sh
 cargo test --workspace
 cargo run -p ygo-cli -- check-data
-cargo run -p ygo-cli -- check-deck data/decks/<deck>.json --collection data/collection.json
+cargo run -p ygo-cli -- check-deck data/decks/<deck>.json
 ```
 
 Card names, text and art belong to Konami. Card images are not part of this
