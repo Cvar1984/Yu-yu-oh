@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-013",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 8201910,
+      "name": "Star Boy",
+      "count": 1
+    },
+    {
+      "id": 12472242,
+      "name": "Leghul",
+      "count": 2
+    },
+    {
+      "id": 15150365,
+      "name": "White Magical Hat",
+      "count": 2
+    },
+    {
+      "id": 15401633,
+      "name": "Kagemusha of the Blue Flame",
+      "count": 1
+    },
+    {
+      "id": 17814387,
+      "name": "Reinforcements",
+      "count": 2
+    },
+    {
+      "id": 35346968,
+      "name": "Solemn Wishes",
+      "count": 3
+    },
+    {
+      "id": 35565537,
+      "name": "Dark Witch",
+      "count": 2
+    },
+    {
+      "id": 41396436,
+      "name": "Blue-Winged Crown",
+      "count": 2
+    },
+    {
+      "id": 41426869,
+      "name": "Black Illusion Ritual",
+      "count": 1
+    },
+    {
+      "id": 46009906,
+      "name": "Beast Fangs",
+      "count": 3
+    },
+    {
+      "id": 55608151,
+      "name": "Gryphon Wing",
+      "count": 2
+    },
+    {
+      "id": 55763552,
+      "name": "Dragon Piper",
+      "count": 1
+    },
+    {
+      "id": 56283725,
+      "name": "Kumootoko",
+      "count": 3
+    },
+    {
+      "id": 59560625,
+      "name": "Shift",
+      "count": 2
+    },
+    {
+      "id": 62340868,
+      "name": "Kazejin",
+      "count": 1
+    },
+    {
+      "id": 69572024,
+      "name": "Tongyo",
+      "count": 1
+    },
+    {
+      "id": 70781052,
+      "name": "Summoned Skull",
+      "count": 1
+    },
+    {
+      "id": 79323590,
+      "name": "Chain Energy",
+      "count": 1
+    },
+    {
+      "id": 82542267,
+      "name": "Gravedigger Ghoul",
+      "count": 2
+    },
+    {
+      "id": 90963488,
+      "name": "Nemuriko",
+      "count": 1
+    },
+    {
+      "id": 91595718,
+      "name": "Book of Secret Arts",
+      "count": 3
+    },
+    {
+      "id": 91782219,
+      "name": "Crab Turtle",
+      "count": 3
+    }
+  ],
+  "extra": [
+    {
+      "id": 2504891,
+      "name": "Skull Knight",
+      "count": 1
+    },
+    {
+      "id": 9653271,
+      "name": "Kaminari Attack",
+      "count": 1
+    },
+    {
+      "id": 17881964,
+      "name": "Darkfire Dragon",
+      "count": 1
+    },
+    {
+      "id": 25655502,
+      "name": "Bickuribox",
+      "count": 1
+    },
+    {
+      "id": 56907389,
+      "name": "Musician King",
+      "count": 1
+    }
+  ]
+}

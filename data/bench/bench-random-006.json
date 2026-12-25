@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-006",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 2130625,
+      "name": "Numinous Healer",
+      "count": 2
+    },
+    {
+      "id": 2483611,
+      "name": "Water Omotics",
+      "count": 3
+    },
+    {
+      "id": 11324436,
+      "name": "Electric Snake",
+      "count": 2
+    },
+    {
+      "id": 11761845,
+      "name": "Beast of Talwar",
+      "count": 1
+    },
+    {
+      "id": 13215230,
+      "name": "Dream Clown",
+      "count": 2
+    },
+    {
+      "id": 17814387,
+      "name": "Reinforcements",
+      "count": 3
+    },
+    {
+      "id": 24068492,
+      "name": "Just Desserts",
+      "count": 2
+    },
+    {
+      "id": 25109950,
+      "name": "The Little Swordsman of Aile",
+      "count": 1
+    },
+    {
+      "id": 36280194,
+      "name": "Backup Soldier",
+      "count": 2
+    },
+    {
+      "id": 37580756,
+      "name": "Michizure",
+      "count": 1
+    },
+    {
+      "id": 40240595,
+      "name": "Cocoon of Evolution",
+      "count": 1
+    },
+    {
+      "id": 41426869,
+      "name": "Black Illusion Ritual",
+      "count": 2
+    },
+    {
+      "id": 51345461,
+      "name": "Sword Hunter",
+      "count": 2
+    },
+    {
+      "id": 55784832,
+      "name": "Morinphen",
+      "count": 2
+    },
+    {
+      "id": 59344077,
+      "name": "Magic Drain",
+      "count": 1
+    },
+    {
+      "id": 63689843,
+      "name": "Attack and Receive",
+      "count": 3
+    },
+    {
+      "id": 65169794,
+      "name": "Black Pendant",
+      "count": 2
+    },
+    {
+      "id": 73134081,
+      "name": "Final Flame",
+      "count": 1
+    },
+    {
+      "id": 89272878,
+      "name": "Guardian of the Labyrinth",
+      "count": 3
+    },
+    {
+      "id": 91152256,
+      "name": "Celtic Guardian",
+      "count": 1
+    },
+    {
+      "id": 93920745,
+      "name": "Penguin Soldier",
+      "count": 2
+    },
+    {
+      "id": 97687912,
+      "name": "Fairy Meteor Crush",
+      "count": 1
+    }
+  ],
+  "extra": [
+    {
+      "id": 11901678,
+      "name": "Black Skull Dragon",
+      "count": 1
+    },
+    {
+      "id": 19066538,
+      "name": "Roaring Ocean Snake",
+      "count": 1
+    },
+    {
+      "id": 28593363,
+      "name": "Deepsea Shark",
+      "count": 1
+    },
+    {
+      "id": 41462083,
+      "name": "Thousand Dragon",
+      "count": 1
+    },
+    {
+      "id": 89112729,
+      "name": "Cyber Saurus",
+      "count": 1
+    }
+  ]
+}

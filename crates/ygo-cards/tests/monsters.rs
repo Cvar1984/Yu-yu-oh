@@ -58,6 +58,7 @@ fn sangan_searches_when_tributed_and_the_deck_is_shuffled() {
                     MYSTICAL_ELF,
                     MYSTICAL_ELF,
                     MYSTICAL_ELF,
+                    MYSTICAL_ELF,
                     SEVEN_COLORED_FISH,
                     CELTIC_GUARDIAN,
                 ],
@@ -144,7 +145,7 @@ fn sangan_searches_when_destroyed_by_battle_but_not_when_discarded() {
     );
     let a = g.legal_actions()[0].clone();
     play(&mut g, a);
-    assert_eq!(g.player(P0).hand.len(), 5);
+    assert_eq!(g.player(P0).hand.len(), 6);
     pass_all(&mut g);
     play(&mut g, Action::EndBattlePhase);
     next_turn(&mut g);
@@ -175,6 +176,7 @@ fn simultaneous_mandatory_triggers_are_ordered_by_their_controller() {
                 &[
                     SANGAN,
                     WITCH_OF_THE_BLACK_FOREST,
+                    SEVEN_COLORED_FISH,
                     SEVEN_COLORED_FISH,
                     SEVEN_COLORED_FISH,
                     SEVEN_COLORED_FISH,
@@ -237,9 +239,9 @@ fn simultaneous_mandatory_triggers_are_ordered_by_their_controller() {
             .all(|a| matches!(a, Action::Choose { card } if g.stats(*card).def <= 1500))
     );
     play(&mut g, options[0].clone());
-    // Five in the opening hand (no draw on their first turn), two summoned,
+    // Six in the opening hand (no draw on their first turn), two summoned,
     // two searched.
-    assert_eq!(g.player(P1).hand.len(), 5 - 2 + 2);
+    assert_eq!(g.player(P1).hand.len(), 6 - 2 + 2);
 }
 
 #[test]
@@ -415,7 +417,15 @@ fn exodia_wins_on_the_draw_and_on_a_search() {
         shared(),
         &stacked(
             [
-                &[ra, la, rl, ll, MYSTICAL_ELF, EXODIA_THE_FORBIDDEN_ONE],
+                &[
+                    ra,
+                    la,
+                    rl,
+                    ll,
+                    MYSTICAL_ELF,
+                    MYSTICAL_ELF,
+                    EXODIA_THE_FORBIDDEN_ONE,
+                ],
                 &[],
             ],
             MYSTICAL_ELF,
@@ -487,7 +497,15 @@ fn flip_exodia_off() {
         shared,
         &stacked(
             [
-                &[ra, la, rl, ll, MYSTICAL_ELF, EXODIA_THE_FORBIDDEN_ONE],
+                &[
+                    ra,
+                    la,
+                    rl,
+                    ll,
+                    MYSTICAL_ELF,
+                    MYSTICAL_ELF,
+                    EXODIA_THE_FORBIDDEN_ONE,
+                ],
                 &[],
             ],
             MYSTICAL_ELF,

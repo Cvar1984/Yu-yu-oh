@@ -7,7 +7,7 @@ use ygo_engine::testing::{
     CELTIC_GUARDIAN, MYSTICAL_ELF, SEVEN_COLORED_FISH, SUMMONED_SKULL, answer, in_hand, next_turn,
     play, shared_from, stacked, summon, with_rules,
 };
-use ygo_engine::{Action, Event, Game, Location, Phase, PlayerId, Position, Shared};
+use ygo_engine::{Action, DecisionKind, Event, Game, Location, Phase, PlayerId, Position, Shared};
 
 const P0: PlayerId = PlayerId(0);
 const P1: PlayerId = PlayerId(1);
@@ -34,7 +34,11 @@ fn pot_of_greed_draws_two_and_goes_to_the_graveyard() {
     let mut g = Game::new(shared(), &stacked([&[POT_OF_GREED], &[]], MYSTICAL_ELF)).unwrap();
     let pot = in_hand(&g, P0, POT_OF_GREED);
     let events = activate(&mut g, POT_OF_GREED);
-    assert_eq!(g.player(P0).hand.len(), 6, "5 - Pot + 2");
+    assert_eq!(
+        g.player(P0).hand.len(),
+        7,
+        "6 - Pot + 2: over the limit of 6 for now"
+    );
     assert_eq!(g.instance(pot).location, Location::Graveyard);
     assert!(g.player(P0).spell_trap_zones.iter().all(|z| z.is_none()));
     assert!(g.chain().is_empty());
@@ -54,6 +58,17 @@ fn pot_of_greed_draws_two_and_goes_to_the_graveyard() {
             .count(),
         2
     );
+
+    // The hand limit is checked in the End Phase (rules.toml): the 7th
+    // card is discarded there, by the turn player only.
+    play(&mut g, Action::EndTurn);
+    assert_eq!(g.phase(), Phase::End);
+    let d = g.pending_decision().unwrap();
+    assert_eq!((d.player, d.kind), (P0, DecisionKind::HandLimit));
+    let discard = g.legal_actions()[0].clone();
+    play(&mut g, discard);
+    assert_eq!(g.player(P0).hand.len(), 6);
+    assert_eq!(g.turn_player(), P1);
 }
 
 #[test]
@@ -273,7 +288,7 @@ fn fissure_tie_is_a_choice() {
 fn upstart_goblin_draws_one_and_gives_the_opponent_1000() {
     let mut g = Game::new(shared(), &stacked([&[UPSTART_GOBLIN], &[]], MYSTICAL_ELF)).unwrap();
     activate(&mut g, UPSTART_GOBLIN);
-    assert_eq!(g.player(P0).hand.len(), 5);
+    assert_eq!(g.player(P0).hand.len(), 6);
     assert_eq!(g.player(P1).lp, 9000);
 }
 
@@ -513,7 +528,7 @@ fn tribute_to_the_doomed_discards_as_a_cost_and_destroys_the_target() {
     );
     next_turn(&mut g);
     let offered = activations(&g, TRIBUTE_TO_THE_DOOMED);
-    assert_eq!(offered.len(), 5, "5 other hand cards to discard x 1 target");
+    assert_eq!(offered.len(), 6, "6 other hand cards to discard x 1 target");
     let fish = in_hand(&g, P0, SEVEN_COLORED_FISH);
     let action = offered
         .iter()

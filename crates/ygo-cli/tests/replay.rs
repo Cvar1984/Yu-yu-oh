@@ -12,7 +12,7 @@ use ratatui::crossterm::event::KeyCode;
 use ygo_ai::{Player, RandomPlayer, play_game};
 use ygo_cli::replay::{ReplayApp, ReplaySession, View};
 use ygo_cli::tui::Screen;
-use ygo_engine::testing::{sample_deck, shared_from};
+use ygo_engine::testing::{pool_list, shared_from};
 use ygo_engine::{
     Action, CardIndex, GameRecord, GameSetup, PlayerId, RecordError, Shared, VisibleCard,
 };
@@ -22,13 +22,7 @@ fn shared() -> Arc<Shared> {
 }
 
 fn record(seed: u64) -> GameRecord {
-    let setup = GameSetup::new(
-        [
-            sample_deck("save_a_owner_current_40.json"),
-            sample_deck("save_b_dark_plasma_40.json"),
-        ],
-        seed,
-    );
+    let setup = GameSetup::new([pool_list(0), pool_list(1)], seed);
     let mut a = RandomPlayer::new(seed);
     let mut b = RandomPlayer::new(seed + 1);
     let mut players: [&mut dyn Player; 2] = [&mut a, &mut b];

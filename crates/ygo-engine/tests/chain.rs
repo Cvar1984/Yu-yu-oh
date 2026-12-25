@@ -91,8 +91,8 @@ fn activation_enumerates_costs_times_targets_and_runs_the_whole_flow() {
     let offered = activations(&g);
     assert_eq!(
         offered.len(),
-        4 * 2,
-        "4 other hand cards to discard x 2 targets"
+        5 * 2,
+        "5 other hand cards to discard x 2 targets"
     );
     let spell = in_hand(&g, P0, TEST_SPELL);
     let discard = in_hand(&g, P0, MYSTICAL_ELF);

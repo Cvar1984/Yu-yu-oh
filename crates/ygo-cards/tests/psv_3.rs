@@ -2,6 +2,7 @@
 //! negation and current Types.
 
 use ygo_cards::continuous::{LEGENDARY_SWORD, UMI};
+use ygo_cards::monsters::WITCH_OF_THE_BLACK_FOREST;
 use ygo_cards::psv_monsters::*;
 use ygo_cards::psv_spells::*;
 use ygo_cards::psv_traps::*;
@@ -185,6 +186,34 @@ fn prohibition_stops_a_seen_name_from_being_played_from_the_hand() {
         !g.attack_restricted(celtic),
         "the one on the field is not affected"
     );
+}
+
+/// A trigger whose card name is prohibited cannot be activated, so it does
+/// not activate, even a mandatory one (Witch of the Black Forest). Found by
+/// a network game (2026-12-03) in which two Witches left the field under
+/// the controller's own Prohibition and the engine asked for a trigger
+/// with no legal action.
+#[test]
+fn prohibition_stops_a_named_mandatory_trigger() {
+    let mut g = game(
+        &[PROHIBITION, DARK_HOLE],
+        &[WITCH_OF_THE_BLACK_FOREST, WITCH_OF_THE_BLACK_FOREST],
+    );
+    next_turn(&mut g);
+    let witch = summon_now(&mut g, P1, WITCH_OF_THE_BLACK_FOREST);
+    let other = summon_now(&mut g, P1, WITCH_OF_THE_BLACK_FOREST);
+    next_turn(&mut g);
+    activate(&mut g, PROHIBITION);
+    choose(&mut g, witch);
+    let hand = g.hand(P1).len();
+    activate(&mut g, DARK_HOLE);
+    for w in [witch, other] {
+        assert_eq!(g.instance(w).location, Location::Graveyard);
+    }
+    assert_eq!(g.hand(P1).len(), hand, "neither Witch searched");
+    let d = g.pending_decision().unwrap();
+    assert_eq!((d.player, d.kind), (P0, DecisionKind::MainPhase));
+    assert!(!g.legal_actions().is_empty());
 }
 
 #[test]

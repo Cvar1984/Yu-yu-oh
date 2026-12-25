@@ -3,8 +3,11 @@
 //!
 //! - `network`: the shipped network (`data/networks/best.bpk`), playing its
 //!   most likely action; the default opponent.
-//! - `network-search`: the same network guiding the search
-//!   (`ygo_ai::mcts`): stronger, slower.
+//! - `network-search`: the shipped search network
+//!   (`data/networks/search.bpk`, else the same network) guiding the search
+//!   (`ygo_ai::mcts`): stronger, slower. Self-play can make a network a
+//!   better guide for the search and a worse player alone, so each bot
+//!   ships its own (owner, 2026-12-21).
 //! - `neural:<checkpoint>`, `neural-search:<checkpoint>`: the same with
 //!   another saved network.
 
@@ -18,13 +21,17 @@ use ygo_engine::Shared;
 /// 2026-11-25: the network replaces the heuristic and search bots).
 pub const DEFAULT_BOT: &str = "network";
 
+#[derive(Clone)]
 pub struct Bots {
     pub shared: Arc<Shared>,
     pub cards: Arc<CardDb>,
-    /// The shipped network: what `network` and `network-search` play
-    /// with.
+    /// The shipped network: what `network` plays with, and
+    /// `network-search` when no search network is loaded.
     #[cfg(feature = "neural")]
     pub network: Option<ygo_ai::neural::Net>,
+    /// The shipped search network: what `network-search` plays with.
+    #[cfg(feature = "neural")]
+    pub search_network: Option<ygo_ai::neural::Net>,
     /// How hard search bots think.
     #[cfg(feature = "neural")]
     pub mcts: ygo_ai::mcts::MctsSettings,
@@ -41,6 +48,8 @@ impl Bots {
             cards: Arc::new(bundle.cards.clone()),
             #[cfg(feature = "neural")]
             network: None,
+            #[cfg(feature = "neural")]
+            search_network: None,
             #[cfg(feature = "neural")]
             mcts: ygo_ai::mcts::MctsSettings::default(),
         }
@@ -67,10 +76,15 @@ impl Bots {
             use ygo_ai::neural::{Net, NeuralPlayer, cpu};
             let (net, search) = match name {
                 "network" | "network-search" => {
-                    let net = self.network.clone().ok_or_else(|| {
-                        format!("`{name}`: no network is loaded (--network <file>)")
-                    })?;
-                    (Some(net), name == "network-search")
+                    let search = name == "network-search";
+                    let net = search
+                        .then(|| self.search_network.clone())
+                        .flatten()
+                        .or_else(|| self.network.clone())
+                        .ok_or_else(|| {
+                            format!("`{name}`: no network is loaded (--network <file>)")
+                        })?;
+                    (Some(net), search)
                 }
                 _ => (None, false),
             };

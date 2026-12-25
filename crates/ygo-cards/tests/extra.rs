@@ -6,6 +6,7 @@ use std::sync::Arc;
 use ygo_cards::extra_monsters::*;
 use ygo_cards::extra_spells::*;
 use ygo_cards::extra_traps::*;
+use ygo_cards::monsters_b::KOTODAMA;
 use ygo_cards::oneshot::{RUSH_RECKLESSLY, SPARKS};
 use ygo_cards::remaining::SPELLBINDING_CIRCLE;
 use ygo_cards::ritual::WHITE_DRAGON_RITUAL;
@@ -439,11 +440,105 @@ fn premature_burial_goes_when_its_monster_leaves() {
     );
 }
 
+/// Answers every pending choice (cards, questions, triggers) with its
+/// first option.
+fn answer_all(g: &mut Game) {
+    while g
+        .pending_decision()
+        .is_some_and(|d| matches!(d.kind, DecisionKind::Choose | DecisionKind::Triggers))
+    {
+        let a = g.legal_actions()[0].clone();
+        play(g, a);
+    }
+    pass_all(g);
+}
+
+fn offered_on(g: &Game, id: CardId, target: InstanceId) -> bool {
+    activations(g, id)
+        .iter()
+        .any(|a| matches!(a, Action::Activate { targets, .. } if targets.contains(&target)))
+}
+
+#[test]
+fn lord_of_d_keeps_card_effects_from_targeting_face_up_dragons_only() {
+    let mut g = game(
+        &[KOUMORI_DRAGON, LORD_OF_D, RUSH_RECKLESSLY, DARK_HOLE],
+        &[],
+    );
+    let koumori = summon_now(&mut g, P0, KOUMORI_DRAGON);
+    assert!(offered_on(&g, RUSH_RECKLESSLY, koumori));
+    let lord = summon_now(&mut g, P0, LORD_OF_D);
+    assert!(!offered_on(&g, RUSH_RECKLESSLY, koumori), "a Dragon");
+    assert!(offered_on(&g, RUSH_RECKLESSLY, lord), "a Spellcaster");
+    // Dark Hole does not target: the Dragon is destroyed with the rest.
+    activate(&mut g, DARK_HOLE);
+    assert_eq!(g.instance(koumori).location, Location::Graveyard);
+    assert_eq!(g.instance(lord).location, Location::Graveyard);
+}
+
+#[test]
+fn lord_of_d_leaves_a_face_down_dragon_targetable() {
+    let mut g = game(&[KOUMORI_DRAGON, LORD_OF_D], &[]);
+    let koumori = set_monster(&mut g, P0, KOUMORI_DRAGON);
+    summon_now(&mut g, P0, LORD_OF_D);
+    assert!(!g.cannot_be_targeted(koumori));
+    let mut g = game(&[KOUMORI_DRAGON, LORD_OF_D], &[]);
+    let koumori = summon_now(&mut g, P0, KOUMORI_DRAGON);
+    let lord = set_monster(&mut g, P0, LORD_OF_D);
+    assert!(
+        !g.cannot_be_targeted(koumori),
+        "a face-down Lord of D. does nothing"
+    );
+    assert!(!g.cannot_be_targeted(lord));
+}
+
+#[test]
+fn kotodama_still_destroys_a_same_name_dragon_under_lord_of_d() {
+    let mut g = game(&[KOTODAMA, LORD_OF_D, KOUMORI_DRAGON, KOUMORI_DRAGON], &[]);
+    summon_now(&mut g, P0, KOTODAMA);
+    summon_now(&mut g, P0, LORD_OF_D);
+    let first = summon_now(&mut g, P0, KOUMORI_DRAGON);
+    let second = in_hand(&g, P0, KOUMORI_DRAGON);
+    play(&mut g, summon(second));
+    pass_collect(&mut g);
+    answer_all(&mut g);
+    assert!(g.on_field(first));
+    assert_eq!(
+        g.instance(second).location,
+        Location::Graveyard,
+        "the newcomer"
+    );
+}
+
+#[test]
+fn the_flute_needs_lord_of_d_face_up_and_summons_two_dragons() {
+    let mut g = game(
+        &[
+            THE_FLUTE_OF_SUMMONING_DRAGON,
+            KOUMORI_DRAGON,
+            KOUMORI_DRAGON,
+            LORD_OF_D,
+        ],
+        &[],
+    );
+    assert!(activations(&g, THE_FLUTE_OF_SUMMONING_DRAGON).is_empty());
+    summon_now(&mut g, P0, LORD_OF_D);
+    let flute = activations(&g, THE_FLUTE_OF_SUMMONING_DRAGON)[0].clone();
+    play(&mut g, flute);
+    pass_collect(&mut g);
+    answer_all(&mut g);
+    let dragons = g
+        .monsters_controlled(P0)
+        .into_iter()
+        .filter(|&m| g.stats(m).id == KOUMORI_DRAGON)
+        .count();
+    assert_eq!(dragons, 2);
+}
+
 #[test]
 fn cards_needing_a_card_outside_the_pool_are_never_offered() {
     let g = game(
         &[
-            THE_FLUTE_OF_SUMMONING_DRAGON,
             KOUMORI_DRAGON,
             WHITE_DRAGON_RITUAL,
             CELTIC_GUARDIAN,
@@ -451,7 +546,6 @@ fn cards_needing_a_card_outside_the_pool_are_never_offered() {
         ],
         &[],
     );
-    assert!(activations(&g, THE_FLUTE_OF_SUMMONING_DRAGON).is_empty());
     assert!(activations(&g, WHITE_DRAGON_RITUAL).is_empty());
     let mut g = game(&[GRYPHON_WING], &[SPARKS]);
     set_card(&mut g, P0, GRYPHON_WING);

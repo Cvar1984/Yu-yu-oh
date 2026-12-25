@@ -101,6 +101,8 @@ pub struct Host {
     /// The trained network the bots play with (`set_network`, before
     /// `init`).
     network: Option<ygo_ai::neural::Net>,
+    /// The search bot's own network (`set_search_network`, before `init`).
+    search_network: Option<ygo_ai::neural::Net>,
     loaded: Option<Loaded>,
     session: Option<PlaySession>,
     /// The human's choices so far, so the page can resume the game.
@@ -137,6 +139,14 @@ impl Host {
     pub fn set_network(&mut self, bytes: Vec<u8>) -> Result<(), String> {
         let net = ygo_ai::neural::Net::from_bytes(bytes, &ygo_ai::neural::cpu())?;
         self.network = Some(net);
+        Ok(())
+    }
+
+    /// Loads the search bot's network from the bytes of its file; without
+    /// it `network-search` plays with the `set_network` one.
+    pub fn set_search_network(&mut self, bytes: Vec<u8>) -> Result<(), String> {
+        let net = ygo_ai::neural::Net::from_bytes(bytes, &ygo_ai::neural::cpu())?;
+        self.search_network = Some(net);
         Ok(())
     }
 
@@ -204,6 +214,7 @@ impl Host {
         let bundle = Bundle::from_parts(rules, cards, banlist).map_err(err)?;
         let mut bots = Bots::new(&bundle);
         bots.network = self.network.clone();
+        bots.search_network = self.search_network.clone();
 
         let mut offered = Vec::new();
         let mut legal = Vec::new();

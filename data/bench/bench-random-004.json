@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-004",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 13429800,
+      "name": "Great White",
+      "count": 3
+    },
+    {
+      "id": 21347810,
+      "name": "Rainbow Flower",
+      "count": 2
+    },
+    {
+      "id": 23171610,
+      "name": "Limiter Removal",
+      "count": 1
+    },
+    {
+      "id": 30113682,
+      "name": "Judge Man",
+      "count": 2
+    },
+    {
+      "id": 30655537,
+      "name": "Cyber Falcon",
+      "count": 2
+    },
+    {
+      "id": 38369349,
+      "name": "Manga Ryu-Ran",
+      "count": 1
+    },
+    {
+      "id": 39774685,
+      "name": "Vile Germs",
+      "count": 3
+    },
+    {
+      "id": 55784832,
+      "name": "Morinphen",
+      "count": 1
+    },
+    {
+      "id": 65169794,
+      "name": "Black Pendant",
+      "count": 1
+    },
+    {
+      "id": 65570596,
+      "name": "Red Archery Girl",
+      "count": 1
+    },
+    {
+      "id": 66516792,
+      "name": "Serpent Night Dragon",
+      "count": 3
+    },
+    {
+      "id": 66788016,
+      "name": "Fissure",
+      "count": 3
+    },
+    {
+      "id": 67494157,
+      "name": "Crawling Dragon",
+      "count": 2
+    },
+    {
+      "id": 68005187,
+      "name": "Soul Exchange",
+      "count": 3
+    },
+    {
+      "id": 74701381,
+      "name": "DNA Surgery",
+      "count": 3
+    },
+    {
+      "id": 78423643,
+      "name": "Three-Headed Geedo",
+      "count": 1
+    },
+    {
+      "id": 78861134,
+      "name": "Darkfire Soldier #2",
+      "count": 1
+    },
+    {
+      "id": 89272878,
+      "name": "Guardian of the Labyrinth",
+      "count": 2
+    },
+    {
+      "id": 91939608,
+      "name": "Rogue Doll",
+      "count": 2
+    },
+    {
+      "id": 94675535,
+      "name": "Larvas",
+      "count": 1
+    },
+    {
+      "id": 97590748,
+      "name": "La Jinn the Mystical Genie of the Lamp",
+      "count": 2
+    }
+  ],
+  "extra": [
+    {
+      "id": 25655502,
+      "name": "Bickuribox",
+      "count": 1
+    },
+    {
+      "id": 41462083,
+      "name": "Thousand Dragon",
+      "count": 1
+    },
+    {
+      "id": 56907389,
+      "name": "Musician King",
+      "count": 1
+    },
+    {
+      "id": 74703140,
+      "name": "Punished Eagle",
+      "count": 1
+    },
+    {
+      "id": 99551425,
+      "name": "Labyrinth Tank",
+      "count": 1
+    }
+  ]
+}

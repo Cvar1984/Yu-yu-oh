@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "note": "What keeps each style while the deck builder (M8, docs/m8-design.md) swaps cards. A theme: at least min_monsters Main Deck monsters of the attribute or race (owner, 2026-12-07: at least 15 for the themed decks). Locked cards: at least count copies each, the fixed deck's current copies (owner, 2026-12-15). deck: the style's fixed deck in data/decks/, where its lane starts. A style with neither theme nor locked cards (Slot 3) keeps no rule: any swap under the ban list.",
+  "styles": [
+    {
+      "name": "Exodia",
+      "deck": "owner_exodia_40.json",
+      "locked": [
+        {
+          "id": 33396948,
+          "name": "Exodia the Forbidden One",
+          "count": 1
+        },
+        {
+          "id": 7902349,
+          "name": "Left Arm of the Forbidden One",
+          "count": 1
+        },
+        {
+          "id": 70903634,
+          "name": "Right Arm of the Forbidden One",
+          "count": 1
+        },
+        {
+          "id": 44519536,
+          "name": "Left Leg of the Forbidden One",
+          "count": 1
+        },
+        {
+          "id": 8124921,
+          "name": "Right Leg of the Forbidden One",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "Slot 3",
+      "deck": "owner_slot3_40.json"
+    }
+  ]
+}

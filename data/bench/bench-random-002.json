@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-002",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 423705,
+      "name": "Gearfried the Iron Knight",
+      "count": 1
+    },
+    {
+      "id": 17535588,
+      "name": "Armored Starfish",
+      "count": 1
+    },
+    {
+      "id": 19523799,
+      "name": "Ookazi",
+      "count": 3
+    },
+    {
+      "id": 20394040,
+      "name": "Lava Battleguard",
+      "count": 2
+    },
+    {
+      "id": 22567609,
+      "name": "Nimble Momonga",
+      "count": 2
+    },
+    {
+      "id": 22910685,
+      "name": "Green Phantom King",
+      "count": 1
+    },
+    {
+      "id": 33178416,
+      "name": "Misairuzame",
+      "count": 1
+    },
+    {
+      "id": 34694160,
+      "name": "The Eye of Truth",
+      "count": 3
+    },
+    {
+      "id": 41142615,
+      "name": "The Cheerful Coffin",
+      "count": 1
+    },
+    {
+      "id": 46461247,
+      "name": "Trap Master",
+      "count": 1
+    },
+    {
+      "id": 55784832,
+      "name": "Morinphen",
+      "count": 1
+    },
+    {
+      "id": 60806437,
+      "name": "UFO Turtle",
+      "count": 1
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 3
+    },
+    {
+      "id": 67494157,
+      "name": "Crawling Dragon",
+      "count": 2
+    },
+    {
+      "id": 70828912,
+      "name": "Premature Burial",
+      "count": 1
+    },
+    {
+      "id": 76184692,
+      "name": "Hitotsu-Me Giant",
+      "count": 3
+    },
+    {
+      "id": 77585513,
+      "name": "Jinzo",
+      "count": 1
+    },
+    {
+      "id": 79323590,
+      "name": "Chain Energy",
+      "count": 1
+    },
+    {
+      "id": 81820689,
+      "name": "The Inexperienced Spy",
+      "count": 2
+    },
+    {
+      "id": 83464209,
+      "name": "Mystical Sheep #2",
+      "count": 3
+    },
+    {
+      "id": 86198326,
+      "name": "7 Completed",
+      "count": 2
+    },
+    {
+      "id": 87511987,
+      "name": "Spikebot",
+      "count": 1
+    },
+    {
+      "id": 98374133,
+      "name": "Invigoration",
+      "count": 3
+    }
+  ],
+  "extra": [
+    {
+      "id": 1641882,
+      "name": "Fusionist",
+      "count": 1
+    },
+    {
+      "id": 17881964,
+      "name": "Darkfire Dragon",
+      "count": 1
+    },
+    {
+      "id": 63519819,
+      "name": "Thousand-Eyes Restrict",
+      "count": 1
+    },
+    {
+      "id": 66889139,
+      "name": "Gaia the Dragon Champion",
+      "count": 1
+    },
+    {
+      "id": 95952802,
+      "name": "Flower Wolf",
+      "count": 1
+    }
+  ]
+}

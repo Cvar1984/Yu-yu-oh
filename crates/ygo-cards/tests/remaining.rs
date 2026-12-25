@@ -3,11 +3,12 @@
 
 use std::sync::Arc;
 
+use ygo_cards::extra_spells::SCAPEGOAT;
 use ygo_cards::monsters_a::PENGUIN_KNIGHT;
 use ygo_cards::oneshot::SPARKS;
 use ygo_cards::remaining::*;
 use ygo_cards::spells::{CHANGE_OF_HEART, DARK_HOLE};
-use ygo_cards::traps::{MIRROR_FORCE, MYSTICAL_SPACE_TYPHOON};
+use ygo_cards::traps::{MIRROR_FORCE, MYSTICAL_SPACE_TYPHOON, SEVEN_TOOLS_OF_THE_BANDIT};
 use ygo_data::CardId;
 use ygo_engine::testing::{
     CELTIC_GUARDIAN, MYSTICAL_ELF, SEVEN_COLORED_FISH, in_hand, next_turn, pass_all, play,
@@ -300,6 +301,7 @@ fn gravekeepers_servant_mills_each_attacker_and_penguin_knight_reshuffles() {
             SPARKS,
             SPARKS,
             SPARKS,
+            SPARKS,
             PENGUIN_KNIGHT,
         ],
     ]);
@@ -443,6 +445,43 @@ fn horn_of_heaven_tributes_to_negate_a_summon() {
         Location::Graveyard,
         "the negated summon"
     );
+}
+
+// Found by random decks (2026-12-18): after a chain inside a summon's
+// negation window resolves without negating it, the window that reopens
+// still allows only Counter Traps. Scapegoat there filled the summoner's
+// last free zone and the summon had nowhere to go.
+#[test]
+fn a_chain_that_spares_a_declared_summon_leaves_only_counter_traps_until_it_succeeds() {
+    let mut g = game([
+        &[HORN_OF_HEAVEN, MYSTICAL_ELF],
+        &[SEVEN_TOOLS_OF_THE_BANDIT, SCAPEGOAT, CELTIC_GUARDIAN],
+    ]);
+    set_card(&mut g, P0, HORN_OF_HEAVEN);
+    let elf = put(&mut g, P0, MYSTICAL_ELF);
+    next_turn(&mut g);
+    set_card(&mut g, P1, SEVEN_TOOLS_OF_THE_BANDIT);
+    next_turn(&mut g);
+    next_turn(&mut g);
+    let celtic = in_hand(&g, P1, CELTIC_GUARDIAN);
+    play(&mut g, summon(celtic));
+    let horn = activations(&g, HORN_OF_HEAVEN).remove(0);
+    play(&mut g, horn);
+    assert_eq!(
+        g.instance(elf).location,
+        Location::Graveyard,
+        "Horn's tribute"
+    );
+    let tools = activations(&g, SEVEN_TOOLS_OF_THE_BANDIT).remove(0);
+    play(&mut g, tools);
+    // P0 has nothing to answer Seven Tools with; the chain resolves and
+    // Horn is negated. Scapegoat may not start a chain now, so nobody has
+    // a move and the summon succeeds at once (before the fix P1 was asked,
+    // with Scapegoat offered).
+    assert!(g.chain().is_empty());
+    assert!(g.on_field(celtic), "the summon succeeded");
+    let goat = in_hand(&g, P1, SCAPEGOAT);
+    assert_eq!(g.instance(goat).location, Location::Hand);
 }
 
 #[test]

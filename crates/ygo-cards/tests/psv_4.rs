@@ -169,3 +169,53 @@ fn magical_hats_hides_a_monster_among_two_spells_that_vanish_after_the_battle_ph
         .count();
     assert_eq!(hinotamas, 2);
 }
+
+// Found by the whole-pool invariant test (2026-12-10): Setting a monster
+// taken with Snatch Steal destroys Snatch Steal (an Equip Spell cannot stay
+// on a face-down monster), so control goes back to its owner in the middle
+// of Magical Hats. The hats are shuffled only among the cards still on the
+// activating player's field; the monster stays with its owner.
+#[test]
+fn magical_hats_on_a_snatch_stolen_monster_leaves_it_with_its_owner() {
+    use ygo_cards::remaining::SNATCH_STEAL;
+    use ygo_engine::testing::check_invariants;
+    let mut g = game(
+        &with_deck(&[MAGICAL_HATS, SNATCH_STEAL], &[HINOTAMA, HINOTAMA]),
+        &[CELTIC_GUARDIAN],
+    );
+    set_card(&mut g, P0, MAGICAL_HATS);
+    next_turn(&mut g);
+    let celtic = summon_now(&mut g, P1, CELTIC_GUARDIAN);
+    next_turn(&mut g);
+    activate_on(&mut g, SNATCH_STEAL, &[celtic]);
+    assert_eq!(g.instance(celtic).controller, P0);
+    next_turn(&mut g);
+    play(&mut g, Action::EnterBattlePhase);
+    respond(&mut g, P0, MAGICAL_HATS, None);
+    let mut picks = 0;
+    while g
+        .pending_decision()
+        .is_some_and(|d| d.kind == DecisionKind::Choose)
+    {
+        let options = g.legal_actions();
+        // The stolen monster first, then the two Spells.
+        let a = if picks == 0 {
+            options
+                .into_iter()
+                .find(|a| matches!(a, Action::Choose { card } if *card == celtic))
+                .expect("the stolen monster is offered")
+        } else {
+            options[0].clone()
+        };
+        picks += 1;
+        play(&mut g, a);
+        pass_all(&mut g);
+        check_invariants(&g);
+    }
+    check_invariants(&g);
+    assert_eq!(g.instance(celtic).controller, P1, "back with its owner");
+    assert!(g.monsters_controlled(P1).contains(&celtic));
+    let hats = g.monsters_controlled(P0);
+    assert_eq!(hats.len(), 2);
+    assert!(hats.iter().all(|&h| g.is_hat(h)));
+}

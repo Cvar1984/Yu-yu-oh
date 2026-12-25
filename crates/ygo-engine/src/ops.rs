@@ -868,6 +868,21 @@ impl Game {
         forbidden
     }
 
+    /// Whether a continuous effect keeps card effects from targeting `card`
+    /// (Lord of D.). Checked when an effect is activated.
+    pub fn cannot_be_targeted(&self, card: InstanceId) -> bool {
+        if self.hooks & crate::pool::HOOK_TARGET == 0 {
+            return false;
+        }
+        let mut shielded = false;
+        self.for_each_continuous(|source, effect| {
+            if !shielded && effect.untargetable.is_some_and(|f| f(self, source, card)) {
+                shielded = true;
+            }
+        });
+        shielded
+    }
+
     /// `card`'s current Type: a face-up monster's may be changed by a
     /// continuous effect (the last one found wins); otherwise its own.
     pub fn race(&self, card: InstanceId) -> &str {
@@ -2045,8 +2060,20 @@ impl Game {
     }
 
     /// Shuffles which of these face-down monsters of one player is which:
-    /// each keeps its zone, the cards trade places (Magical Hats).
+    /// each keeps its zone, the cards trade places (Magical Hats). The cards
+    /// must all be in that player's Monster Zones: a zone belongs to its
+    /// player, so trading across players would move a card to the wrong side.
     pub fn shuffle_set_monsters(&mut self, cards: &[InstanceId]) {
+        if let Some(&first) = cards.first() {
+            let player = self.instances[first.index()].controller;
+            assert!(
+                cards.iter().all(|&c| {
+                    let inst = &self.instances[c.index()];
+                    inst.controller == player && matches!(inst.location, Location::MonsterZone(_))
+                }),
+                "shuffle_set_monsters: every card must be in one player's Monster Zones"
+            );
+        }
         self.forget(cards);
         let before: Vec<crate::CardInstance> = cards
             .iter()

@@ -53,9 +53,9 @@ fn normal_summon_a_level_four_monster() {
     .unwrap();
     let elf = in_hand(&g, P0, MYSTICAL_ELF);
     let offered = summons_offered(&g);
-    // Three Elves in hand, each face-up or face-down; no tributes available
+    // Four Elves in hand, each face-up or face-down; no tributes available
     // for Summoned Skull or Blue-Eyes.
-    assert_eq!(offered.len(), 6, "{offered:#?}");
+    assert_eq!(offered.len(), 8, "{offered:#?}");
     assert!(offered.iter().all(|a| matches!(
         a,
         Action::Summon { card, tributes, .. } if g.stats(*card).id == MYSTICAL_ELF && tributes.is_empty()
@@ -73,7 +73,7 @@ fn normal_summon_a_level_four_monster() {
     assert_eq!(inst.turn_entered_field, Some(1));
     assert_eq!(inst.turn_set, None);
     assert_eq!(g.player(P0).monster_zones[0], Some(elf));
-    assert_eq!(g.player(P0).hand.len(), 4);
+    assert_eq!(g.player(P0).hand.len(), 5);
     assert_eq!(g.player(P0).summons_used, 1);
     assert_eq!(
         g.legal_actions(),
@@ -300,8 +300,8 @@ fn unscripted_effect_monsters_summon_as_vanilla() {
     assert_eq!(g.phase(), Phase::Main1);
     assert_eq!(
         summons_offered(&g).len(),
-        10,
-        "five Sangan, face-up or face-down"
+        12,
+        "six Sangan, face-up or face-down"
     );
 }
 

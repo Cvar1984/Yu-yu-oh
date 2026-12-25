@@ -1,0 +1,580 @@
+# The owner's in-game card list (All, 536/536 owned, 34 pages of 16), read from screenshots (2026-12-18).
+# One page per block; names as printed in the game.
+== 1
+Tri-Horned Dragon
+Blue-Eyes White Dragon
+Hitotsu-Me Giant
+Flame Swordsman
+Skull Servant
+Dark Magician
+Gaia The Fierce Knight
+Celtic Guardian
+Basic Insect
+Mammoth Graveyard
+Silver Fang
+Dark Gray
+Trial of Nightmare
+Nemuriko
+The 13th Grave
+Charubin the Fire Knight
+== 2
+Flame Manipulator
+Monster Egg
+Firegrass
+Darkfire Dragon
+Dark King of the Abyss
+Fiend Reflection #2
+Fusionist
+Turtle Tiger
+Petit Dragon
+Petit Angel
+Hinotama Soul
+Aqua Madoor
+Kagemusha of the Blue Flame
+Flame Ghost
+Two-Mouth Darkruler
+Dissolverock
+== 3
+Root Water
+The Furious Sea King
+Green Phantom King
+Ray & Temperature
+King Fog
+Mystical Sheep #2
+Masaki the Legendary Swordsman
+Kurama
+Legendary Sword
+Beast Fangs
+Violet Crystal
+Book of Secret Arts
+Power of Kaishin
+Dragon Capture Jar
+Forest
+Wasteland
+== 4
+Mountain
+Sogen
+Umi
+Yami
+Dark Hole
+Raigeki
+Red Medicine
+Sparks
+Hinotama
+Fissure
+Trap Hole
+Polymerization
+Remove Trap
+Two-Pronged Attack
+Mystical Elf
+Tyhone
+== 5
+Beaver Warrior
+Gravedigger Ghoul
+Curse of Dragon
+Karbonala Warrior
+Giant Soldier of Stone
+Uraby
+Red-Eyes Black Dragon
+Reaper of the Cards
+Witty Phantom
+Larvas
+Hard Armor
+Man Eater
+M-Warrior #1
+M-Warrior #2
+Spirit of the Harp
+Armaill
+== 6
+Terra the Terrible
+Frenzied Panda
+Kumootoko
+Meda Bat
+Enchanting Mermaid
+Fireyarou
+Dragoness the Wicked Knight
+One-Eyed Shield Dragon
+Dark Energy
+Laser Cannon Armor
+Vile Germs
+Silver Bow and Arrow
+Dragon Treasure
+Electro-Whip
+Mystical Moon
+Stop Defense
+== 7
+Machine Conversion Factory
+Raise Body Heat
+Follow Wind
+Goblin's Secret Remedy
+Final Flame
+Swords of Revealing Light
+Metal Dragon
+Spike Seadra
+Tripwire Beast
+Skull Red Bird
+Armed Ninja
+Flower Wolf
+Man-Eater Bug
+Sand Stone
+Hane-Hane
+Misairuzame
+== 8
+Steel Ogre Grotto #1
+Lesser Dragon
+Darkworld Thorns
+Drooling Lizard
+Armored Starfish
+Succubus Knight
+Monster Reborn
+Pot of Greed
+Right Leg of the Forbidden One
+Left Leg of the Forbidden One
+Right Arm of the Forbidden One
+Left Arm of the Forbidden One
+Exodia the Forbidden One
+Gaia the Dragon Champion
+Gate Guardian
+Feral Imp
+== 9
+Winged Dragon, Guardian of the Fortress #1
+Summoned Skull
+Rock Ogre Grotto #1
+Armored Lizard
+Killer Needle
+Larvae Moth
+Harpie Lady
+Harpie Lady Sisters
+Kojikocy
+Cocoon of Evolution
+Crawling Dragon
+Armored Zombie
+Mask of Darkness
+Doma The Angel of Silence
+White Magical Hat
+Big Eye
+== 10
+Black Skull Dragon
+Masked Sorcerer
+Roaring Ocean Snake
+Water Omotics
+Ground Attacker Bugroth
+Petit Moth
+Elegant Egotist
+Sanga of the Thunder
+Kazejin
+Suijin
+Mystic Lamp
+Steel Scorpion
+Ocubeam
+Leghul
+Ooguchi
+Leogun
+== 11
+Blast Juggler
+Jinzo #7
+Magician of Faith
+Ancient Elf
+Deepsea Shark
+Bottom Dweller
+Destroyer Golem
+Kaminari Attack
+Rainbow Flower
+Morinphen
+Mega Thunderball
+Tongyo
+Empress Judge
+Pale Beast
+Electric Lizard
+Hunter Spider
+== 12
+Ancient Lizard Warrior
+Queen's Double
+Trent
+Disk Magician
+Hyosube
+Hibikime
+Fake Trap
+Tribute to the Doomed
+Soul Release
+The Cheerful Coffin
+Change of Heart
+Baby Dragon
+Blackland Fire Dragon
+Swamp Battleguard
+Battle Steer
+Time Wizard
+== 13
+Saggi the Dark Clown
+Dragon Piper
+Illusionist Faceless Mage
+Sangan
+Great Moth
+Kuriboh
+Jellyfish
+Castle of Dark Illusions
+King of Yamimakai
+Catapult Turtle
+Mystic Horseman
+Rabid Horseman
+Crass Clown
+Pumpking the King of Ghosts
+Dream Clown
+Tainted Wisdom
+== 14
+Ancient Brain
+Guardian of the Labyrinth
+Prevent Rat
+The Little Swordsman of Aile
+Princess of Tsurugi
+Protector of the Throne
+Tremendous Fire
+Jirai Gumo
+Shadow Ghoul
+Labyrinth Tank
+Ryu-Kishin Powered
+Bickuribox
+Giltia the D. Knight
+Launcher Spider
+Giga-Tech Wolf
+Thunder Dragon
+== 15
+7 Colored Fish
+The Immortal of Thunder
+Punished Eagle
+Insect Soldiers of the Sky
+Hoshiningen
+Musician King
+Yado Karu
+Cyber Saurus
+Cannon Soldier
+Muka Muka
+The Bistro Butcher
+Star Boy
+Milus Radiant
+Flame Cerebrus
+Niwatori
+Dark Elf
+== 16
+Mushroom Man #2
+Lava Battleguard
+Witch of the Black Forest
+Little Chimera
+Bladefly
+Lady of Faith
+Twin-Headed Thunder Dragon
+Witch's Apprentice
+Blue-Winged Crown
+Skull Knight
+Gazelle the King of Mythical Beasts
+Garnecia Elefantis
+Barrel Dragon
+Solemn Judgment
+Magic Jammer
+Seven Tools of the Bandit
+== 17
+Horn of Heaven
+Shield & Sword
+Sword of Deep-Seated
+Block Attack
+The Unhappy Maiden
+Robbin' Goblin
+Germ Infection
+Paralyzing Potion
+Mirror Force
+Ring of Magnetism
+Share the Pain
+Stim-Pack
+Heavy Storm
+Thousand Dragon
+Blue-Eyes Toon Dragon
+Penguin Knight
+== 18
+Axe of Despair
+Black Pendant
+Horn of Light
+Malevolent Nuzzler
+Spellbinding Circle
+Metal Fish
+Electric Snake
+Queen Bird
+Ameba
+Peacock
+Maha Vailo
+Guardian of the Throne Room
+Fire Kraken
+Minar
+Griggle
+Tyhone #2
+== 19
+Ancient One of the Deep Forest
+Dark Witch
+Weather Report
+Mechanical Snail
+Giant Turtle Who Feeds on Flames
+Liquid Beast
+Hiro's Shadow Scout
+High Tide Gyojin
+Invader of the Throne
+Whiptail Crow
+Slot Machine
+Relinquished
+Red Archery Girl
+Gravekeeper's Servant
+Curse of Fiend
+Upstart Goblin
+== 20
+Toll
+Final Destiny
+Snatch Steal
+Chorus of Sanctuary
+Confiscation
+Delinquent Duo
+Darkness Approaches
+Fairy's Hand Mirror
+Tailor of the Fickle
+Rush Recklessly
+The Reliable Guardian
+The Forceful Sentry
+Chain Energy
+Mystical Space Typhoon
+Giant Trunade
+Painful Choice
+== 21
+Snake Fang
+Black Illusion Ritual
+Octoberser
+Psychic Kappa
+Horn of the Unicorn
+Labyrinth Wall
+Wall Shadow
+Twin Long Rods #2
+Stone Ogre Grotto
+Magical Labyrinth
+Eternal Rest
+Megamorph
+Commencement Dance
+Hamburger Recipe
+House of Adhesive Tape
+Eatgaboon
+== 22
+Turtle Oath
+Performance of Sword
+Hungry Burger
+Crab Turtle
+Ryu-Ran
+Manga Ryu-Ran
+Toon Mermaid
+Toon Summoned Skull
+Jigen Bakudan
+Hyozanryu
+Toon World
+Cyber Jar
+Banisher of the Light
+Giant Rat
+Senju of the Thousand Hands
+UFO Turtle
+== 23
+Flash Assailant
+Karate Man
+Dark Zebra
+Giant Germ
+Nimble Momonga
+Spear Cretin
+Shining Angel
+Boar Soldier
+Mother Grizzly
+Flying Kamakiri #1
+Ceremonial Bell
+Sonic Bird
+Mystic Tomato
+Kotodama
+Gaia Power
+Umiiruka
+== 24
+Molten Destruction
+Rising Air Current
+Luminous Spark
+Mystic Plasma Zone
+Messenger of Peace
+Serpent Night Dragon
+Great White
+Dragon Zombie
+Ansatsu
+Claw Reacher
+Mystic Clown
+Sword of Dark Destruction
+Dian Keto the Cure Master
+Magical Ghost
+De-Spell
+Reinforcements
+== 25
+Last Will
+Waboku
+Soul Exchange
+Card Destruction
+Trap Master
+Reverse Trap
+Castle Walls
+Ultimate Offering
+Ryu-Kishin
+The Wicked Worm Beast
+Battle Ox
+Koumori Dragon
+Judge Man
+Rogue Doll
+Gyakutenno Megami
+Dark Titan of Terror
+== 26
+Dark Assailant
+Master & Expert
+Unknown Warrior of Fiend
+Ogre of the Black Shadow
+Invigoration
+Ookazi
+Swordstalker
+La Jinn the Mystical Genie of the Lamp
+Rude Kaiser
+D. Human
+The Inexperienced Spy
+Ancient Telescope
+Just Desserts
+The Flute of Summoning Dragon
+Mysterious Puppeteer
+Penguin Soldier
+== 27
+Scapegoat
+Toon Alligator
+Graceful Charity
+Enchanted Javelin
+Gryphon Wing
+Black Luster Soldier
+Black Luster Ritual
+The Eye of Truth
+Backup Soldier
+Shift
+Disappear
+Raigeki Break
+White Dragon Ritual
+Nobleman of Crossout
+Premature Burial
+Fairy Meteor Crush
+== 28
+Shadow Spell
+Gift of The Mystical Elf
+Dust Tornado
+Light of Intervention
+Jar of Greed
+Riryoku Field
+Burst Breath
+D. Tribe
+Jinzo
+Steel Ogre Grotto #2
+Three-Headed Geedo
+Parasite Paracide
+7 Completed
+Lightforce Sword
+Chain Destruction
+Time Seal
+== 29
+Graverobber
+Call of the Haunted
+Solomon's Lawbook
+Earthshaker
+Mirror Wall
+Gust
+Driving Snow
+Armored Glass
+World Suppression
+Mystic Probe
+Metal Detector
+Numinous Healer
+Appropriate
+Forced Requisition
+DNA Surgery
+The Regulation of Tribe
+== 30
+Major Riot
+Ceasefire
+Respect Play
+Magical Hats
+Nobleman of Extermination
+The Shallow Grave
+Inspection
+Prohibition
+Morphing Jar #2
+Flame Champion
+Twin-Headed Fire Dragon
+Darkfire Soldier #1
+Mr. Volcano
+Darkfire Soldier #2
+Kiseitai
+Cyber Falcon
+== 31
+Flying Kamakiri #2
+Sky Scout
+Buster Blader
+Michizure
+Minor Goblin Official
+Gamble
+Attack and Receive
+Solemn Wishes
+Skull Invitation
+Bubonic Vermin
+Dark Bat
+Oni Tank T-34
+Overdrive
+Burning Land
+Cold Wave
+Limiter Removal
+== 32
+Rain of Mercy
+Monster Recovery
+Insect Imitation
+Dimensionhole
+Ground Collapse
+Magic Drain
+Infinite Dismissal
+Gravity Bind
+Type Zero Magic Crusher
+Shadow of Eyes
+The Legendary Fisherman
+Sword Hunter
+Drill Bug
+Deepsea Warrior
+Bite Shoes
+Spikebot
+== 33
+Invitation to a Dark Sleep
+Thousand-Eyes Idol
+Thousand-Eyes Restrict
+Girochin Kuwagata
+Hayabusa Knight
+Bombardment Beetle
+4-Starred Ladybug of Doom
+Gradius
+Vampire Baby
+Mad Sword Beast
+Skull Mariner
+The All-Seeing White Tiger
+Goblin Attack Force
+Island Turtle
+Wingweaver
+Science Soldier
+== 34
+Souls of the Forgotten
+Dokuroyaiba
+The Fiend Megacyber
+Gearfried the Iron Knight
+Insect Barrier
+Beast of Talwar
+Imperial Order
+Lord of D.
+# Deck limits shown in red on the cards (unmarked cards: 3), all 34 pages:
+# 1: Swords of Revealing Light (p7), Monster Reborn, Pot of Greed, Right Leg, Left Leg, Right Arm and
+#    Left Arm of the Forbidden One, Exodia the Forbidden One (p8), Dark Hole, Raigeki (p4),
+#    Change of Heart (p12), Sangan (p13), Witch of the Black Forest (p16), Mirror Force (p17), Upstart Goblin (p19), Snatch Steal,
+#    Confiscation, Delinquent Duo, The Forceful Sentry, Painful Choice (p20), Cyber Jar (p22),
+#    Card Destruction (p25), Premature Burial (p27), Jinzo (p28), Call of the Haunted (p29),
+#    Ceasefire (p30), Limiter Removal (p31), Imperial Order (p34)
+# 2: Heavy Storm (p17), Backup Soldier, Nobleman of Crossout (p27), Morphing Jar #2 (p30)

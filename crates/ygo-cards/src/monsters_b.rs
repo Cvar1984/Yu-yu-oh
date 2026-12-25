@@ -620,6 +620,7 @@ pub fn register(r: &mut Registry) {
             },
             // The newcomers are captured when the trigger goes on the chain,
             // while the summon window is still open.
+            non_targeting: true,
             targets: Some(|g, _| {
                 let newcomers: Vec<InstanceId> = g
                     .window()

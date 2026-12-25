@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-008",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 596051,
+      "name": "Snake Fang",
+      "count": 1
+    },
+    {
+      "id": 5053103,
+      "name": "Battle Ox",
+      "count": 1
+    },
+    {
+      "id": 10538007,
+      "name": "Leogun",
+      "count": 3
+    },
+    {
+      "id": 12472242,
+      "name": "Leghul",
+      "count": 1
+    },
+    {
+      "id": 27125110,
+      "name": "Thousand-Eyes Idol",
+      "count": 3
+    },
+    {
+      "id": 33396948,
+      "name": "Exodia the Forbidden One",
+      "count": 1
+    },
+    {
+      "id": 34460851,
+      "name": "Flame Manipulator",
+      "count": 1
+    },
+    {
+      "id": 40640057,
+      "name": "Kuriboh",
+      "count": 1
+    },
+    {
+      "id": 50122883,
+      "name": "Bite Shoes",
+      "count": 1
+    },
+    {
+      "id": 51371017,
+      "name": "Princess of Tsurugi",
+      "count": 2
+    },
+    {
+      "id": 53375573,
+      "name": "Dark King of the Abyss",
+      "count": 1
+    },
+    {
+      "id": 54109233,
+      "name": "Infinite Dismissal",
+      "count": 2
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 3
+    },
+    {
+      "id": 70368879,
+      "name": "Upstart Goblin",
+      "count": 1
+    },
+    {
+      "id": 76211194,
+      "name": "Meda Bat",
+      "count": 3
+    },
+    {
+      "id": 80168720,
+      "name": "Darkness Approaches",
+      "count": 1
+    },
+    {
+      "id": 81210420,
+      "name": "Magical Hats",
+      "count": 3
+    },
+    {
+      "id": 85309439,
+      "name": "Ray & Temperature",
+      "count": 1
+    },
+    {
+      "id": 85326399,
+      "name": "Spike Seadra",
+      "count": 3
+    },
+    {
+      "id": 88979991,
+      "name": "Killer Needle",
+      "count": 1
+    },
+    {
+      "id": 93108433,
+      "name": "Monster Recovery",
+      "count": 3
+    },
+    {
+      "id": 95956346,
+      "name": "Shining Angel",
+      "count": 3
+    }
+  ],
+  "extra": [
+    {
+      "id": 25655502,
+      "name": "Bickuribox",
+      "count": 1
+    },
+    {
+      "id": 51828629,
+      "name": "Giltia the D. Knight",
+      "count": 1
+    },
+    {
+      "id": 58528964,
+      "name": "Flame Ghost",
+      "count": 1
+    },
+    {
+      "id": 66889139,
+      "name": "Gaia the Dragon Champion",
+      "count": 1
+    },
+    {
+      "id": 74703140,
+      "name": "Punished Eagle",
+      "count": 1
+    }
+  ]
+}

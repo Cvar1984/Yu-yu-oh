@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-010",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 5318639,
+      "name": "Mystical Space Typhoon",
+      "count": 2
+    },
+    {
+      "id": 8124921,
+      "name": "Right Leg of the Forbidden One",
+      "count": 1
+    },
+    {
+      "id": 14015067,
+      "name": "Ancient One of the Deep Forest",
+      "count": 1
+    },
+    {
+      "id": 22359980,
+      "name": "Mirror Wall",
+      "count": 2
+    },
+    {
+      "id": 22567609,
+      "name": "Nimble Momonga",
+      "count": 2
+    },
+    {
+      "id": 25955164,
+      "name": "Sanga of the Thunder",
+      "count": 3
+    },
+    {
+      "id": 33396948,
+      "name": "Exodia the Forbidden One",
+      "count": 1
+    },
+    {
+      "id": 34694160,
+      "name": "The Eye of Truth",
+      "count": 3
+    },
+    {
+      "id": 41392891,
+      "name": "Feral Imp",
+      "count": 1
+    },
+    {
+      "id": 41426869,
+      "name": "Black Illusion Ritual",
+      "count": 3
+    },
+    {
+      "id": 51267887,
+      "name": "Raise Body Heat",
+      "count": 2
+    },
+    {
+      "id": 56283725,
+      "name": "Kumootoko",
+      "count": 1
+    },
+    {
+      "id": 57617178,
+      "name": "Sonic Bird",
+      "count": 3
+    },
+    {
+      "id": 62397231,
+      "name": "Hyozanryu",
+      "count": 2
+    },
+    {
+      "id": 75356564,
+      "name": "Petit Dragon",
+      "count": 3
+    },
+    {
+      "id": 76446915,
+      "name": "Disk Magician",
+      "count": 3
+    },
+    {
+      "id": 81210420,
+      "name": "Magical Hats",
+      "count": 1
+    },
+    {
+      "id": 81820689,
+      "name": "The Inexperienced Spy",
+      "count": 3
+    },
+    {
+      "id": 81863068,
+      "name": "Hiro's Shadow Scout",
+      "count": 2
+    },
+    {
+      "id": 83887306,
+      "name": "Two-Pronged Attack",
+      "count": 1
+    }
+  ],
+  "extra": [
+    {
+      "id": 2504891,
+      "name": "Skull Knight",
+      "count": 1
+    },
+    {
+      "id": 15237615,
+      "name": "Empress Judge",
+      "count": 1
+    },
+    {
+      "id": 19066538,
+      "name": "Roaring Ocean Snake",
+      "count": 1
+    },
+    {
+      "id": 54541900,
+      "name": "Karbonala Warrior",
+      "count": 1
+    },
+    {
+      "id": 56907389,
+      "name": "Musician King",
+      "count": 1
+    }
+  ]
+}

@@ -13,10 +13,16 @@
 //!
 //! Averages, not sums: a sum over many cards saturated the value head in
 //! the library trial.
+//!
+//! A network with a card table (`Widths::cards` above 0, Network v2,
+//! `docs/network-v2-plan.md`) also learns a vector per card: the table row
+//! of each card (`Encoded::card_rows`) is projected and added to the first
+//! card layer, and the rows of an action's card, first target and first
+//! cost (`Encoded::action_rows`) to the action layer.
 
 use std::path::Path;
 
-use burn::nn::{Linear, LinearConfig};
+use burn::nn::{Embedding, EmbeddingConfig, Initializer, Linear, LinearConfig};
 use burn::prelude::*;
 use burn::tensor::activation::relu;
 use rand_chacha::ChaCha8Rng;
@@ -24,7 +30,9 @@ use rand_core::{Rng, SeedableRng};
 use ygo_engine::{Action, PlayerView};
 
 use crate::Player;
-use crate::encode::{ACTION_F, CARD_F, DECK_FLAG, Encoded, GLOBAL_F, LINGER_F, encode};
+use crate::encode::{
+    ACTION_F, ACTION_ROWS, CARD_F, CARD_ROWS, DECK_FLAG, Encoded, GLOBAL_F, LINGER_F, encode,
+};
 
 /// The sizes of the network's hidden layers. A checkpoint does not record
 /// them: `Net::load` tries each of `Widths::ALL` until one fits the file.
@@ -34,6 +42,8 @@ pub struct Widths {
     pub linger: usize,
     pub state: usize,
     pub action: usize,
+    /// Numbers per card in the card table; 0 for no table.
+    pub cards: usize,
 }
 
 impl Widths {
@@ -43,6 +53,7 @@ impl Widths {
         linger: 64,
         state: 256,
         action: 128,
+        cards: 0,
     };
     /// Twice as wide (owner, 2026-11-25: self-play stalled at the base size).
     pub const WIDE: Widths = Widths {
@@ -50,8 +61,14 @@ impl Widths {
         linger: 128,
         state: 512,
         action: 256,
+        cards: 0,
     };
-    pub const ALL: [Widths; 2] = [Widths::BASE, Widths::WIDE];
+    /// The wide network with a card table (Network v2, owner 2026-12-05).
+    pub const CARDS: Widths = Widths {
+        cards: 32,
+        ..Widths::WIDE
+    };
+    pub const ALL: [Widths; 3] = [Widths::BASE, Widths::WIDE, Widths::CARDS];
 }
 
 #[derive(Module, Debug)]
@@ -66,6 +83,42 @@ pub struct Net {
     act_state: Linear,
     act_out: Linear,
     value: Linear,
+    cards: Option<CardTable>,
+}
+
+/// A learned vector per card row, and its projections into the first card
+/// layer and the action layer.
+#[derive(Module, Debug)]
+pub struct CardTable {
+    rows: Embedding,
+    card: Linear,
+    action: Linear,
+}
+
+impl CardTable {
+    /// A table for widths `w`; with `silent`, the projections start at
+    /// zero, so the table changes nothing until it is trained.
+    fn new(device: &Device, w: Widths, silent: bool) -> Self {
+        let l = |i, o| {
+            let config = LinearConfig::new(i, o);
+            if silent {
+                config.with_initializer(Initializer::Zeros).init(device)
+            } else {
+                config.init(device)
+            }
+        };
+        Self {
+            // Small vectors at first, so the features lead early on.
+            rows: EmbeddingConfig::new(CARD_ROWS, w.cards)
+                .with_initializer(Initializer::Normal {
+                    mean: 0.0,
+                    std: 0.1,
+                })
+                .init(device),
+            card: l(w.cards, w.card),
+            action: l(ACTION_ROWS * w.cards, w.action),
+        }
+    }
 }
 
 /// A batch of decisions as tensors, padded to the largest one; masks mark
@@ -88,6 +141,10 @@ pub struct Inputs {
     pub actions: Tensor<3>,
     /// [B, actions]
     pub action_mask: Tensor<2>,
+    /// [B, cards]: each card's table row (0 for padding).
+    pub card_rows: Tensor<2, Int>,
+    /// [B, actions * ACTION_ROWS]
+    pub action_rows: Tensor<2, Int>,
 }
 
 impl Inputs {
@@ -121,7 +178,15 @@ impl Inputs {
         let mut globals = vec![0.0; b * GLOBAL_F];
         let mut actions = vec![0.0; b * a * ACTION_F];
         let mut amask = vec![0.0; b * a];
+        let mut card_rows = vec![0i64; b * n];
+        let mut action_rows = vec![0i64; b * a * ACTION_ROWS];
         for (i, e) in batch.iter().enumerate() {
+            for (j, &r) in e.card_rows.iter().enumerate() {
+                card_rows[i * n + j] = i64::from(r);
+            }
+            for (j, &r) in e.action_rows.iter().enumerate() {
+                action_rows[i * a * ACTION_ROWS + j] = i64::from(r);
+            }
             for (j, v) in e.cards.chunks(CARD_F).enumerate() {
                 cards[(i * n + j) * CARD_F..(i * n + j + 1) * CARD_F].copy_from_slice(v);
                 if v[DECK_FLAG] == 1.0 {
@@ -144,7 +209,11 @@ impl Inputs {
         let t3 = |v: Vec<f32>, d: usize, f: usize| {
             Tensor::from_data(TensorData::new(v, vec![b, d, f]), device)
         };
+        let rows =
+            |v: Vec<i64>, d: usize| Tensor::from_data(TensorData::new(v, vec![b, d]), device);
         Self {
+            card_rows: rows(card_rows, n),
+            action_rows: rows(action_rows, a * ACTION_ROWS),
             cards: t3(cards, n, CARD_F),
             table_mask: t2(table, n),
             deck_mask: t2(deck, n),
@@ -185,7 +254,49 @@ impl Net {
             act_state: l(w.state, w.action),
             act_out: l(w.action, 1),
             value: l(w.state, 1),
+            cards: (w.cards > 0).then(|| CardTable::new(device, w, false)),
         }
+    }
+
+    /// This network with a card table of `cards` numbers per card whose
+    /// projections start at zero, so it plays exactly as before until
+    /// training moves them (the warm start of Network v2, owner
+    /// 2026-12-05). A network that has a table is returned unchanged.
+    pub fn with_card_table(mut self, device: &Device, cards: usize) -> Self {
+        if self.cards.is_none() {
+            let w = Widths {
+                cards,
+                ..self.widths()
+            };
+            self.cards = Some(CardTable::new(device, w, true));
+        }
+        self
+    }
+
+    /// This network with its card table moved to a changed card pool: new
+    /// row `r` takes old row `from[r]`, or zeros for a card the old pool
+    /// lacked (no learned identity yet); rows past `from` keep their values.
+    /// Every other weight is unchanged, so each old card plays as before. A
+    /// network without a card table is returned unchanged.
+    pub fn remap_card_rows(mut self, from: &[Option<usize>]) -> Self {
+        if let Some(t) = self.cards.as_mut() {
+            let weight = t.rows.weight.clone();
+            t.rows.weight = weight.map(|w| {
+                let [rows, dim] = w.dims();
+                let device = w.device();
+                let old: Vec<f32> = w.into_data().try_to_vec::<f32>().expect("f32 card rows");
+                let mut new = old.clone();
+                for (r, source) in from.iter().enumerate().take(rows) {
+                    let row = &mut new[r * dim..(r + 1) * dim];
+                    match source {
+                        Some(o) => row.copy_from_slice(&old[o * dim..(o + 1) * dim]),
+                        None => row.fill(0.0),
+                    }
+                }
+                Tensor::from_data(TensorData::new(new, vec![rows, dim]), &device)
+            });
+        }
+        self
     }
 
     /// The widths of this network's hidden layers.
@@ -194,21 +305,32 @@ impl Net {
         let [_, linger] = self.linger1.weight.dims();
         let [_, state] = self.state1.weight.dims();
         let [_, action] = self.act.weight.dims();
+        let cards = self.cards.as_ref().map_or(0, |t| t.rows.weight.dims()[1]);
         Widths {
             card,
             linger,
             state,
             action,
+            cards,
         }
     }
 
     /// Action logits [B, actions] (padding far below any real one) and
     /// values [B] in -1..1.
     pub fn forward(&self, x: &Inputs) -> (Tensor<2>, Tensor<1>) {
-        let c = relu(
-            self.card2
-                .forward(relu(self.card1.forward(x.cards.clone()))),
-        );
+        let mut c = self.card1.forward(x.cards.clone());
+        let mut a = self.act.forward(x.actions.clone());
+        if let Some(t) = &self.cards {
+            c = c + t.card.forward(t.rows.forward(x.card_rows.clone()));
+            let [b, n, _] = a.dims();
+            let rows = t.rows.forward(x.action_rows.clone()).reshape([
+                b,
+                n,
+                ACTION_ROWS * t.rows.weight.dims()[1],
+            ]);
+            a = a + t.action.forward(rows);
+        }
+        let c = relu(self.card2.forward(relu(c)));
         let table = masked_mean(c.clone(), x.table_mask.clone());
         let deck = masked_mean(c, x.deck_mask.clone());
         let l = relu(
@@ -218,7 +340,6 @@ impl Net {
         let lingering = masked_mean(l, x.linger_mask.clone());
         let s = Tensor::cat(vec![table, deck, lingering, x.globals.clone()], 1);
         let s = relu(self.state2.forward(relu(self.state1.forward(s))));
-        let a = self.act.forward(x.actions.clone());
         let h = relu(a + self.act_state.forward(s.clone()).unsqueeze_dim(1));
         let logits: Tensor<2> = self.act_out.forward(h).squeeze_dim(2);
         let logits = logits + (x.action_mask.clone() - 1.0) * 1e9;
@@ -331,5 +452,30 @@ impl Player for NeuralPlayer {
             chosen
         };
         view.actions()[best].clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rows(net: &Net) -> Vec<f32> {
+        let t = net.cards.as_ref().expect("a card table");
+        t.rows.weight.val().into_data().try_to_vec::<f32>().unwrap()
+    }
+
+    #[test]
+    fn remapping_moves_card_rows_and_zeroes_new_cards() {
+        let device = cpu();
+        let net = Net::with_widths(&device, Widths::CARDS);
+        let dim = Widths::CARDS.cards;
+        let before = rows(&net);
+        let row = |v: &[f32], r: usize| v[r * dim..(r + 1) * dim].to_vec();
+        // Row 0 stays, a new card takes row 1, the old row 1 moves to 2.
+        let after = rows(&net.remap_card_rows(&[Some(0), None, Some(1)]));
+        assert_eq!(row(&after, 0), row(&before, 0));
+        assert!(row(&after, 1).iter().all(|&x| x == 0.0));
+        assert_eq!(row(&after, 2), row(&before, 1));
+        assert_eq!(row(&after, 3), row(&before, 3), "past the map: unchanged");
     }
 }
