@@ -741,7 +741,7 @@ pub fn register(r: &mut Registry) {
                 ..Effect::ignition(|g, ctx| {
                     let petit = ctx.targets[0];
                     if g.on_field(petit) {
-                        g.absorb_as_equip(ctx.source, ctx.controller, petit);
+                        g.equip_itself(ctx.source, ctx.controller, petit);
                     }
                     Flow::Done
                 })

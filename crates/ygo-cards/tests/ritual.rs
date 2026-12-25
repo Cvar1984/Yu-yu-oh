@@ -2,16 +2,18 @@
 
 use std::sync::Arc;
 
+use ygo_cards::remaining::AXE_OF_DESPAIR;
 use ygo_cards::ritual::*;
 use ygo_data::CardId;
 use ygo_engine::testing::{
     CELTIC_GUARDIAN, MYSTICAL_ELF, SEVEN_COLORED_FISH, SUMMONED_SKULL, answer, in_hand, next_turn,
     pass_all, play, shared_from, stacked, summon, with_rules,
 };
-use ygo_engine::{Action, Game, Location, PlayerId, Shared};
+use ygo_engine::{Action, Game, InstanceId, Location, PlayerId, Shared};
 
 const P0: PlayerId = PlayerId(0);
 const P1: PlayerId = PlayerId(1);
+const WITCHS_APPRENTICE: CardId = CardId(80741828);
 
 fn shared() -> Arc<Shared> {
     let base = shared_from(ygo_cards::registry());
@@ -265,4 +267,105 @@ fn every_ritual_spell_summons_its_monster() {
             "{spell} summoned {monster}"
         );
     }
+}
+
+/// A game where player 0's Relinquished has absorbed the monster player 1
+/// summoned from `theirs`, after `before` was done to it in player 1's turn.
+fn absorbed(
+    theirs: &[CardId],
+    before: impl FnOnce(&mut Game, InstanceId),
+) -> (Game, InstanceId, InstanceId) {
+    let mine: &[CardId] = &[BLACK_ILLUSION_RITUAL, RELINQUISHED, MYSTICAL_ELF];
+    let mut g = Game::new(shared(), &stacked([mine, theirs], MYSTICAL_ELF)).unwrap();
+    let a = activations(&g, BLACK_ILLUSION_RITUAL)[0].clone();
+    play(&mut g, a);
+    pass_all(&mut g);
+    answer(&mut g, 0);
+    let relinquished = g.player(P0).monsters().next().unwrap();
+    next_turn(&mut g);
+    let victim = in_hand(&g, P1, theirs[0]);
+    play(&mut g, summon(victim));
+    pass_all(&mut g);
+    before(&mut g, victim);
+    next_turn(&mut g);
+    let a = activations(&g, RELINQUISHED)[0].clone();
+    play(&mut g, a);
+    pass_all(&mut g);
+    assert_eq!(g.equip_target(victim), Some(relinquished));
+    (g, relinquished, victim)
+}
+
+/// An absorbed monster is an Equip Card: its own effects are off.
+#[test]
+fn an_absorbed_monster_has_no_effects_of_its_own() {
+    // Witch's Apprentice gives DARK monsters 500 ATK, Relinquished too.
+    let (g, relinquished, _) = absorbed(&[WITCHS_APPRENTICE], |_, _| {});
+    assert_eq!(g.atk(relinquished), 550, "her ATK without her bonus");
+}
+
+/// Two Relinquished equipped to each other sent each other to the Graveyard
+/// without end (Kaggle run, 2026-12-25). Player 0 borrows one of player 1's
+/// two and absorbs the other with it; the holder goes back to player 1, and
+/// the absorbed one, still player 0's Equip Card, must not absorb it.
+#[test]
+fn an_absorbed_relinquished_cannot_absorb_its_holder() {
+    use ygo_cards::spells::CHANGE_OF_HEART;
+    let theirs = [
+        BLACK_ILLUSION_RITUAL,
+        BLACK_ILLUSION_RITUAL,
+        RELINQUISHED,
+        RELINQUISHED,
+    ];
+    let mut g = Game::new(
+        shared(),
+        &stacked([&[CHANGE_OF_HEART], &theirs], MYSTICAL_ELF),
+    )
+    .unwrap();
+    // One Ritual Summon in each of player 1's turns: one Elf is in hand.
+    for _ in 0..2 {
+        next_turn(&mut g);
+        // Tribute an Elf, never the other Relinquished.
+        let a = activations(&g, BLACK_ILLUSION_RITUAL)
+            .into_iter()
+            .find(|a| {
+                matches!(a, Action::Activate { targets, .. }
+                    if targets.iter().any(|&t| g.stats(t).id == MYSTICAL_ELF))
+            })
+            .unwrap();
+        play(&mut g, a);
+        pass_all(&mut g);
+        answer(&mut g, 0);
+        next_turn(&mut g);
+    }
+    let a = activations(&g, CHANGE_OF_HEART)[0].clone();
+    play(&mut g, a);
+    pass_all(&mut g);
+    let holder = g.monsters_controlled(P0)[0];
+    let a = activations(&g, RELINQUISHED)[0].clone();
+    play(&mut g, a);
+    pass_all(&mut g);
+    next_turn(&mut g);
+    next_turn(&mut g);
+    assert_eq!(g.monsters_controlled(P1), [holder], "the holder went back");
+    assert!(activations(&g, RELINQUISHED).is_empty());
+}
+
+/// What was equipped to a monster goes to the Graveyard when the monster
+/// becomes an Equip Card itself.
+#[test]
+fn an_absorbed_monster_loses_its_equips() {
+    let axe = std::cell::Cell::new(None);
+    let (g, relinquished, _) = absorbed(&[CELTIC_GUARDIAN, AXE_OF_DESPAIR], |g, celtic| {
+        axe.set(Some(in_hand(g, P1, AXE_OF_DESPAIR)));
+        let on_celtic = activations(g, AXE_OF_DESPAIR)
+            .into_iter()
+            .find(|a| matches!(a, Action::Activate { targets, .. } if targets == &vec![celtic]))
+            .unwrap();
+        play(g, on_celtic);
+        pass_all(g);
+        assert_eq!(g.atk(celtic), 2400);
+    });
+    let axe = axe.get().unwrap();
+    assert_eq!(g.instance(axe).location, Location::Graveyard);
+    assert_eq!(g.atk(relinquished), 1400);
 }

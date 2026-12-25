@@ -302,8 +302,9 @@ impl Game {
                 let Some(script) = self.script(card) else {
                     continue;
                 };
-                if self.instances[card.index()].location.on_field()
-                    && self.negated_with(&negators, card)
+                if self.is_absorbed(card)
+                    || (self.instances[card.index()].location.on_field()
+                        && self.negated_with(&negators, card))
                 {
                     continue;
                 }
@@ -473,7 +474,9 @@ impl Game {
         let Some(script) = self.script(card) else {
             return;
         };
-        if self.negated(card) && !self.activation_allowed_while_negated(card) {
+        if self.is_absorbed(card)
+            || (self.negated(card) && !self.activation_allowed_while_negated(card))
+        {
             return;
         }
         let source = Source {
