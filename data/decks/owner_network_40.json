@@ -2,7 +2,7 @@
  "schema_version": 1,
  "name": "Owner's best deck: built by the network",
  "for": "owner",
- "notes": "2026-12-25: the best deck of the first long joint training run (59 rounds), from every card within the ban list; Dark Titan of Terror, which the owner does not have, replaced by a second Graceful Charity. The run's best.bpk on both sides, fresh seeds, a deck-out win counted as a draw: 82.0% +-1.0 over 6,000 games against the six enemy decks; 84.0% +-1.6 over 2,000 games against save_a_tuned_40.",
+ "notes": "2026-12-25: the best deck of the first long joint training run (59 rounds), from every card within the ban list; its Dark Titan of Terror replaced by a second Graceful Charity, which scores better (82.0% against 79.8%). The run's best.bpk on both sides, fresh seeds, a deck-out win counted as a draw: 82.0% +-1.0 over 6,000 games against the six enemy decks; 84.0% +-1.6 over 2,000 games against save_a_tuned_40.",
  "main": [
   {
    "id": 23771716,

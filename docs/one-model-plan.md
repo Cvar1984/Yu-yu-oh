@@ -220,8 +220,8 @@ seeds (the network on both sides; a deck-out win counts as a draw):
 | The run's best deck against `save_a_tuned_40`, 2,000 games | 82.7% ±1.7 |
 | A deck the network built alone (`ygo build-deck`, 16 tries, 30 s on the phone) | 76.2% ±1.5 against the enemy decks, 76.6% ±1.9 against `save_a_tuned_40` |
 
-It ships as `data/networks/best.bpk`. The owner does not have Dark Titan of
-Terror, one card of the best deck: of eight replacements a second Graceful
+It ships as `data/networks/best.bpk`. In the best deck Dark Titan of Terror
+was the weak card: of eight replacements a second Graceful
 Charity did best, and on new games (6,000 each) the deck scores 82.0% ±1.0
 with it against 79.8% ±1.0 before. That is `data/decks/owner_network_40.json`;
 it beats the tuned deck 84.0% ±1.6.
