@@ -424,6 +424,33 @@ impl Game {
         self.current_attack
     }
 
+    /// Whether an effect that can be activated now answers what just
+    /// happened (Mirror Force and an attack), rather than being one its
+    /// player could use with nothing going on (Waboku).
+    pub fn answers_the_moment(&self, card: InstanceId, effect: u8) -> bool {
+        let Some(effect) = self
+            .script(card)
+            .and_then(|s| s.effects.get(usize::from(effect)))
+        else {
+            return false;
+        };
+        let source = Source {
+            card,
+            controller: self.instances[card.index()].controller,
+        };
+        // The same table without the attack, the chain and the window.
+        let mut calm = self.clone();
+        calm.pending.clear();
+        calm.chain.clear();
+        calm.current_attack = None;
+        let any = |sets: Option<fn(&Game, Source) -> TargetSets>| {
+            sets.is_none_or(|f| !f(&calm, source).is_empty())
+        };
+        !((effect.timing)(&calm, source, &Window::default())
+            && any(effect.targets)
+            && any(effect.cost_choices))
+    }
+
     /// The player with priority passes. Two passes in a row close the
     /// window; a chain built in it then resolves.
     pub(crate) fn pass(&mut self) {

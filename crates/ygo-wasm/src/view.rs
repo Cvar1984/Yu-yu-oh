@@ -38,6 +38,10 @@ pub struct View {
     /// could be answered (Standby, Battle start, End Phase): the page may
     /// pass it by itself.
     quiet: bool,
+    /// In a response window, the human's cards whose moment this is (a
+    /// Mirror Force when a monster attacks): the page asks about these. A
+    /// card that could be activated at any time (Waboku) is not listed.
+    asks: Vec<u8>,
     actions: Vec<ActionView>,
     /// The latest lines, oldest first, and how many there are in all.
     log: Vec<String>,
@@ -488,6 +492,28 @@ fn quiet_window(session: &PlaySession, obs: &Observation) -> bool {
         })
 }
 
+/// The human's cards that answer what just happened, in a response window.
+fn asks(session: &PlaySession, obs: &Observation) -> Vec<u8> {
+    if !obs
+        .decision
+        .is_some_and(|d| d.player == obs.viewer && d.kind == DecisionKind::Respond)
+    {
+        return Vec::new();
+    }
+    let mut cards: Vec<u8> = session
+        .actions()
+        .iter()
+        .filter_map(|a| match a {
+            Action::Activate { card, effect, .. } => Some((*card, *effect)),
+            _ => None,
+        })
+        .filter(|&(card, effect)| session.game().answers_the_moment(card, effect))
+        .map(|(card, _)| card.0)
+        .collect();
+    cards.dedup();
+    cards
+}
+
 fn choice(session: &PlaySession, obs: &Observation) -> Option<ChoiceView> {
     let decision = obs.decision.filter(|d| d.player == obs.viewer)?;
     if decision.kind != DecisionKind::Choose {
@@ -610,6 +636,7 @@ pub fn build(session: &PlaySession, with_log: bool) -> View {
             .decision
             .is_some_and(|d| d.player == obs.viewer && d.kind == DecisionKind::Triggers),
         quiet: quiet_window(session, &obs),
+        asks: asks(session, &obs),
         actions,
         log: if with_log {
             log[log.len().saturating_sub(LOG_LINES)..].to_vec()

@@ -9,7 +9,8 @@
 // DECKS=<dir> plays the decks of that folder in pairs instead of the shipped
 // ones (ygo gen-decks); BOT=<name> picks the opponent (default random);
 // WASM=<file> another build of the engine; DIST=<dir> another page folder;
-// COVER=<file> lists the cards each game activated.
+// COVER=<file> lists the cards each game activated; AUTO=1 plays with
+// Auto-advance on (its pauses cut short) and checks what it leaves to you.
 const fs = require('fs'), path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { TAPS } = require('./web_taps.js');
@@ -18,7 +19,7 @@ const dist = process.env.DIST || path.join(root, 'web/play/dist');
 const games = Number(process.argv[2] || 2), seed0 = Number(process.argv[3] || 1);
 const deckDir = process.env.DECKS;
 const pool = deckDir ? fs.readdirSync(deckDir).filter((f) => f.endsWith('.json')).sort() : null;
-const covered = {};
+const covered = {}, auto = !!process.env.AUTO;
 
 function answer(url) {
   const file = url.replace(/^https?:\/\/[^/]+\//, '');
@@ -45,7 +46,8 @@ async function page() {
         const buf = b && b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
         return { ok: !!b, status: b ? 200 : 404, text: async () => b.toString('utf8'), json: async () => JSON.parse(b.toString('utf8')), arrayBuffer: async () => buf };
       };
-      w.localStorage.setItem('duel-table-av', JSON.stringify({ motion: false, music: false, sfx: false, auto: false }));
+      w.localStorage.setItem('duel-table-av', JSON.stringify({ motion: false, music: false, sfx: false, auto }));
+      if (auto) { const later = w.setTimeout.bind(w); w.setTimeout = (f, ms, ...rest) => later(f, Math.min(ms ?? 0, 4), ...rest); }
       w.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
     },
   });
@@ -55,9 +57,25 @@ async function page() {
   return { w, errors };
 }
 
+// The respond dialog is there exactly when a card answers what happened, and
+// every card on the table that can be activated is green, no other one.
+function checkGlow(w) {
+  const wrong = w.eval(`(() => {
+    const v = state.view, d = !!document.querySelector('.dialog.respond');
+    if (v.result !== null || state.selected !== null) return null;
+    if (d !== (responding(v) && v.asks.length > 0)) return d ? 'a respond dialog with nothing to ask' : 'no respond dialog';
+    for (const el of document.querySelectorAll('.card[data-inst]')) {
+      const can = canActivate(Number(el.dataset.inst));
+      if (can !== el.classList.contains('ready')) return (can ? 'not green: ' : 'green: ') + el.textContent;
+    }
+    return null;
+  })()`);
+  if (wrong) throw new Error(wrong);
+}
+
 (async () => {
   let { w, errors } = await page();
-  let total = 0, cancels = 0; const kinds = {};
+  let total = 0, cancels = 0, asked = 0, green = 0, passed = 0, held = 0; const kinds = {};
   for (let g = 0; g < games; g++) {
     const seed = seed0 + g;
     let rng = seed * 7919 + 17;
@@ -70,6 +88,27 @@ async function page() {
     let step = 0, last = null;
     try {
       for (; step < 1500; step++) {
+        if (auto) {
+          for (let i = 0; w.eval('!!state.autoTimer'); i++) {
+            if (i > 5000) throw new Error('Auto-advance never stops');
+            // An open card stops the clock; closing it lets the duel go on.
+            const card = held < 5 && w.eval('responding(state.view) && !state.view.asks.length') && w.document.querySelector('button.card.ready, .card.ready');
+            if (card) {
+              held++;
+              const n = w.eval('window.__played.length');
+              card.click();
+              await new Promise((r) => setTimeout(r, 60));
+              if (w.eval('window.__played.length') !== n) throw new Error('the duel went on while a card was open');
+              w.eval('if (state.selected !== null) select(state.selected)');
+            }
+            if (w.eval('responding(state.view)')) passed++;
+            const view = w.eval('state.view');
+            while (w.eval('state.view') === view && w.eval('!!state.autoTimer')) await new Promise((r) => setTimeout(r, 5));
+          }
+          if (w.eval('state.view.result === null && responding(state.view) && !state.view.asks.length')) throw new Error('asked although no card answers what happened');
+        }
+        checkGlow(w);
+        if (w.eval('responding(state.view)')) { if (w.eval('state.view.asks.length')) asked++; else green++; }
         const v = JSON.parse(w.eval('JSON.stringify({ a: state.view.actions, over: state.view.result, choice: state.view.choice, error: state.error })'));
         if (v.error) throw new Error('the engine stopped: ' + v.error);
         if (v.over !== null || !v.a.length) break;
@@ -111,7 +150,7 @@ async function page() {
       w.close(); ({ w, errors } = await page());
     }
   }
-  console.log(`${games} games, ${total} moves made on the page: ${JSON.stringify(kinds)}; cards activated: ${Object.keys(covered).length}`);
+  console.log(`${games} games, ${total} moves made on the page: ${JSON.stringify(kinds)}; cards activated: ${Object.keys(covered).length}; asked to respond ${asked} times, green only ${green}${auto ? `, passed by itself ${passed}, held open ${held}` : ''}`);
   if (process.env.COVER) fs.writeFileSync(process.env.COVER, JSON.stringify(Object.fromEntries(Object.entries(covered).map(([k, s]) => [k, [...s]]))));
   w.close();
 })().catch((e) => { console.error('FAIL', e.stack); process.exit(1); });

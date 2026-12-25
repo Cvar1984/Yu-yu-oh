@@ -143,6 +143,8 @@ button.pile:hover, button.pile[aria-expanded="true"] { border-color: var(--accen
 .chain .link.you { border-color: var(--you); } .chain .link.them { border-color: var(--them); }
 /* A card with moves glows; a card a move can aim at glows red. */
 .card.can, .pile.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+/* One that can be activated now: green. */
+.card.ready, .pile.ready { box-shadow: 0 0 0 3px var(--good), 0 0 14px 3px color-mix(in srgb, var(--good) 60%, transparent); }
 .card.target, .pile.target { box-shadow: 0 0 0 3px var(--them), 0 0 14px 3px color-mix(in srgb, var(--them) 55%, transparent); }
 .card.has-img { padding: 0; border: 0; border-radius: 5px; overflow: hidden; position: relative; aspect-ratio: 59 / 86; height: auto; background: var(--zone); display: block; }
 .card.has-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -432,6 +434,7 @@ const state = {
   pile: null,         // "you" or "opponent": the Graveyard shown in a panel
   cardText: null,
   seenLog: 0,         // log lines already seen before the last move
+  passedLog: 0,       // the same, counting the passes Auto-advance made
   error: null,
   copyText: null,
 };
@@ -550,7 +553,7 @@ function startGame(game) {
   state.game = { ...game, choices: answer.choices };
   state.selected = null; state.cardText = null; state.copyText = null; state.pile = null;
   state.aim = null; state.variants = null;
-  state.seenLog = 0;
+  state.seenLog = 0; state.passedLog = 0;
   save();
   // The first view: an empty table to animate the opening on.
   state.view = answer.steps?.length ? { ...answer.steps[0].view, log: [] } : answer.view;
@@ -560,26 +563,39 @@ function startGame(game) {
 // When the only moves left are phase changes (no card can do anything),
 // take the next phase: Battle, else End battle, else End turn. A short
 // pause shows where the duel stands; Auto-advance off in Settings stops it.
+// A chance to respond is asked about only when a card of yours answers what
+// just happened (View.asks). Otherwise the cards that can be activated glow
+// green for a moment, longer after a move of the opponent's, and the duel
+// goes on; while a card is open it waits.
 const PHASE_MOVES = ["battle", "end_battle", "end_turn"];
 function autoAdvance() {
   const v = state.view;
   if (!av.auto || !v || v.result !== null || !v.actions.length) return;
-  // A phase step where nothing happened to answer passes by itself.
-  const pass = v.quiet ? v.actions.find((a) => a.kind === "pass") : null;
+  const pass = responding(v) && !v.asks.length ? v.actions.find((a) => a.kind === "pass") : null;
   if (!pass && !v.actions.every((a) => a.card === null && PHASE_MOVES.includes(a.kind))) return;
   const next = pass ?? PHASE_MOVES.map((k) => v.actions.find((a) => a.kind === k)).find(Boolean);
+  const theirs = pass && !v.quiet && ((v.attack && !v.attack.yours)
+    || v.log.slice(Math.max(0, state.passedLog - (v.log_total - v.log.length))).some((l) => l.startsWith("Opponent:")));
   // A move the player makes in the pause replaces this one (play clears it).
   state.autoTimer = setTimeout(() => {
     state.autoTimer = null;
-    if (state.view === v && av.auto) play(next.index);
-  }, av.motion ? 650 : 250);
+    if (state.view !== v || !av.auto) return;
+    if (pass && (state.selected !== null || state.aim || state.confirm || state.variants)) { autoAdvance(); return; }
+    state.passing = !!pass;
+    play(next.index);
+  }, theirs ? RESPOND_MS : av.motion ? 650 : 250);
 }
+const RESPOND_MS = 2500;
+function responding(v) { return !!v.prompt?.startsWith("Respond"); }
 
 function play(index) {
   if (state.busy) return;
   clearTimeout(state.autoTimer); state.autoTimer = null;
   state.confirm = null;
-  state.seenLog = state.view.log_total;
+  // What the opponent did stays marked as new until you move yourself.
+  if (!state.passing) state.seenLog = state.view.log_total;
+  state.passing = false;
+  state.passedLog = state.view.log_total;
   let answer;
   try {
     answer = Engine.call({ cmd: "play", index });
@@ -645,6 +661,7 @@ function lie(c) {
 function inPile(side, inst) { return side.graveyard.concat(side.banished).some((c) => c.instance === inst); }
 
 function movesOf(inst) { return state.view.actions.filter((a) => a.card === inst && a.kind !== "answer"); }
+function canActivate(inst) { return state.view.actions.some((a) => a.card === inst && a.kind === "activate"); }
 function barMoves() { return state.view.actions.filter((a) => a.card === null && a.kind !== "answer" && a.kind !== "declare"); }
 function answers() { return state.view.actions.filter((a) => a.kind === "answer"); }
 
@@ -836,7 +853,7 @@ function cardHtml(c, opts = {}) {
   const attacking = atk?.attacker === c.instance, attacked = atk?.target === c.instance;
   const onChain = state.view.chain.some((l) => l.instance === c.instance);
   const cls = ["card", faceDown ? "sleeve" : "k-" + c.kind, "pos-" + c.position, img ? "has-img" : "", opts.hand ? "" : "onfield",
-    opts.monster ? "monster" : "", can ? "can" : "", sel ? "sel" : "", target ? "target" : "",
+    opts.monster ? "monster" : "", can ? "can" : "", can && canActivate(c.instance) ? "ready" : "", sel ? "sel" : "", target ? "target" : "",
     attacking ? "attacking" : "", attacked ? "attacked" : "", onChain ? "onchain" : ""].join(" ");
   const name = c.name ?? (opts.monster ? "Face-down monster" : "Set card");
   const pos = opts.hand ? "" : c.position === "attack" ? "ATK" : c.position === "defense" ? "DEF" : c.position === "set" ? "SET" : "";
@@ -866,7 +883,7 @@ function slotHtml(label, kind) { return `<div class="zone z-${kind}" aria-label=
 function graveyardHtml(side, key) {
   const top = side.graveyard[side.graveyard.length - 1];
   const all = side.graveyard.concat(side.banished);
-  const glow = all.some((c) => movesOf(c.instance).length && !state.aim) ? " can" : all.some((c) => aimTargets().includes(c.instance)) ? " target" : "";
+  const glow = all.some((c) => movesOf(c.instance).length && !state.aim) ? " can" + (all.some((c) => canActivate(c.instance)) ? " ready" : "") : all.some((c) => aimTargets().includes(c.instance)) ? " target" : "";
   const banished = side.banished.length ? `<span class="lfull"> · ${side.banished.length} banished</span>` : "";
   return `<button class="pile${glow}" data-pile="${key}" aria-expanded="${state.pile === key}" title="Show the Graveyard">
     <span>${lbl("Graveyard", "GY")}${banished}</span><span class="count">${side.graveyard.length}</span>
@@ -1029,10 +1046,10 @@ function dialogHtml() {
     return `<div class="dialog" role="dialog" aria-label="Choose a card">${choiceHead() || `<div class="dhead">${esc(state.view.prompt ?? "Choose a card")}</div>`}
       <div class="tiles">${picks.map((a) => tile(a.subject ?? locate(a.card)?.card, `data-move="${a.index}"`, a.place === "the field" ? whereIs(a.card) : mixed ? a.place : null)).join("")}</div></div>`;
   }
-  // A chance to respond: what is being answered, and every card that can
-  // answer it, each to activate or not.
+  // A card of yours answers what just happened: what that is, and every card
+  // that can be activated now.
   const v = state.view;
-  if (v.prompt?.startsWith("Respond") && state.selected === null) {
+  if (responding(v) && v.asks.length && state.selected === null) {
     const cards = [...new Set(v.actions.filter((a) => a.kind === "activate").map((a) => a.card))];
     const pass = v.actions.find((a) => a.kind === "pass");
     if (!cards.length) return "";
@@ -1129,7 +1146,7 @@ function renderGame() {
   if (v.prompt && v.prompt.startsWith("Respond")) {
     // Name what is being answered and the cards that can answer it.
     const usable = [...new Set(v.actions.filter((a) => a.kind === "activate").map((a) => a.subject?.name).filter(Boolean))];
-    const can = usable.length ? `you can activate ${usable.slice(0, 3).join(", ")}${usable.length > 3 ? "…" : ""}, or pass` : "respond, or pass";
+    const can = usable.length ? `you can activate ${usable.slice(0, 3).join(", ")}${usable.length > 3 ? "…" : ""} (tap a green card), or pass` : "respond, or pass";
     const last = v.chain[v.chain.length - 1];
     if (last && !last.yours) ask = `Your opponent activated ${last.name}: ${can}`;
     else if (v.attack && !v.attack.yours) ask = `Your opponent's ${nameOf(v.attack.attacker)} attacks ${v.attack.target !== null ? "your " + nameOf(v.attack.target) : "you directly"}: ${can}`;
@@ -1470,7 +1487,7 @@ function avHtml() {
         <input type="range" min="0" max="1" step="0.05" value="${av.sfxVol}" data-vol="sfxVol" aria-label="Effects volume"></div>
       <div class="avrow"><button type="button" class="btn" data-av="motion" ${pressed("motion")}>Animations ${av.motion ? "on" : "off"}</button></div>
       <div class="avrow"><button type="button" class="btn" data-av="auto" ${pressed("auto")}>Auto-advance ${av.auto ? "on" : "off"}</button>
-        <span class="note">Goes to the next phase when you have nothing else to do, and passes phase steps where nothing happened to answer.</span></div>
+        <span class="note">Goes to the next phase when you have nothing else to do. You are asked only when a card answers what just happened (Mirror Force and an attack); a card you could use at any time glows green for a moment: tap it to stop the clock.</span></div>
       <p class="note">Original sounds and music made in your browser. Files in this project's audio/ folder replace them by name.</p>
     </div></details>`;
 }

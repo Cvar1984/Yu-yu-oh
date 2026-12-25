@@ -265,6 +265,17 @@ fn the_json_never_names_a_hidden_card() {
             }
             let obs = host.session().unwrap().observation();
             assert_no_hidden_names(&text, &obs, &shared);
+            // The page asks only about cards that can answer right now.
+            for card in view["asks"].as_array().unwrap() {
+                assert!(view["prompt"].as_str().unwrap().starts_with("Respond"));
+                assert!(
+                    view["actions"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|a| a["kind"] == "activate" && &a["card"] == card)
+                );
+            }
             // A card's id (for its image) only when the human sees it: it
             // must match what the observation shows for that instance.
             ids_match_the_observation(&view, &obs);
