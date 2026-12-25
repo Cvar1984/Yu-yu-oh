@@ -13,6 +13,10 @@ def get(url):
     with urllib.request.urlopen(req, timeout=60) as r:
         return r.read()
 
+CARDS = f"{ROOT}/data/cards.json"
+# The note is written by hand and the loader needs it: carry it over.
+note = json.load(open(CARDS, encoding="utf-8"))["note"]
+
 cards = {}
 for set_name, code in SETS.items():
     data = json.loads(get(API + urllib.parse.quote(set_name)))["data"]
@@ -52,8 +56,8 @@ if os.path.exists(extra_path):
                                "url_full": img["image_url"], "url_small": img["image_url_small"]}})
 os.makedirs(f"{ROOT}/data", exist_ok=True)
 json.dump({"schema_version": 2, "source": "YGOPRODeck API v7, fetched " + time.strftime("%Y-%m-%d"),
-           "sets": list(SETS.values()) + ["EXTRA"], "count": len(out), "cards": out},
-          open(f"{ROOT}/data/cards.json", "w"), indent=1, ensure_ascii=False)
+           "sets": list(SETS.values()) + ["EXTRA"], "count": len(out), "cards": out, "note": note},
+          open(CARDS, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 for kind in ("full", "small"):
     os.makedirs(f"{ROOT}/images/{kind}", exist_ok=True)
 for e in out:
@@ -62,6 +66,7 @@ for e in out:
         if not url.startswith(IMG_HOST):
             raise SystemExit(f"unexpected image host: {url}")
         if not os.path.exists(path):
-            open(path, "wb").write(get(url))
+            image = get(url)  # before the file exists, so a failed download is tried again
+            open(path, "wb").write(image)
             time.sleep(0.1)
 print(len(out), "cards written")

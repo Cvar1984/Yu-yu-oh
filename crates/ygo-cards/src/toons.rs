@@ -2,7 +2,7 @@
 
 use ygo_data::CardId;
 use ygo_engine::{
-    CardScript, Effect, Event, Flow, Game, InstanceId, Location, Registry, Source, Tag, TargetSets,
+    CardScript, Effect, Event, Flow, Game, Location, Registry, Source, Tag, TargetSets,
 };
 
 pub const TOON_WORLD: CardId = CardId(15259703);
@@ -29,7 +29,11 @@ fn tribute_sets(g: &Game, s: Source) -> TargetSets {
     let needed = g.tributes_needed(g.stats(s.card).level);
     let mine = g.monsters_controlled(s.controller);
     if needed == 0 {
-        return vec![Vec::new()];
+        return if g.can_special_summon(s.controller) {
+            vec![Vec::new()]
+        } else {
+            Vec::new()
+        };
     }
     let mut sets = Vec::new();
     for i in 0..mine.len() {
@@ -41,6 +45,8 @@ fn tribute_sets(g: &Game, s: Source) -> TargetSets {
             sets.push(vec![mine[i], mine[j]]);
         }
     }
+    // The Tributes may free the zone the Toon needs.
+    sets.retain(|set| g.room_after_leaving(s.controller, set));
     sets
 }
 
@@ -53,7 +59,6 @@ fn toon() -> CardScript {
                 timing: |g, s, _| {
                     g.instance(s.card).location == Location::Hand
                         && controls_toon_world(g, s.controller)
-                        && g.can_special_summon(s.controller)
                         && !tribute_sets(g, s).is_empty()
                 },
                 cost_choices: Some(tribute_sets),
@@ -113,6 +118,3 @@ pub fn register(r: &mut Registry) {
         r.register(id, toon());
     }
 }
-
-#[allow(dead_code)]
-fn _unused(_: InstanceId) {}

@@ -134,6 +134,10 @@ pub struct League {
     /// Generations completed.
     pub generation: u32,
     pub settings: Settings,
+    /// Who plays the games (`ygo-cli`'s `player_id`); ratings from
+    /// different players cannot be compared. Empty in older files.
+    #[serde(default)]
+    pub player: String,
     /// Every agent ever made, its id its index; those that left too.
     pub agents: Vec<Agent>,
     /// Hall of fame, oldest first.
@@ -190,6 +194,7 @@ impl League {
             seed,
             generation: 0,
             settings,
+            player: String::new(),
             agents: Vec::new(),
             hall: Vec::new(),
             pairs: Vec::new(),

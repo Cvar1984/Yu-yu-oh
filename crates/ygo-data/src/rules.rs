@@ -151,6 +151,9 @@ impl Rules {
                 self.hand.opening_size, self.deck.main_min
             ));
         }
+        if self.cards.text_version == TextVersion::Original2002 {
+            return invalid("cards.text_version: there is no original 2002 text yet".into());
+        }
         if self.life.starting_lp == 0 {
             return invalid("life.starting_lp must be above 0".into());
         }

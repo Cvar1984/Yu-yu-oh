@@ -1,9 +1,9 @@
 //! Trap Card scripts, plus the Quick-Play Spell that lives among them.
 
+use crate::helpers::single;
 use ygo_data::{CardId, CardKind};
 use ygo_engine::{
-    CardScript, Effect, Event, Game, InstanceId, Position, Registry, Source, TargetSets, Window,
-    WindowKind,
+    Effect, Event, Game, InstanceId, Position, Registry, Source, TargetSets, Window, WindowKind,
 };
 
 pub const MIRROR_FORCE: CardId = CardId(44095762);
@@ -12,13 +12,6 @@ pub const SOLEMN_JUDGMENT: CardId = CardId(41420027);
 pub const MAGIC_JAMMER: CardId = CardId(77414722);
 pub const SEVEN_TOOLS_OF_THE_BANDIT: CardId = CardId(3819470);
 pub const MYSTICAL_SPACE_TYPHOON: CardId = CardId(5318639);
-
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
 
 /// The monster an opponent just Normal or Flip Summoned face-up with
 /// 1000 or more ATK, if the window holds such a summon.
@@ -30,7 +23,8 @@ fn trap_hole_target(g: &Game, s: Source, w: &Window) -> Option<InstanceId> {
         Event::Summoned {
             player,
             card,
-            position: Position::FaceUpAttack,
+            // Face-up Defense Position under Light of Intervention.
+            position: Position::FaceUpAttack | Position::FaceUpDefense,
         }
         | Event::FlipSummoned { player, card }
             if *player != s.controller && g.on_field(*card) && g.atk(*card) >= 1000 =>

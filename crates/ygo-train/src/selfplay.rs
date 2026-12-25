@@ -11,6 +11,11 @@
 //! discard, a Painful Choice pick) while another move remains. Exodia wins
 //! are too rare for self-play to find otherwise; the rule is used only to
 //! make training games, for the first generations.
+//!
+//! `play_alone` makes games that teach a network to play as it already
+//! does: no search, the network's own move probabilities are the target.
+//! A network that learns another job beside them (building decks) keeps its
+//! playing (`ygo train --keep-playing`, `docs/one-model-plan.md`).
 
 use std::sync::Arc;
 
@@ -18,7 +23,7 @@ use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
 use ygo_ai::encode::encode;
 use ygo_ai::mcts::{MctsPlayer, MctsSettings};
-use ygo_ai::neural::{Judge, NeuralPlayer};
+use ygo_ai::neural::{Judge, NeuralPlayer, pick};
 use ygo_engine::{
     Action, Game, GameRecord, GameResult, GameSetup, InstanceId, Location, PlayerView, RecordError,
     SetupError, Shared, Tag,
@@ -160,6 +165,49 @@ pub fn play(
         record.note(&game, &action);
         game.apply(&action)
             .expect("the search chooses only among legal actions");
+    }
+    record.finish(&game);
+    Ok(SelfPlayGame { record, targets })
+}
+
+/// Plays one game of `judge` alone against itself; the target at each
+/// decision with a choice is its own move probabilities. In the first
+/// `explore_turns` turns a move is drawn from them, after that the likeliest
+/// is played.
+pub fn play_alone(
+    shared: Arc<Shared>,
+    setup: &GameSetup,
+    judge: &Judge,
+    explore_turns: u32,
+) -> Result<SelfPlayGame, SetupError> {
+    let mut rng = ChaCha8Rng::seed_from_u64(setup.seed ^ 0x5E1F);
+    let mut judge = judge.clone();
+    let labels = ["self-play".to_string(), "self-play".to_string()];
+    let mut record = GameRecord::new(&shared.rules, setup, labels);
+    let mut game = Game::new(shared, setup)?;
+    let mut targets = Vec::new();
+    while let Some(view) = PlayerView::new(&game) {
+        let mut chosen = 0;
+        if view.actions().len() > 1 {
+            let (logits, _) = judge.judge(&encode(&view));
+            let top = logits.iter().copied().fold(f32::MIN, f32::max);
+            let shares: Vec<f32> = logits.iter().map(|x| (x - top).exp()).collect();
+            let total: f32 = shares.iter().sum();
+            let temperature = if game.turn() <= explore_turns {
+                1.0
+            } else {
+                0.0
+            };
+            chosen = pick(&logits, temperature, &mut rng);
+            targets.push((
+                record.actions.len(),
+                shares.iter().map(|s| s / total).collect(),
+            ));
+        }
+        let action = view.actions()[chosen].clone();
+        record.note(&game, &action);
+        game.apply(&action)
+            .expect("the network chooses only among legal actions");
     }
     record.finish(&game);
     Ok(SelfPlayGame { record, targets })

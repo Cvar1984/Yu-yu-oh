@@ -7,7 +7,7 @@
 //! numbers: what is done and to whose cards, how much damage, Life Points,
 //! ATK and DEF, when it starts, how long it lasts, which Types and
 //! Attributes it names. The text decides, never the card's name or id, so
-//! a new card needs nothing here (handoff: cards are features).
+//! a new card needs nothing here (cards are features).
 //!
 //! It is a reader of phrases, not of rules: a rough picture the network
 //! learns to use, the same for the same text.

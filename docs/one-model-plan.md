@@ -263,3 +263,63 @@ against slot 3.
 
 Next: joint training from `best.bpk` under the merged rules, until one
 network passes at both jobs.
+
+## Keeping the playing while it learns to pick (2026-12-25)
+
+Joint training from `best.bpk` under the merged rules lost its playing at
+once: a small round on the phone (100 search games, 10 new decks) gated
+42.3% ±3.0 alone, as every generation trained on search games from this
+network has (`docs/generalization-plan.md`). `ygo train --keep-playing`
+takes the games from the best player itself, without search
+(`selfplay::play_alone`), and teaches its own move probabilities, so
+playing stays put while the deck picks are learned. The games also cost
+about a second instead of a minute.
+
+The same small round with it, two generations, `--from` the shipped
+network, against the owner's two decks, `owner_network_40` and five
+mutants of the owner's (`gen-decks --seed 101` and `102`):
+
+| Generation | Playing alone against `best.bpk` (2,016 games) | Decks built from nothing (before) |
+| --- | --- | --- |
+| 1 | 49.4% ±2.2 | 15.2% (0.6%) |
+| 2 | 49.3% ±2.2 | 41.0% (15.7%) |
+
+### The Kaggle run (2026-12-26)
+
+The same with `--build 20 --games 800 --buffer 2 --epochs 2 --patience 6` on
+a T4: 14 generations in 57 minutes, about 3 minutes each, stopped by the
+patience rule. Generation 8 is its best network (`checkpoints/kaggle-2`,
+git-ignored). Decks built from nothing went from 0.5% to 73.4% in its gates.
+
+Playing, `tools/ship_check.py`, seed 82000000, against `best.bpk`: **fails**.
+
+| Test | Result |
+| --- | --- |
+| Alone, overall (12,000 games) | 46.77% ±0.89 |
+| Alone, slot 3 mirror (4,000) | 49.43% ±1.55 |
+| Alone, Exodia mirror (4,000) | 44.10% ±1.54 |
+| With search, both mirrors (400) | 40.75% ±4.82 |
+
+So playing was not fully kept: the gates (2,016 games, ±2.2) called 48.8%
+"the same", and the last four generations gated 45.8% to 47.6%.
+
+Picking, the best of 16 decks by each network (`--seed 930000 --games 50`),
+`best.bpk` playing 4,000 new games (seed 94000000) against the owner's two
+decks and six of `data/bench`:
+
+| Deck | Score |
+| --- | --- |
+| picked by this network | 85.3% ±1.1 |
+| picked by the earlier `builder.bpk` | 82.1% ±1.2 |
+| the run's own best deck (`deck-1.json`) | **87.7% ±1.0** |
+| `owner_network_40` before | 83.4% ±1.2 |
+
+The run's best deck also beats the earlier `owner_network_40` 60.0% ±2.1,
+slot 3 66.8% ±2.1 and Exodia 80.9% ±1.7 (2,000 games each, seed 92000000).
+Shipped (owner, 2026-12-26): this network as `data/networks/builder.bpk`, for
+picking only, and that deck as `data/built/owner_network_40.json`. The
+earlier picker is `checkpoints/builder-1.bpk` (git-ignored).
+
+Next, for one network: the games teach `best.bpk`'s moves but their results
+as the value, which may be what hurts the search (not tested); teach its own
+value too, and gate playing on more games.

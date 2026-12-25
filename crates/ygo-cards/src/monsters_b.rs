@@ -4,6 +4,7 @@
 
 use ygo_data::CardId;
 
+use crate::helpers::{face_up_on_field, single, singles};
 use crate::positions;
 use ygo_engine::{
     CardScript, Effect, EffectCtx, EffectKind, Event, Flow, Game, InstanceId, Location, Phase,
@@ -56,23 +57,11 @@ fn script(effects: Vec<Effect>) -> CardScript {
     }
 }
 
-fn single(effect: Effect) -> CardScript {
-    script(vec![effect])
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
 fn own_monsters_except(g: &Game, s: Source) -> Vec<InstanceId> {
     g.monsters_controlled(s.controller)
         .into_iter()
         .filter(|&m| m != s.card)
         .collect()
-}
-
-fn on_field_face_up(g: &Game, s: Source) -> bool {
-    g.on_field(s.card) && g.instance(s.card).position.is_face_up()
 }
 
 fn position_changed_to(s: Source, w: &Window, position: Position) -> bool {
@@ -90,7 +79,7 @@ fn own_standby(g: &Game, s: Source, w: &Window) -> bool {
         && w.events.contains(&Event::PhaseEntered {
             phase: Phase::Standby,
         })
-        && on_field_face_up(g, s)
+        && face_up_on_field(g, s.card)
 }
 
 fn own_end_phase(g: &Game, s: Source, w: &Window) -> bool {
@@ -99,7 +88,7 @@ fn own_end_phase(g: &Game, s: Source, w: &Window) -> bool {
         && g.turn_player() == s.controller
         && w.events
             .contains(&Event::PhaseEntered { phase: Phase::End })
-        && on_field_face_up(g, s)
+        && face_up_on_field(g, s.card)
 }
 
 fn castle_on_field(g: &Game) -> bool {
@@ -153,7 +142,26 @@ fn thunder_search(g: &mut Game, ctx: &mut EffectCtx) -> Flow {
         then: |g, ctx, picked| {
             g.add_to_hand(picked);
             ctx.targets.push(picked);
-            thunder_search(g, ctx)
+            let more = g
+                .deck(ctx.controller)
+                .iter()
+                .any(|&c| g.stats(c).id == THUNDER_DRAGON);
+            if ctx.targets.len() >= 2 || !more {
+                g.shuffle_deck(ctx.controller);
+                return Flow::Done;
+            }
+            // "Up to 2".
+            Flow::Ask {
+                about: None,
+                options: vec!["Add a second Thunder Dragon", "Stop at one"],
+                then: |g, ctx, option| {
+                    if option == 0 {
+                        return thunder_search(g, ctx);
+                    }
+                    g.shuffle_deck(ctx.controller);
+                    Flow::Done
+                },
+            }
         },
     }
 }
@@ -232,7 +240,7 @@ pub fn register(r: &mut Registry) {
         single(Effect {
             once_per_turn: true,
             timing: |g, s, _| {
-                on_field_face_up(g, s) && !g.monsters_controlled(s.controller).is_empty()
+                face_up_on_field(g, s.card) && !g.monsters_controlled(s.controller).is_empty()
             },
             cost_choices: Some(|g, s| singles(g.monsters_controlled(s.controller))),
             // "half the Tributed monster's ATK on the field": read as it is
@@ -252,7 +260,7 @@ pub fn register(r: &mut Registry) {
         CANNON_SOLDIER,
         single(Effect {
             timing: |g, s, _| {
-                on_field_face_up(g, s) && !g.monsters_controlled(s.controller).is_empty()
+                face_up_on_field(g, s.card) && !g.monsters_controlled(s.controller).is_empty()
             },
             cost_choices: Some(|g, s| singles(g.monsters_controlled(s.controller))),
             cost: Some(|g, ctx| g.tribute(ctx.cost[0])),
@@ -267,7 +275,7 @@ pub fn register(r: &mut Registry) {
         TIME_WIZARD,
         single(Effect {
             once_per_turn: true,
-            timing: |g, s, _| on_field_face_up(g, s),
+            timing: |g, s, _| face_up_on_field(g, s.card),
             ..Effect::ignition(|g, ctx| {
                 if g.coin(ctx.controller) {
                     for m in g.monsters_controlled(ctx.controller.opponent()) {
@@ -294,7 +302,8 @@ pub fn register(r: &mut Registry) {
         single(Effect {
             once_per_turn: true,
             timing: |g, s, _| {
-                on_field_face_up(g, s) && !g.monsters_controlled(s.controller.opponent()).is_empty()
+                face_up_on_field(g, s.card)
+                    && !g.monsters_controlled(s.controller.opponent()).is_empty()
             },
             targets: Some(|g, s| singles(g.monsters_controlled(s.controller.opponent()))),
             ..Effect::ignition(|g, ctx| {
@@ -311,7 +320,7 @@ pub fn register(r: &mut Registry) {
         script(vec![
             Effect {
                 once_per_turn: true,
-                timing: |g, s, _| on_field_face_up(g, s) && g.counter(s.card) == 0,
+                timing: |g, s, _| face_up_on_field(g, s.card) && g.counter(s.card) == 0,
                 ..Effect::ignition(|g, ctx| {
                     let base = g.stats(ctx.source).atk;
                     g.modify_until_end_phase(ctx.source, ctx.source, base, 0);
@@ -332,7 +341,7 @@ pub fn register(r: &mut Registry) {
     r.register(
         THE_LITTLE_SWORDSMAN_OF_AILE,
         single(Effect {
-            timing: |g, s, _| on_field_face_up(g, s) && !own_monsters_except(g, s).is_empty(),
+            timing: |g, s, _| face_up_on_field(g, s.card) && !own_monsters_except(g, s).is_empty(),
             cost_choices: Some(|g, s| singles(own_monsters_except(g, s))),
             cost: Some(|g, ctx| g.tribute(ctx.cost[0])),
             ..Effect::ignition(|g, ctx| {
@@ -521,7 +530,7 @@ pub fn register(r: &mut Registry) {
             // The gains reset as soon as Castle of Dark Illusions is gone.
             Effect {
                 timing: |g, s, _| {
-                    on_field_face_up(g, s) && !castle_on_field(g) && g.counter(s.card) > 0
+                    face_up_on_field(g, s.card) && !castle_on_field(g) && g.counter(s.card) > 0
                 },
                 ..Effect::trigger(true, |g, ctx| {
                     g.set_counter(ctx.source, 0);
@@ -607,7 +616,7 @@ pub fn register(r: &mut Registry) {
         KOTODAMA,
         single(Effect {
             timing: |g, s, w| {
-                on_field_face_up(g, s)
+                face_up_on_field(g, s.card)
                     && w.events.iter().any(|e| match e {
                         Event::Summoned { card, position, .. } if position.is_face_up() => {
                             same_name_elsewhere(g, *card)
@@ -730,13 +739,13 @@ pub fn register(r: &mut Registry) {
                         && g.free_spell_trap_zone(s.controller).is_some()
                         && g.monsters_controlled(s.controller)
                             .iter()
-                            .any(|&m| g.stats(m).id == PETIT_MOTH)
+                            .any(|&m| face_up_petit_moth(g, m))
                 },
                 targets: Some(|g, s| {
                     singles(
                         g.monsters_controlled(s.controller)
                             .into_iter()
-                            .filter(|&m| g.stats(m).id == PETIT_MOTH),
+                            .filter(|&m| face_up_petit_moth(g, m)),
                     )
                 }),
                 ..Effect::ignition(|g, ctx| {
@@ -785,7 +794,7 @@ pub fn register(r: &mut Registry) {
             },
             ..Effect::activate(1, |g, ctx| {
                 let options = harpies_available(g, ctx.controller);
-                if options.is_empty() {
+                if options.is_empty() || !g.can_special_summon(ctx.controller) {
                     return Flow::Done;
                 }
                 Flow::Choose {
@@ -832,17 +841,21 @@ pub fn register(r: &mut Registry) {
             Effect {
                 timing: |g, s, _| {
                     g.on_field(s.card)
-                        && g.equip_target(s.card).is_some_and(|w| g.on_field(w))
-                        && g.can_special_summon(s.controller)
+                        && g.equip_target(s.card).is_some_and(|w| {
+                            g.on_field(w)
+                                && g.instance(w).controller == s.controller
+                                && g.room_after_leaving(s.controller, &[w])
+                        })
                         && g.deck(s.controller)
                             .iter()
                             .any(|&c| g.stats(c).id == WALL_SHADOW)
                 },
+                cost: Some(|g, ctx| {
+                    if let Some(wall) = g.equip_target(ctx.source) {
+                        g.tribute(wall);
+                    }
+                }),
                 ..Effect::ignition(|g, ctx| {
-                    let Some(wall) = g.equip_target(ctx.source) else {
-                        return Flow::Done;
-                    };
-                    g.tribute(wall);
                     let Some(shadow) = g
                         .deck(ctx.controller)
                         .iter()
@@ -897,6 +910,10 @@ fn same_name_elsewhere(g: &Game, card: InstanceId) -> bool {
         .into_iter()
         .flat_map(|p| g.monsters_controlled(p))
         .any(|m| m != card && g.stats(m).id == id && g.instance(m).position.is_face_up())
+}
+
+fn face_up_petit_moth(g: &Game, m: InstanceId) -> bool {
+    g.stats(m).id == PETIT_MOTH && g.instance(m).position.is_face_up()
 }
 
 fn harpies_available(g: &Game, player: ygo_engine::PlayerId) -> Vec<InstanceId> {

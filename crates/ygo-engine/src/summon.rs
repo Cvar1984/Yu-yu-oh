@@ -238,6 +238,7 @@ impl Game {
         inst.position_changed_this_turn = false;
         inst.attacks_this_turn = 0;
         inst.counter = 0;
+        inst.declared = None;
         self.emit(Event::Summoned {
             player,
             card,

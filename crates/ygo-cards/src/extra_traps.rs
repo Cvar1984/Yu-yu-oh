@@ -1,4 +1,4 @@
-//! Traps among the 66 EXTRA cards (handoff update, 2026-11-20).
+//! Traps among the 57 EXTRA cards (2026-11-20).
 
 use ygo_data::{CardId, CardKind};
 use ygo_engine::{
@@ -8,6 +8,7 @@ use ygo_engine::{
 };
 
 use crate::continuous::face_up_monsters;
+use crate::helpers::{all_monsters, hand_without_self, single, singles, subsets};
 use crate::remaining::{opposing_link, other_single_targets, single_monster_target};
 
 pub const BACKUP_SOLDIER: CardId = CardId(36280194);
@@ -34,32 +35,6 @@ pub const ULTIMATE_OFFERING: CardId = CardId(80604092);
 /// Not in the pool: Gryphon Wing can never be activated here.
 pub const HARPIES_FEATHER_DUSTER: CardId = CardId(18144506);
 
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
-fn all_monsters(g: &Game) -> Vec<InstanceId> {
-    PlayerId::BOTH
-        .into_iter()
-        .flat_map(|p| g.monsters_controlled(p))
-        .collect()
-}
-
-fn hand_without(g: &Game, s: Source) -> Vec<InstanceId> {
-    g.hand(s.controller)
-        .iter()
-        .copied()
-        .filter(|&c| c != s.card)
-        .collect()
-}
-
 /// A non-Effect monster: a Normal Monster, or a Fusion or Ritual Monster
 /// whose script has no effects.
 fn non_effect_monster(g: &Game, c: InstanceId) -> bool {
@@ -76,21 +51,6 @@ fn backup_options(g: &Game, player: PlayerId) -> Vec<InstanceId> {
         .copied()
         .filter(|&c| non_effect_monster(g, c) && g.stats(c).atk <= 1500)
         .collect()
-}
-
-/// Every `k`-card subset of `cards`, in order.
-fn subsets(cards: &[InstanceId], k: usize) -> Vec<Vec<InstanceId>> {
-    if k == 0 {
-        return vec![Vec::new()];
-    }
-    let mut out = Vec::new();
-    for (i, &c) in cards.iter().enumerate() {
-        for mut rest in subsets(&cards[i + 1..], k - 1) {
-            rest.insert(0, c);
-            out.push(rest);
-        }
-    }
-    out
 }
 
 fn monsters_in_graveyard(g: &Game, player: PlayerId) -> usize {
@@ -594,9 +554,9 @@ pub fn register(r: &mut Registry) {
         RAIGEKI_BREAK,
         single(Effect {
             timing: |g, s, _| {
-                !hand_without(g, s).is_empty() && !raigeki_break_targets(g, s).is_empty()
+                !hand_without_self(g, s).is_empty() && !raigeki_break_targets(g, s).is_empty()
             },
-            cost_choices: Some(|g, s| singles(hand_without(g, s))),
+            cost_choices: Some(|g, s| singles(hand_without_self(g, s))),
             cost: Some(|g, ctx| g.discard(ctx.cost[0])),
             targets: Some(raigeki_break_targets),
             ..Effect::activate(2, |g, ctx| {

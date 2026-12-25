@@ -109,6 +109,14 @@ fn impossible_rules_are_rejected() {
     assert!(matches!(rules.validate(), Err(DataError::InvalidRules(_))));
 }
 
+#[test]
+fn the_2002_text_is_refused_until_it_exists() {
+    let mut rules = bundle().rules;
+    assert!(rules.validate().is_ok());
+    rules.cards.text_version = TextVersion::Original2002;
+    assert!(matches!(rules.validate(), Err(DataError::InvalidRules(_))));
+}
+
 fn fixture_cards() -> Vec<ygo_data::Card> {
     let file: CardFile =
         serde_json::from_str(&std::fs::read_to_string(fixtures().join("cards.json")).unwrap())

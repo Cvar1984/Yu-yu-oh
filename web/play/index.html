@@ -2,7 +2,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yu-yu-oh Duel Table</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
@@ -143,6 +142,8 @@ button.pile:hover, button.pile[aria-expanded="true"] { border-color: var(--accen
 .chain .link.you { border-color: var(--you); } .chain .link.them { border-color: var(--them); }
 /* A card with moves glows; a card a move can aim at glows red. */
 .card.can, .pile.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+/* One that can be activated now: green. */
+.card.ready, .pile.ready { box-shadow: 0 0 0 3px var(--good), 0 0 14px 3px color-mix(in srgb, var(--good) 60%, transparent); }
 .card.target, .pile.target { box-shadow: 0 0 0 3px var(--them), 0 0 14px 3px color-mix(in srgb, var(--them) 55%, transparent); }
 .card.has-img { padding: 0; border: 0; border-radius: 5px; overflow: hidden; position: relative; aspect-ratio: 59 / 86; height: auto; background: var(--zone); display: block; }
 .card.has-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -239,6 +240,9 @@ footer { color: var(--muted); font-size: 12px; }
 .cftargets { display: flex; gap: 10px; flex-wrap: wrap; }
 .cft { display: grid; justify-items: center; gap: 4px; font-size: 12px; font-weight: 600; max-width: 90px; text-align: center; }
 .cft .mini { width: 64px; }
+.cfpay, .picked { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.picked .cft .mini { width: 36px; }
+#declare-q { width: 100%; padding: 10px 12px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
 .tile .tpic { display: grid; place-items: center; aspect-ratio: 1 / 1.2; }
 .tile .tpic .mini { width: 72%; }
 .cfwhat { font-family: var(--font-display); font-size: 17px; }
@@ -252,9 +256,6 @@ footer { color: var(--muted); font-size: 12px; }
 .choicehead .cwhat { font-family: var(--font-display); font-weight: 700; font-size: 17px; }
 .choicehead .cread summary { cursor: pointer; font-size: 12px; color: var(--accent); }
 .choicehead .cread .dtext { font-size: 13px; white-space: pre-wrap; max-height: 140px; overflow: auto; margin-top: 4px; }
-.choicehead.compact { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; flex: 1 1 320px; }
-.choicehead.compact img, .choicehead.compact .cthumb { width: 44px; }
-.choicehead.compact .cwhat { font-size: 15px; }
 .tiles.wide { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .tile .tline { font-weight: 400; color: var(--muted); font-size: 11px; text-align: left; overflow-wrap: anywhere; }
 .avrow .note { font-size: 12px; }
@@ -423,28 +424,29 @@ const state = {
   autoTimer: null,    // a phase change waiting to be made (Auto-advance)
   view: null,
   selected: null,     // instance id of the card open (its moves and text)
-  aim: null,          // { moves, picked }: a move waiting for its targets
+  aim: null,          // { moves, picked, costs }: a move waiting for its cards
   confirm: null,      // an activation waiting for Activate or Cancel
-  variants: null,     // moves with the same targets but other costs
+  variants: null,     // moves with the same cards in another order
+  declare: "",        // what was typed to find a card name to declare
   images: null,       // { small: Set, full: Set, online: {id: [small, full]} }
   badImages: new Set(), // "size:id" of images that failed to load
   pile: null,         // "you" or "opponent": the Graveyard shown in a panel
   cardText: null,
   seenLog: 0,         // log lines already seen before the last move
+  passedLog: 0,       // the same, counting the passes Auto-advance made
   error: null,
   copyText: null,
 };
 
 function save() {
   try {
-    if (state.game) localStorage.setItem(STORE_KEY, JSON.stringify(state.game));
+    if (state.game) localStorage.setItem(STORE_KEY, JSON.stringify({ ...state.game, build: state.build }));
     else localStorage.removeItem(STORE_KEY);
   } catch (_) { /* storage may be blocked */ }
 }
 function loadSaved() {
   try { return JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (_) { return null; }
 }
-window.claude?.hot?.snapshot?.(() => ({ game: state.game }));
 
 async function fetchText(path) {
   const r = await fetch(path);
@@ -452,13 +454,14 @@ async function fetchText(path) {
   return r.text();
 }
 
-async function boot(data) {
+async function boot() {
   try {
-    const [rules, cards, banlist, tokens, deckIndex] = await Promise.all([
+    const [rules, cards, banlist, tokens, deckIndex, build] = await Promise.all([
       fetchText("data/rules.toml"), fetchText("data/cards.json"), fetchText("data/banlist.json"),
-      fetchText("data/tokens.json"), fetchText("data/decks.json"),
+      fetchText("data/tokens.json"), fetchText("data/decks.json"), fetchText("build.txt"),
       Engine.load(), Sound.loadIndex(),
     ]);
+    state.build = build;
     const files = JSON.parse(deckIndex);
     const decks = await Promise.all(files.map(async (file) => ({ file, text: await fetchText("data/decks/" + file) })));
     // Decks built in the deck builder join the shipped ones.
@@ -470,8 +473,13 @@ async function boot(data) {
       if (r.ok) { const ix = await r.json(); state.images = { small: new Set(ix.small), full: new Set(ix.full), online: ix.online ?? {} }; }
     } catch (_) { state.images = null; }
     state.init = Engine.call(state.initArgs);
-    const resume = data?.game ?? loadSaved();
-    if (resume && resume.choices) {
+    const { build: savedBuild, ...resume } = loadSaved() ?? {};
+    // A saved duel is replayed from its choices: only the build that played
+    // it is sure to play it the same way.
+    if (resume.choices && savedBuild !== state.build) {
+      state.error = "The game was updated, so your saved duel cannot go on. Start a new one.";
+      save();
+    } else if (resume.choices) {
       try { startGame(resume); return; } catch (e) { state.error = "Could not resume the saved game: " + e.message; state.game = null; save(); }
     }
     renderSetup();
@@ -549,7 +557,7 @@ function startGame(game) {
   state.game = { ...game, choices: answer.choices };
   state.selected = null; state.cardText = null; state.copyText = null; state.pile = null;
   state.aim = null; state.variants = null;
-  state.seenLog = 0;
+  state.seenLog = 0; state.passedLog = 0;
   save();
   // The first view: an empty table to animate the opening on.
   state.view = answer.steps?.length ? { ...answer.steps[0].view, log: [] } : answer.view;
@@ -559,26 +567,39 @@ function startGame(game) {
 // When the only moves left are phase changes (no card can do anything),
 // take the next phase: Battle, else End battle, else End turn. A short
 // pause shows where the duel stands; Auto-advance off in Settings stops it.
+// A chance to respond is asked about only when a card of yours answers what
+// just happened (View.asks). Otherwise the cards that can be activated glow
+// green for a moment, longer after a move of the opponent's, and the duel
+// goes on; while a card is open it waits.
 const PHASE_MOVES = ["battle", "end_battle", "end_turn"];
 function autoAdvance() {
   const v = state.view;
   if (!av.auto || !v || v.result !== null || !v.actions.length) return;
-  // A phase step where nothing happened to answer passes by itself.
-  const pass = v.quiet ? v.actions.find((a) => a.kind === "pass") : null;
+  const pass = responding(v) && !v.asks.length ? v.actions.find((a) => a.kind === "pass") : null;
   if (!pass && !v.actions.every((a) => a.card === null && PHASE_MOVES.includes(a.kind))) return;
   const next = pass ?? PHASE_MOVES.map((k) => v.actions.find((a) => a.kind === k)).find(Boolean);
+  const theirs = pass && !v.quiet && ((v.attack && !v.attack.yours)
+    || v.log.slice(Math.max(0, state.passedLog - (v.log_total - v.log.length))).some((l) => l.startsWith("Opponent:")));
   // A move the player makes in the pause replaces this one (play clears it).
   state.autoTimer = setTimeout(() => {
     state.autoTimer = null;
-    if (state.view === v && av.auto) play(next.index);
-  }, av.motion ? 650 : 250);
+    if (state.view !== v || !av.auto) return;
+    if (pass && (state.selected !== null || state.aim || state.confirm || state.variants)) { autoAdvance(); return; }
+    state.passing = !!pass;
+    play(next.index);
+  }, theirs ? RESPOND_MS : av.motion ? 650 : 250);
 }
+const RESPOND_MS = 2500;
+function responding(v) { return !!v.prompt?.startsWith("Respond"); }
 
 function play(index) {
   if (state.busy) return;
   clearTimeout(state.autoTimer); state.autoTimer = null;
   state.confirm = null;
-  state.seenLog = state.view.log_total;
+  // What the opponent did stays marked as new until you move yourself.
+  if (!state.passing) state.seenLog = state.view.log_total;
+  state.passing = false;
+  state.passedLog = state.view.log_total;
   let answer;
   try {
     answer = Engine.call({ cmd: "play", index });
@@ -644,27 +665,42 @@ function lie(c) {
 function inPile(side, inst) { return side.graveyard.concat(side.banished).some((c) => c.instance === inst); }
 
 function movesOf(inst) { return state.view.actions.filter((a) => a.card === inst && a.kind !== "answer"); }
-function barMoves() { return state.view.actions.filter((a) => a.card === null && a.kind !== "answer"); }
+function canActivate(inst) { return state.view.actions.some((a) => a.card === inst && a.kind === "activate"); }
+function barMoves() { return state.view.actions.filter((a) => a.card === null && a.kind !== "answer" && a.kind !== "declare"); }
 function answers() { return state.view.actions.filter((a) => a.kind === "answer"); }
 
-// While aiming: the moves still possible, and the targets picked so far.
+// Aiming picks a move's cards one tap at a time: first its targets, then
+// the cards that pay for it (Tributes, a discard), when there is a choice.
+// While aiming: the moves still possible, and the cards that can be picked
+// next.
+function startAim(moves) {
+  state.confirm = null; state.variants = null;
+  state.aim = { moves, picked: [], costs: !moves.some((a) => a.targets.length) };
+  renderGame();
+}
+function aimCards(a) { return state.aim.costs ? a.costs : a.targets; }
 function aimMoves() {
   const aim = state.aim;
-  return aim ? aim.moves.filter((a) => aim.picked.every((p) => a.targets.includes(p))) : [];
+  return aim ? aim.moves.filter((a) => aim.picked.every((p) => aimCards(a).includes(p))) : [];
 }
 function aimTargets() {
   const picked = state.aim?.picked ?? [];
-  return [...new Set(aimMoves().flatMap((a) => a.targets).filter((t) => !picked.includes(t)))];
+  return [...new Set(aimMoves().flatMap((a) => aimCards(a)).filter((t) => !picked.includes(t)))];
 }
+// The moves whose cards are exactly the picked ones ("up to 5": more may
+// still be added).
+function aimDone() { return aimMoves().filter((a) => aimCards(a).length === state.aim.picked.length); }
 
 // The items of a card's move menu, in the engine's order. Moves of one
 // kind and effect that differ only by target become one item that starts
 // aiming.
-function menuItems(inst) {
+function menuItems(inst) { return itemsOf(movesOf(inst)); }
+function itemsOf(moves) {
   const items = [], groups = new Map();
-  for (const a of movesOf(inst)) {
-    if (!a.targets.length) { items.push({ label: a.text, move: a }); continue; }
-    const key = a.kind + ":" + (a.effect ?? "");
+  for (const a of moves) {
+    if (!a.targets.length && !a.costs.length) { items.push({ label: a.text, move: a }); continue; }
+    // Summons that differ in more than their Tributes (a position) stay apart.
+    const key = [a.card, a.kind, a.effect ?? "", a.kind === "activate" || a.kind === "attack" ? "" : a.text.split(", tributing ")[0]].join(":");
     if (!groups.has(key)) { const g = { moves: [] }; groups.set(key, g); items.push(g); }
     groups.get(key).moves.push(a);
   }
@@ -672,11 +708,20 @@ function menuItems(inst) {
   for (const it of items) { const k = (it.move ?? it.moves[0]).kind; count[k] = (count[k] ?? 0) + 1; }
   return items.map((it) => {
     if (!it.moves) return { ...it, ...moveLook(it.move, count[it.move.kind] > 1) };
-    // An attack always shows its target(s) first; so does any other move
-    // with a choice of targets.
-    if (it.moves.length === 1 && it.moves[0].kind !== "attack") return { label: it.moves[0].text, move: it.moves[0], ...moveLook(it.moves[0], count[it.moves[0].kind] > 1) };
-    const what = it.moves[0].kind === "attack" ? "Attack" : "Activate";
-    return { label: what + ": choose the target", aim: it.moves, ...moveLook(it.moves[0], false) };
+    // An attack always shows its target(s) first, and a Tribute Summon its
+    // Tributes; any other move only when there is a choice.
+    const first = it.moves[0], many = count[first.kind] > 1;
+    if (it.moves.length === 1 && first.kind === "activate") return { label: first.text, move: first, ...moveLook(first, many) };
+    if (first.kind === "activate" || first.kind === "attack") {
+      const what = first.kind === "attack" ? "Attack" : "Activate";
+      const look = moveLook(first, false);
+      if (many && first.kind === "activate") look.cap = `Effect ${first.effect + 1}`;
+      return { label: `${what}: ${first.targets.length ? "choose the target" : "choose what to pay with"}`, aim: it.moves, ...look };
+    }
+    const base = first.text.split(", tributing ")[0];
+    const look = moveLook(first, false);
+    if (many) look.cap = base;
+    return { label: base + ": choose the Tributes", aim: it.moves, ...look };
   });
 }
 
@@ -724,14 +769,36 @@ function tapCard(inst) {
 
 function pickTarget(inst) {
   state.aim.picked.push(inst);
-  const left = aimMoves();
-  const done = left.filter((a) => a.targets.length === state.aim.picked.length);
-  if (left.length === 1 && done.length === 1) { go(done[0]); return; }
-  if (done.length && done.length === left.length) {
-    // Same targets, other costs: let the menu name them.
-    state.aim = null; state.variants = done; renderGame(); return;
+  const left = aimMoves(), done = aimDone();
+  if (done.length && done.length === left.length) finishAim();
+  else renderGame();
+}
+// The picked cards are the ones wanted: next the cost, if there is a
+// choice of it, else the move.
+function finishAim() {
+  const done = aimDone();
+  if (done.length === 1) { go(done[0]); return; }
+  if (!state.aim.costs && done.some((a) => a.costs.length)) {
+    state.aim = { moves: done, picked: [], costs: true }; renderGame(); return;
   }
-  renderGame();
+  // The same cards in another order: let the menu name them.
+  state.aim = null; state.variants = done; renderGame();
+}
+
+// Where a card on the table is, as the players say it.
+function whereIs(inst) {
+  const v = state.view;
+  if (v.hand.some((c) => c.instance === inst)) return "your hand";
+  for (const [side, who] of [[v.you, "your"], [v.opponent, "opponent's"]]) {
+    const m = side.monsters.findIndex((c) => c?.instance === inst);
+    if (m >= 0) return `${who} Monster Zone ${m + 1}`;
+    const st = side.spells.findIndex((c) => c?.instance === inst);
+    if (st >= 0) return `${who} Spell & Trap Zone ${st + 1}`;
+    if (side.field?.instance === inst) return `${who} Field Zone`;
+    if (side.graveyard.some((c) => c.instance === inst)) return `${who} Graveyard`;
+    if (side.banished.some((c) => c.instance === inst)) return `${who} banished cards`;
+  }
+  return null;
 }
 
 function select(inst) {
@@ -790,7 +857,7 @@ function cardHtml(c, opts = {}) {
   const attacking = atk?.attacker === c.instance, attacked = atk?.target === c.instance;
   const onChain = state.view.chain.some((l) => l.instance === c.instance);
   const cls = ["card", faceDown ? "sleeve" : "k-" + c.kind, "pos-" + c.position, img ? "has-img" : "", opts.hand ? "" : "onfield",
-    opts.monster ? "monster" : "", can ? "can" : "", sel ? "sel" : "", target ? "target" : "",
+    opts.monster ? "monster" : "", can ? "can" : "", can && canActivate(c.instance) ? "ready" : "", sel ? "sel" : "", target ? "target" : "",
     attacking ? "attacking" : "", attacked ? "attacked" : "", onChain ? "onchain" : ""].join(" ");
   const name = c.name ?? (opts.monster ? "Face-down monster" : "Set card");
   const pos = opts.hand ? "" : c.position === "attack" ? "ATK" : c.position === "defense" ? "DEF" : c.position === "set" ? "SET" : "";
@@ -820,7 +887,7 @@ function slotHtml(label, kind) { return `<div class="zone z-${kind}" aria-label=
 function graveyardHtml(side, key) {
   const top = side.graveyard[side.graveyard.length - 1];
   const all = side.graveyard.concat(side.banished);
-  const glow = all.some((c) => movesOf(c.instance).length && !state.aim) ? " can" : all.some((c) => aimTargets().includes(c.instance)) ? " target" : "";
+  const glow = all.some((c) => movesOf(c.instance).length && !state.aim) ? " can" + (all.some((c) => canActivate(c.instance)) ? " ready" : "") : all.some((c) => aimTargets().includes(c.instance)) ? " target" : "";
   const banished = side.banished.length ? `<span class="lfull"> · ${side.banished.length} banished</span>` : "";
   return `<button class="pile${glow}" data-pile="${key}" aria-expanded="${state.pile === key}" title="Show the Graveyard">
     <span>${lbl("Graveyard", "GY")}${banished}</span><span class="count">${side.graveyard.length}</span>
@@ -876,27 +943,47 @@ function pilePanelHtml() {
 // and questions: one small dialog.
 // What an effect asks: its card, whose effect it is, what to pick and from
 // where, its targets, and its text to read.
-function choiceHead(compact = false) {
+function choiceHead() {
   const c = state.view.choice;
   if (!c) return "";
   const img = imageFor({ id: c.id }, "small");
   const qs = answers();
   const what = qs.length ? (qs.every((a) => a.text.includes("Position")) ? "choose a position" : "choose an option")
+    : state.view.actions.some((a) => a.kind === "declare") ? "declare a card name"
     : `choose a card${c.from ? " from " + c.from : ""}`;
   const on = c.targets.length ? ` · on ${c.targets.join(", ")}` : "";
   const body = c.text ? c.text.split("\n\n").slice(1).join("\n\n") : "";
-  return `<div class="choicehead${compact ? " compact" : ""}">
+  return `<div class="choicehead">
     ${img ? `<img src="${img}" data-key="${esc(imgKey(img))}" alt="" referrerpolicy="no-referrer">` : `<span class="cthumb k-${esc(c.kind ?? "effect")}"></span>`}
     <div class="ctext"><div class="cwho">${c.yours ? "" : "Your opponent's "}<b>${esc(c.name)}</b>${c.yours ? "'s effect" : " effect"}${esc(on)}</div>
       <div class="cwhat">${esc(what.charAt(0).toUpperCase() + what.slice(1))}</div>
       ${body ? `<details class="cread"><summary>Read the card</summary><div class="dtext">${esc(body)}</div></details>` : ""}</div></div>`;
 }
 
-function dialogHtml() {
-  const tile = (c, attrs, line = null) => {
+function triggerItems() { return itemsOf(state.view.actions.filter((a) => a.kind === "activate")); }
+
+// The names to declare that hold what was typed; before typing, the cards
+// seen in this duel. At most 60 at once: typing narrows them.
+function declareHtml() {
+  const all = state.view.actions.filter((a) => a.kind === "declare");
+  const q = state.declare.trim().toLowerCase();
+  const seen = new Set(tableCards().map((c) => c.id).filter(Boolean));
+  const name = (a) => a.subject.name.toLowerCase();
+  const rank = (a) => (q ? (name(a).startsWith(q) ? 0 : 1) : seen.has(a.subject.id) ? 0 : 1);
+  const found = all.filter((a) => name(a).includes(q)).sort((a, b) => rank(a) - rank(b) || name(a).localeCompare(name(b)));
+  const shown = found.slice(0, 60);
+  return `<div class="tiles">${shown.map((a) => tile(a.subject, `data-move="${a.index}"`)).join("")}</div>
+    ${found.length > shown.length ? `<p class="sub">${found.length - shown.length} more: type part of the name.</p>` : ""}
+    ${found.length ? "" : `<p class="sub">No card has that name.</p>`}`;
+}
+
+// A card to pick in a dialog: its picture, its name and where it is.
+function tile(c, attrs, line = null) {
     const name = c?.name ?? (MONSTER_KINDS.includes(c?.kind) || c?.position === "set" ? "Face-down card" : "A card you cannot see");
     return `<button class="tile" ${attrs} title="${esc(line ?? name)}" aria-label="${esc(name + (line ? ", " + line : ""))}"><span class="tpic">${mini(c, lie(c))}</span><span>${esc(name)}</span>${line ? `<span class="tline">${esc(line)}</span>` : ""}</button>`;
-  };
+}
+
+function dialogHtml() {
   // An activation about to be made: its card and targets; Activate or Cancel.
   if (state.confirm) {
     const a = state.confirm, c = a.subject ?? cardInfo(a.card);
@@ -908,7 +995,7 @@ function dialogHtml() {
         ${ts.length ? `<span class="cfarrow" aria-hidden="true">➜</span><span class="cftargets">${ts.map((t) => `<span class="cft">${mini(t, lie(t))}<span>${esc(t?.name ?? "Face-down")}</span></span>`).join("")}</span>` : ""}
       </div>
       <div class="cfwhat">Activate <b>${esc(c?.name ?? "this card")}</b>${ts.length ? "" : "?"}</div>
-      ${/\b(paying|discarding|tributing|sending|banishing)\b/i.test(a.text) ? `<div class="sub">${esc(a.text)}</div>` : ""}
+      ${a.costs.length ? `<div class="cfpay"><span class="sub">Paying with</span><span class="cftargets">${a.costs.map((t) => { const k = cardInfo(t) ?? locate(t)?.card; return `<span class="cft">${mini(k, lie(k))}<span>${esc(k?.name ?? "Face-down")}</span></span>`; }).join("")}</span></div>` : ""}
       <div class="actions-row"><button class="btn primary" data-confirm="${a.index}">Activate</button><button class="btn" id="cancel-confirm">Cancel</button></div></div>`;
   }
   const qs = answers();
@@ -922,35 +1009,51 @@ function dialogHtml() {
         : `<div class="opts">${qs.map((a) => `<button class="btn" data-move="${a.index}">${esc(a.text)}</button>`).join("")}</div>`}</div>`;
   }
   if (state.aim) {
-    // The targets as cards (and the opponent's Life Points for a direct
+    // The cards to pick (and the opponent's Life Points for a direct
     // attack), with the card that aims at them.
+    const { moves, picked, costs } = state.aim, first = moves[0];
     const ts = aimTargets();
-    const src = cardInfo(state.aim.moves[0].card);
-    const attack = state.aim.moves[0].kind === "attack";
-    const direct = attack && !state.aim.picked.length ? movesOf(state.aim.moves[0].card).find((a) => a.kind === "attack" && !a.targets.length) : null;
-    return `<div class="dialog aimbox" role="dialog" aria-label="Choose a target"><div class="dhead">${mini(src, attack ? "attack" : "up")}<span>${attack ? "Attack which monster?" : "Choose a target"}</span></div>
-      <div class="tiles">${ts.map((t) => tile(cardInfo(t) ?? locate(t)?.card, `data-target="${t}"`)).join("")}
+    const src = first.subject ?? cardInfo(first.card);
+    const attack = first.kind === "attack";
+    const direct = attack && !picked.length ? movesOf(first.card).find((a) => a.kind === "attack" && !a.targets.length) : null;
+    const what = attack ? "Attack which monster?"
+      : costs ? (first.kind === "activate" ? "Choose what to pay with" : "Choose what to Tribute")
+      : picked.length ? "Choose the next target" : "Choose a target";
+    const cards = picked.map((t) => cardInfo(t) ?? locate(t)?.card);
+    return `<div class="dialog aimbox" role="dialog" aria-label="${what}"><div class="dhead">${mini(src, attack ? "attack" : "up")}<span>${what}</span></div>
+      ${cards.length ? `<div class="picked"><span class="sub">Chosen:</span>${cards.map((c) => `<span class="cft">${mini(c, lie(c))}<span>${esc(c?.name ?? "Face-down")}</span></span>`).join("")}</div>` : ""}
+      <div class="tiles">${ts.map((t) => tile(cardInfo(t) ?? locate(t)?.card, `data-target="${t}"`, whereIs(t))).join("")}
         ${direct ? `<button class="tile" data-move="${direct.index}" title="${esc(direct.text)}">${mini(null, "direct")}<span>Direct attack</span></button>` : ""}</div>
-      <div class="actions-row"><button class="btn" id="cancel-aim">Cancel</button></div></div>`;
+      <div class="actions-row">${picked.length && aimDone().length ? `<button class="btn primary" id="aim-done">Done (${picked.length} chosen)</button>` : ""}<button class="btn" id="cancel-aim">Cancel</button></div></div>`;
   }
-  // Triggered effects to put on the chain, in order: each with its card
-  // and what it does, wherever the card is (often a Graveyard).
+  // Triggered effects to put on the chain, in order: each with its card,
+  // wherever that is (often a Graveyard). One with targets asks for them
+  // next, by their pictures.
   if (state.view.triggers) {
-    const acts = state.view.actions.filter((a) => a.kind === "activate");
+    const items = triggerItems();
     const pass = state.view.actions.find((a) => a.kind === "pass");
-    return `<div class="dialog" role="dialog" aria-label="Triggered effects"><div class="dhead">${acts.length > 1 ? "Effects were triggered: which goes on the chain first?" : "An effect was triggered: activate it?"}</div>
-      <div class="tiles wide">${acts.map((a) => tile(a.subject, `data-move="${a.index}"`, a.text)).join("")}</div>
-      ${pass ? `<div class="actions-row"><button class="btn" data-move="${pass.index}">${acts.length > 1 ? "Activate none" : "Don't activate"}</button></div>` : ""}</div>`;
+    return `<div class="dialog" role="dialog" aria-label="Triggered effects"><div class="dhead">${items.length > 1 ? "Effects were triggered: which goes on the chain first?" : "An effect was triggered: activate it?"}</div>
+      <div class="tiles wide">${items.map((it, i) => it.move ? tile(it.move.subject, `data-move="${it.move.index}"`, it.label)
+        : tile(it.aim[0].subject, `data-trigger="${i}"`, it.label)).join("")}</div>
+      ${pass ? `<div class="actions-row"><button class="btn" data-move="${pass.index}">${items.length > 1 ? "Activate none" : "Don't activate"}</button></div>` : ""}</div>`;
   }
-  const picks = state.view.actions.filter((a) => a.kind === "choose" && a.card !== null && !cardOnTable(a.card));
+  // Declaring a card's name: any card of the game, found by typing.
+  if (state.view.actions.some((a) => a.kind === "declare")) {
+    return `<div class="dialog" role="dialog" aria-label="Declare a card name">${choiceHead()}
+      <input type="search" id="declare-q" placeholder="Type a card name" aria-label="Card name" autocomplete="off" value="${esc(state.declare)}">
+      <div id="declare-list">${declareHtml()}</div></div>`;
+  }
+  // Cards to choose, wherever they are: on the table they glow too.
+  const picks = state.view.actions.filter((a) => a.kind === "choose" && a.card !== null);
   if (picks.length) {
+    const mixed = !state.view.choice?.from;
     return `<div class="dialog" role="dialog" aria-label="Choose a card">${choiceHead() || `<div class="dhead">${esc(state.view.prompt ?? "Choose a card")}</div>`}
-      <div class="tiles">${picks.map((a) => tile(a.subject, `data-move="${a.index}"`)).join("")}</div></div>`;
+      <div class="tiles">${picks.map((a) => tile(a.subject ?? locate(a.card)?.card, `data-move="${a.index}"`, a.place === "the field" ? whereIs(a.card) : mixed ? a.place : null)).join("")}</div></div>`;
   }
-  // A chance to respond: what is being answered, and every card that can
-  // answer it, each to activate or not.
+  // A card of yours answers what just happened: what that is, and every card
+  // that can be activated now.
   const v = state.view;
-  if (v.prompt?.startsWith("Respond") && state.selected === null) {
+  if (responding(v) && v.asks.length && state.selected === null) {
     const cards = [...new Set(v.actions.filter((a) => a.kind === "activate").map((a) => a.card))];
     const pass = v.actions.find((a) => a.kind === "pass");
     if (!cards.length) return "";
@@ -1047,7 +1150,7 @@ function renderGame() {
   if (v.prompt && v.prompt.startsWith("Respond")) {
     // Name what is being answered and the cards that can answer it.
     const usable = [...new Set(v.actions.filter((a) => a.kind === "activate").map((a) => a.subject?.name).filter(Boolean))];
-    const can = usable.length ? `you can activate ${usable.slice(0, 3).join(", ")}${usable.length > 3 ? "…" : ""}, or pass` : "respond, or pass";
+    const can = usable.length ? `you can activate ${usable.slice(0, 3).join(", ")}${usable.length > 3 ? "…" : ""} (tap a green card), or pass` : "respond, or pass";
     const last = v.chain[v.chain.length - 1];
     if (last && !last.yours) ask = `Your opponent activated ${last.name}: ${can}`;
     else if (v.attack && !v.attack.yours) ask = `Your opponent's ${nameOf(v.attack.attacker)} attacks ${v.attack.target !== null ? "your " + nameOf(v.attack.target) : "you directly"}: ${can}`;
@@ -1056,7 +1159,6 @@ function renderGame() {
   const aimName = state.aim ? (cardInfo(state.aim.moves[0].card)?.name ?? "the card") : "";
   const say = over ? `<span class="result">${esc(v.result)}</span>`
     : state.aim ? `<span class="prompt">Choose a target for ${esc(aimName)}</span>`
-    : v.choice && !answers().length ? choiceHead(true)
     : `<span class="prompt">${esc(ask)}</span>`;
   const bar = over ? "" : barMoves().map((a) => `<button class="btn${a.kind === "battle" ? " primary" : ""}" data-move="${a.index}">${BAR_LABEL[a.kind] ?? esc(a.text)}</button>`).join("")
     + (state.aim ? `<button class="btn" id="cancel-aim">Cancel</button>` : "");
@@ -1087,11 +1189,11 @@ function renderGame() {
 
   const items = state.selected !== null ? menuItems(state.selected) : [];
   main.querySelectorAll("[data-respond]").forEach((b) => b.addEventListener("click", () => {
-    // One move: aim it or confirm it; several: open the card's moves.
-    const inst = Number(b.dataset.respond), moves = movesOf(inst);
-    if (moves.length === 1 && moves[0].targets.length) { state.selected = inst; state.aim = { moves, picked: [] }; renderGame(); }
-    else if (moves.length === 1) go(moves[0]);
-    else select(inst);
+    // One effect: aim it or confirm it; several: open the card's moves.
+    const inst = Number(b.dataset.respond), items = menuItems(inst);
+    if (items.length > 1) select(inst);
+    else if (items[0].aim || items[0].move.targets.length) { state.selected = inst; startAim(items[0].aim ?? [items[0].move]); }
+    else go(items[0].move);
   }));
   main.querySelectorAll("[data-confirm]").forEach((b) => b.addEventListener("click", () => {
     state.confirm = null; state.selected = null; state.cardText = null; play(Number(b.dataset.confirm));
@@ -1103,8 +1205,16 @@ function renderGame() {
     state.selected = null; state.aim = null; state.variants = null; state.cardText = null; play(Number(b.dataset.move));
   }));
   main.querySelectorAll("[data-aim]").forEach((b) => b.addEventListener("click", () => {
-    state.aim = { moves: items[Number(b.dataset.aim)].aim, picked: [] }; renderGame();
+    startAim(items[Number(b.dataset.aim)].aim);
   }));
+  main.querySelectorAll("[data-trigger]").forEach((b) => b.addEventListener("click", () => startAim(triggerItems()[Number(b.dataset.trigger)].aim)));
+  document.getElementById("aim-done")?.addEventListener("click", finishAim);
+  const q = document.getElementById("declare-q");
+  if (q) {
+    const list = document.getElementById("declare-list");
+    const wire = () => list.querySelectorAll("[data-move]").forEach((b) => b.addEventListener("click", () => play(Number(b.dataset.move))));
+    q.addEventListener("input", () => { state.declare = q.value; list.innerHTML = declareHtml(); wire(); });
+  } else state.declare = "";
   main.querySelectorAll("[data-target]").forEach((b) => b.addEventListener("click", () => pickTarget(Number(b.dataset.target))));
   main.querySelectorAll("[data-inst]").forEach((b) => b.addEventListener("click", () => tapCard(Number(b.dataset.inst))));
   document.getElementById("close-menu")?.addEventListener("click", () => { state.variants = null; select(state.selected); });
@@ -1381,7 +1491,7 @@ function avHtml() {
         <input type="range" min="0" max="1" step="0.05" value="${av.sfxVol}" data-vol="sfxVol" aria-label="Effects volume"></div>
       <div class="avrow"><button type="button" class="btn" data-av="motion" ${pressed("motion")}>Animations ${av.motion ? "on" : "off"}</button></div>
       <div class="avrow"><button type="button" class="btn" data-av="auto" ${pressed("auto")}>Auto-advance ${av.auto ? "on" : "off"}</button>
-        <span class="note">Goes to the next phase when you have nothing else to do, and passes phase steps where nothing happened to answer.</span></div>
+        <span class="note">Goes to the next phase when you have nothing else to do. You are asked only when a card answers what just happened (Mirror Force and an attack); a card you could use at any time glows green for a moment: tap it to stop the clock.</span></div>
       <p class="note">Original sounds and music made in your browser. Files in this project's audio/ folder replace them by name.</p>
     </div></details>`;
 }
@@ -2140,5 +2250,5 @@ document.addEventListener("keydown", (ev) => {
 addEventListener("resize", () => { if (state.view) placeMenu(); });
 
 drawAv();
-window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+boot();
 </script>

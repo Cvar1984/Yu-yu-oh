@@ -183,6 +183,10 @@ impl CardPool {
         &self.cards[index.0 as usize]
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = &CardStats> {
+        self.cards.iter()
+    }
+
     pub fn len(&self) -> usize {
         self.cards.len()
     }

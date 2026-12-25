@@ -252,7 +252,8 @@ fn thunder_dragon_discards_itself_to_add_two_more() {
     let hand = g.player(P0).hand.len();
     activate(&mut g, THUNDER_DRAGON);
     assert_eq!(g.instance(td).location, Location::Graveyard);
-    for _ in 0..2 {
+    // The first, "a second?" (yes), the second.
+    for _ in 0..3 {
         assert!(decision_is(&g, P0, DecisionKind::Choose));
         let a = g.legal_actions()[0].clone();
         play(&mut g, a);

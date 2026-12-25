@@ -1,5 +1,5 @@
 //! The milestone M0 gate, pinned as tests: the committed data bundle loads
-//! and the sample decks check out as the handoff describes.
+//! and the sample decks check out.
 
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,7 @@ fn deck(name: &str) -> Deck {
 }
 
 #[test]
-fn all_536_cards_load_with_the_handoff_counts() {
+fn all_536_cards_load_with_the_expected_counts() {
     let b = bundle();
     assert_eq!(b.cards.len(), 536);
     assert_eq!(

@@ -4,10 +4,11 @@
 use ygo_data::{CardId, CardKind};
 use ygo_engine::{
     BattleStep, CardScript, Effect, EffectCtx, Event, Flow, Game, InstanceId, Location, Phase,
-    PlayerId, Position, Registry, Source, StatMod, Tag, TargetSets, Window, WindowKind,
+    PlayerId, Position, Registry, Source, StatMod, Tag, Window, WindowKind,
 };
 
-use crate::positions::{FACE_UP, face_up as face_up_position};
+use crate::helpers::{all_monsters, face_up_on_field, remembered, single, singles};
+use crate::positions::{FACE_UP, face_up};
 use crate::ritual::{absorb_one, absorbed_instead, absorbed_stats};
 
 pub const BITE_SHOES: CardId = CardId(50122883);
@@ -32,28 +33,6 @@ pub const MAD_SWORD_BEAST: CardId = CardId(79870141);
 pub const PARASITE_PARACIDE: CardId = CardId(27911549);
 pub const THE_FIEND_MEGACYBER: CardId = CardId(66362965);
 
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
-fn face_up(g: &Game, card: InstanceId) -> bool {
-    g.on_field(card) && g.instance(card).position.is_face_up()
-}
-
-fn all_monsters(g: &Game) -> Vec<InstanceId> {
-    PlayerId::BOTH
-        .into_iter()
-        .flat_map(|p| g.monsters_controlled(p))
-        .collect()
-}
-
 /// An Effect Monster: an Effect, Flip or Toon monster, or a Fusion or
 /// Ritual Monster whose script has effects.
 pub(crate) fn is_effect_monster(g: &Game, c: InstanceId) -> bool {
@@ -69,7 +48,7 @@ fn dragons_for_buster_blader(g: &Game, s: Source) -> i32 {
     let on_field = g
         .monsters_controlled(opponent)
         .into_iter()
-        .filter(|&m| face_up(g, m) && g.race(m) == "Dragon")
+        .filter(|&m| face_up_on_field(g, m) && g.race(m) == "Dragon")
         .count();
     let in_graveyard = g
         .graveyard(opponent)
@@ -77,14 +56,6 @@ fn dragons_for_buster_blader(g: &Game, s: Source) -> i32 {
         .filter(|&&c| g.stats(c).is_monster() && g.race(c) == "Dragon")
         .count();
     (on_field + in_graveyard) as i32
-}
-
-/// The monster a card's `counter` remembers (stored as id + 1).
-fn remembered(g: &Game, card: InstanceId) -> Option<InstanceId> {
-    match g.counter(card) {
-        0 => None,
-        n => Some(InstanceId(n - 1)),
-    }
 }
 
 /// Gearfried: the Equip Cards just equipped to it, among `events`.
@@ -170,7 +141,7 @@ fn excavate(g: &mut Game, player: PlayerId, n: usize) {
 fn vampire_baby_summon(g: &mut Game, ctx: &mut EffectCtx, option: usize) -> Flow {
     let target = ctx.targets[0];
     if g.instance(target).location == Location::Graveyard {
-        g.special_summon(target, ctx.controller, face_up_position(option));
+        g.special_summon(target, ctx.controller, face_up(option));
     }
     Flow::Done
 }
@@ -286,7 +257,8 @@ pub fn register(r: &mut Registry) {
             let mut counts = [0usize; 2];
             for m in all_monsters(g) {
                 let owner = g.instance(m).owner;
-                if !g.stats(m).is_extra_deck() {
+                // Fusion Monsters and Tokens do not go to the Main Deck.
+                if !g.stats(m).is_extra_deck() && !g.stats(m).token {
                     counts[owner.index()] += 1;
                 }
                 g.return_to_deck(m);
@@ -312,7 +284,7 @@ pub fn register(r: &mut Registry) {
                 Effect {
                     timing: |g, s, w| {
                         battle_phase_ends(g, w)
-                            && face_up(g, s.card)
+                            && face_up_on_field(g, s.card)
                             && !destroyed_by(g, s).is_empty()
                     },
                     ..Effect::trigger(true, |g, ctx| {
@@ -321,7 +293,7 @@ pub fn register(r: &mut Registry) {
                             controller: ctx.controller,
                         };
                         for m in destroyed_by(g, s) {
-                            if !face_up(g, ctx.source)
+                            if !face_up_on_field(g, ctx.source)
                                 || !g.absorb_as_equip(m, ctx.controller, ctx.source)
                             {
                                 break;
@@ -380,7 +352,7 @@ pub fn register(r: &mut Registry) {
         single(Effect {
             timing: |g, s, w| {
                 battle_phase_ends(g, w)
-                    && face_up(g, s.card)
+                    && face_up_on_field(g, s.card)
                     && g.can_special_summon(s.controller)
                     && destroyed_by(g, s).iter().any(|&c| g.special_summonable(c))
             },
@@ -406,7 +378,7 @@ pub fn register(r: &mut Registry) {
         single(Effect::flip(|g, _ctx| {
             let options: Vec<_> = all_monsters(g)
                 .into_iter()
-                .filter(|&m| face_up(g, m))
+                .filter(|&m| face_up_on_field(g, m))
                 .collect();
             if options.is_empty() {
                 return Flow::Done;
@@ -503,8 +475,9 @@ pub fn register(r: &mut Registry) {
         single(Effect {
             timing: |g, s, w| {
                 w.events.iter().any(|e| {
-                    matches!(e, Event::BattleDamageDealt { attacker, damaged, .. }
-                        if *attacker == s.card && *damaged != s.controller)
+                    matches!(e, Event::BattleDamageDealt { attacker, target, damaged, .. }
+                        if (*attacker == s.card || *target == Some(s.card))
+                            && *damaged != s.controller)
                 }) && g
                     .deck(s.controller)
                     .iter()
@@ -530,7 +503,7 @@ pub fn register(r: &mut Registry) {
         FOUR_STARRED_LADYBUG_OF_DOOM,
         single(Effect::flip(|g, ctx| {
             for m in g.monsters_controlled(ctx.controller.opponent()) {
-                if face_up(g, m) && g.stats(m).level == 4 {
+                if face_up_on_field(g, m) && g.stats(m).level == 4 {
                     g.destroy(m, ctx.source);
                 }
             }
@@ -579,7 +552,7 @@ pub fn register(r: &mut Registry) {
                     targets: Some(|g, s| singles(g.monsters_controlled(s.controller.opponent()))),
                     ..Effect::trigger(true, |g, ctx| {
                         let target = ctx.targets[0];
-                        if face_up(g, ctx.source) && g.on_field(target) {
+                        if face_up_on_field(g, ctx.source) && g.on_field(target) {
                             g.set_counter(ctx.source, target.0.wrapping_add(1));
                         }
                         Flow::Done
@@ -602,6 +575,7 @@ pub fn register(r: &mut Registry) {
             tags: Vec::new(),
             effects: vec![
                 Effect {
+                    while_face_down: true,
                     timing: |g, s, w| {
                         w.kind == WindowKind::AttackDeclared
                             && g.instance(s.card).position == Position::FaceDownDefense

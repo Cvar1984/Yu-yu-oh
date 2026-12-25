@@ -221,6 +221,9 @@ impl PlaySession {
             ),
             _ => format!("{kind} · {}", c.race),
         };
-        Some(format!("{}\n{line}\n\n{}", c.name, c.text))
+        let declared = self.game.declared(id).map_or(String::new(), |name| {
+            format!("\n\nDeclared: {}", self.game.shared().pool.get(name).name)
+        });
+        Some(format!("{}\n{line}\n\n{}{declared}", c.name, c.text))
     }
 }

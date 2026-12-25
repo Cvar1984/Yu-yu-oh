@@ -99,8 +99,28 @@ pub struct Found<'a> {
 }
 
 impl Observation {
-    /// Finds instance `id` in what the viewer can see.
+    /// Finds instance `id` in what the viewer can see. A card hidden where
+    /// it is but shown for a choice (a card in the opponent's hand, for The
+    /// Forceful Sentry) is given as shown.
     pub fn find(&self, id: InstanceId) -> Option<Found<'_>> {
+        let found = self.find_in_place(id);
+        match (found, self.shown(id)) {
+            (Some(f), Some(card)) if f.card.card().is_none() => Some(Found { card, ..f }),
+            (None, Some(card)) => Some(Found {
+                card,
+                owner: None,
+                place: Place::Revealed,
+            }),
+            _ => found,
+        }
+    }
+
+    /// `id` among the options of the viewer's own choice.
+    fn shown(&self, id: InstanceId) -> Option<&VisibleCard> {
+        self.revealed.iter().find(|c| c.instance() == id)
+    }
+
+    fn find_in_place(&self, id: InstanceId) -> Option<Found<'_>> {
         let obs = self;
         for p in PlayerId::BOTH {
             let side = &obs.sides[p.index()];
@@ -145,14 +165,7 @@ impl Observation {
                 });
             }
         }
-        obs.revealed
-            .iter()
-            .find(|c| c.instance() == id)
-            .map(|card| Found {
-                card,
-                owner: None,
-                place: Place::Revealed,
-            })
+        None
     }
 }
 
@@ -173,7 +186,8 @@ pub struct Observation {
     pub window: Option<(WindowKind, PlayerId)>,
     pub pending_summon: Option<PendingSummon>,
     /// The options of a pending `Choose` decision when the viewer is the
-    /// one choosing, with their identities revealed; empty otherwise.
+    /// one choosing, with their identities revealed (but not a face-down
+    /// card's on the field); empty otherwise.
     pub revealed: Vec<VisibleCard>,
     /// The labelled options of a pending `Ask` decision for the viewer.
     pub question: Vec<String>,
@@ -322,11 +336,24 @@ impl Game {
             Some(pc) if pc.decider() == viewer => (
                 pc.card_options()
                     .iter()
-                    .map(|&id| VisibleCard::Known {
-                        instance: id,
-                        card: self.shared.pool.get(self.instances[id.index()].card).id,
-                        position: self.instances[id.index()].position,
-                        stats: None,
+                    .map(|&id| {
+                        let inst = &self.instances[id.index()];
+                        let seen = self.shown_as_option(id)
+                            || self.sees_now(viewer, id, hand_revealed, declared)
+                            || self.remembers(viewer, id);
+                        if seen {
+                            VisibleCard::Known {
+                                instance: id,
+                                card: self.shared.pool.get(inst.card).id,
+                                position: inst.position,
+                                stats: None,
+                            }
+                        } else {
+                            VisibleCard::Hidden {
+                                instance: id,
+                                position: inst.position,
+                            }
+                        }
                     })
                     .collect(),
                 pc.question().iter().map(|q| q.to_string()).collect(),

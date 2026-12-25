@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use ygo_data::CardId;
 
-use crate::{Action, Event, Game, InstanceId, PlayerId, WindowKind};
+use crate::{Action, CardIndex, Event, Game, InstanceId, PlayerId, WindowKind};
 
 /// Static facts about a card that are not effects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -193,6 +193,7 @@ impl Effect {
             replace_battle_destruction: None,
             lock_position: None,
             misses_timing: false,
+            while_face_down: false,
             pierce: None,
             negate: None,
             forbid: None,
@@ -309,6 +310,11 @@ pub enum Flow {
         about: Option<InstanceId>,
         then: fn(&mut Game, &mut EffectCtx, usize) -> Flow,
     },
+    /// The controller declares the name of any card in the game; the engine
+    /// then calls `then` with it.
+    Declare {
+        then: fn(&mut Game, &mut EffectCtx, CardIndex) -> Flow,
+    },
     /// Like `Ask`, but `chooser` answers.
     AskBy {
         chooser: PlayerId,
@@ -379,6 +385,9 @@ pub struct Effect {
     /// card activation came after it in the same window (an equipped
     /// monster Tributed for a Tribute Summon).
     pub misses_timing: bool,
+    /// A trigger of a face-down card (Kiseitai); all others need the card
+    /// face-up while it is on the field.
+    pub while_face_down: bool,
     /// Continuous: `attacker` inflicts piercing battle damage when it
     /// attacks a Defense Position monster (Fairy Meteor Crush).
     pub pierce: Option<fn(&Game, Source, InstanceId) -> bool>,

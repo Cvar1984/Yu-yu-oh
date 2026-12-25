@@ -16,10 +16,12 @@ use ygo_deckbuilder::race::OPPONENT_STRIDE;
 use ygo_engine::Shared;
 
 use crate::decks;
-use crate::league::BotArena;
+use crate::league::{BotArena, same_player};
 
 pub struct RunOptions {
     pub state: PathBuf,
+    /// Who plays (`league::player_id`).
+    pub player: String,
     /// For a new run: the styles file and the decks directory (its decks
     /// are the gauntlet).
     pub styles: PathBuf,
@@ -143,6 +145,7 @@ pub fn run(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut build = if opts.state.exists() {
         let build = Build::load(&opts.state)?;
+        same_player(&opts.state, &build.player, &opts.player)?;
         if build.settings != opts.settings || build.seed != opts.seed {
             return Err(format!(
                 "{}: the run's settings and seed are {:?}, seed {}; the flags ask for {:?}, seed {}",
@@ -159,7 +162,8 @@ pub fn run(
         if let Some(dir) = opts.state.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        let build = create(bundle, &opts)?;
+        let mut build = create(bundle, &opts)?;
+        build.player = opts.player.clone();
         build.save(&opts.state)?;
         build
     };

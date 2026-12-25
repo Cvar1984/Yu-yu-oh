@@ -43,3 +43,6 @@ rustc-ice-*.txt
 
 # Deck builder run state (M8, ygo build-deck)
 /build/
+
+# Python bytecode
+__pycache__/

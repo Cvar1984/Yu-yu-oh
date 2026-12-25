@@ -7,11 +7,11 @@
 //! something to activate, otherwise the engine passes for them.
 
 use serde::{Deserialize, Serialize};
-use ygo_data::CardKind;
+use ygo_data::{CardId, CardKind};
 
 use crate::{
-    Action, Effect, EffectCtx, EffectKind, Event, Flow, Game, InstanceId, Location, Phase,
-    PlayerId, Position, Source, SpellTrapType, Tag, TargetSets, Window,
+    Action, CardIndex, Effect, EffectCtx, EffectKind, Event, Flow, Game, InstanceId, Location,
+    Phase, PlayerId, Position, Source, SpellTrapType, Tag, TargetSets, Window,
 };
 
 /// One activated effect waiting to resolve.
@@ -22,6 +22,8 @@ pub struct ChainLink {
     /// A Spell or Trap Card activated from the hand or from face-down, as
     /// opposed to the effect of a card already face-up.
     pub card_activation: bool,
+    /// The card was on the field once the cost was paid.
+    pub from_field: bool,
     pub speed: u8,
     pub controller: PlayerId,
     pub targets: Vec<InstanceId>,
@@ -130,6 +132,10 @@ pub(crate) enum Prompt {
         about: Option<InstanceId>,
         then: fn(&mut Game, &mut EffectCtx, usize) -> Flow,
     },
+    Declare {
+        chooser: PlayerId,
+        then: fn(&mut Game, &mut EffectCtx, CardIndex) -> Flow,
+    },
 }
 
 /// A resolution paused on a `Choose` or `Ask` decision.
@@ -144,14 +150,16 @@ impl PendingChoice {
     /// Who answers: the controller, or the chooser of a `ChooseBy`.
     pub fn decider(&self) -> PlayerId {
         match &self.prompt {
-            Prompt::Choose { chooser, .. } | Prompt::Ask { chooser, .. } => *chooser,
+            Prompt::Choose { chooser, .. }
+            | Prompt::Ask { chooser, .. }
+            | Prompt::Declare { chooser, .. } => *chooser,
         }
     }
 
     pub fn card_options(&self) -> &[InstanceId] {
         match &self.prompt {
             Prompt::Choose { options, .. } => options,
-            Prompt::Ask { .. } => &[],
+            Prompt::Ask { .. } | Prompt::Declare { .. } => &[],
         }
     }
 
@@ -159,15 +167,20 @@ impl PendingChoice {
     pub fn about(&self) -> Option<InstanceId> {
         match &self.prompt {
             Prompt::Ask { about, .. } => *about,
-            Prompt::Choose { .. } => None,
+            Prompt::Choose { .. } | Prompt::Declare { .. } => None,
         }
     }
 
     pub fn question(&self) -> &[&'static str] {
         match &self.prompt {
             Prompt::Ask { options, .. } => options,
-            Prompt::Choose { .. } => &[],
+            Prompt::Choose { .. } | Prompt::Declare { .. } => &[],
         }
+    }
+
+    /// Whether a card's name is to be declared.
+    pub fn declares(&self) -> bool {
+        matches!(self.prompt, Prompt::Declare { .. })
     }
 }
 
@@ -177,6 +190,7 @@ impl PartialEq for PendingChoice {
             && self.ctx == other.ctx
             && self.card_options() == other.card_options()
             && self.question() == other.question()
+            && self.declares() == other.declares()
     }
 }
 
@@ -186,6 +200,7 @@ impl std::fmt::Debug for PendingChoice {
             .field("link", &self.link)
             .field("options", &self.card_options())
             .field("question", &self.question())
+            .field("declares", &self.declares())
             .finish_non_exhaustive()
     }
 }
@@ -312,7 +327,12 @@ impl Game {
                 if controller != player {
                     continue;
                 }
+                let inst = &self.instances[card.index()];
+                let face_down = inst.location.on_field() && !inst.position.is_face_up();
                 for (i, effect) in script.effects.iter().enumerate() {
+                    if face_down && !effect.while_face_down {
+                        continue;
+                    }
                     let mandatory = match effect.kind {
                         EffectKind::Trigger { mandatory } => mandatory,
                         EffectKind::Flip => true,
@@ -402,6 +422,33 @@ impl Game {
     /// Damage Step, if any.
     pub fn current_attack(&self) -> Option<(InstanceId, Option<InstanceId>)> {
         self.current_attack
+    }
+
+    /// Whether an effect that can be activated now answers what just
+    /// happened (Mirror Force and an attack), rather than being one its
+    /// player could use with nothing going on (Waboku).
+    pub fn answers_the_moment(&self, card: InstanceId, effect: u8) -> bool {
+        let Some(effect) = self
+            .script(card)
+            .and_then(|s| s.effects.get(usize::from(effect)))
+        else {
+            return false;
+        };
+        let source = Source {
+            card,
+            controller: self.instances[card.index()].controller,
+        };
+        // The same table without the attack, the chain and the window.
+        let mut calm = self.clone();
+        calm.pending.clear();
+        calm.chain.clear();
+        calm.current_attack = None;
+        let any = |sets: Option<fn(&Game, Source) -> TargetSets>| {
+            sets.is_none_or(|f| !f(&calm, source).is_empty())
+        };
+        !((effect.timing)(&calm, source, &Window::default())
+            && any(effect.targets)
+            && any(effect.cost_choices))
     }
 
     /// The player with priority passes. Two passes in a row close the
@@ -695,7 +742,7 @@ impl Game {
                 |_, e| {
                     matches!(e.kind, EffectKind::Activate | EffectKind::Quick)
                         && e.speed >= min_speed
-                        && (!in_damage_step || e.damage_step)
+                        && (!in_damage_step || e.damage_step || e.speed >= 3)
                         && self.fast_effect_allowed(card, e, player)
                 },
                 &mut actions,
@@ -755,10 +802,12 @@ impl Game {
             pay(self, &mut ctx);
             self.resolving = None;
         }
+        let from_field = self.on_field(card);
         self.chain.push(ChainLink {
             card,
             effect,
             card_activation,
+            from_field,
             speed: eff.speed,
             controller: player,
             targets: ctx.targets,
@@ -795,7 +844,7 @@ impl Game {
     /// Marks the link activated by `card` as negated; its card is
     /// destroyed when the link is finished. Returns `false` if no such link.
     pub fn negate_activation(&mut self, card: InstanceId, by: InstanceId) -> bool {
-        match self.chain.iter_mut().find(|l| l.card == card) {
+        match self.chain.iter_mut().rev().find(|l| l.card == card) {
             Some(link) => {
                 link.negated = true;
                 self.emit(Event::ActivationNegated { card, by });
@@ -834,6 +883,11 @@ impl Game {
         if self.negated(link.card) {
             self.emit(Event::EffectNegated { card: link.card });
             self.finish_link(&link);
+            return;
+        }
+        // A Spell or Trap that works by staying on the field resolves
+        // without effect once it left (Swords of Revealing Light).
+        if link.from_field && !self.on_field(link.card) && self.stays_on_field(link.card) {
             return;
         }
         let mut ctx = EffectCtx {
@@ -906,6 +960,14 @@ impl Game {
                     },
                 });
             }
+            Flow::Declare { then } => {
+                let chooser = ctx.controller;
+                self.pending_choice = Some(PendingChoice {
+                    link,
+                    ctx,
+                    prompt: Prompt::Declare { chooser, then },
+                });
+            }
             Flow::AskBy {
                 chooser,
                 options,
@@ -959,6 +1021,27 @@ impl Game {
         self.continue_flow(pc.link, ctx, flow);
     }
 
+    /// Answers the pending `Declare` decision and continues the resolution.
+    pub(crate) fn declare_name(&mut self, card: CardId) {
+        let pc = self
+            .pending_choice
+            .take()
+            .expect("a Declare action needs a pending declaration");
+        let Prompt::Declare { then, .. } = pc.prompt else {
+            unreachable!("Declare answers a declaration prompt")
+        };
+        let index = self
+            .shared
+            .pool
+            .index_of(card)
+            .expect("a legal declaration names a card of the pool");
+        let mut ctx = pc.ctx;
+        self.resolving = Some(ctx.controller);
+        let flow = then(self, &mut ctx, index);
+        self.resolving = None;
+        self.continue_flow(pc.link, ctx, flow);
+    }
+
     /// After a link resolves or is skipped: a negated card is destroyed; a
     /// Normal, Quick-Play, Ritual or Counter card still in its zone goes to
     /// the Graveyard.
@@ -970,12 +1053,23 @@ impl Game {
         ) {
             return;
         }
-        let stays = self
-            .script(link.card)
-            .is_some_and(|s| s.has(Tag::StaysOnField));
-        if link.negated || (self.stats(link.card).subtype.leaves_after_resolving() && !stays) {
+        // An Equip Spell that did not become equipped (its effect was
+        // negated) cannot stay either.
+        let loose_equip = self.stats(link.card).subtype == SpellTrapType::Equip
+            && self.equip_target(link.card).is_none();
+        let spell_or_trap = !self.stats(link.card).is_monster();
+        if link.negated || loose_equip || (spell_or_trap && !self.stays_on_field(link.card)) {
             self.send_to_graveyard(link.card);
         }
+    }
+
+    /// Whether `card` is a Spell or Trap that stays on the field after its
+    /// activation: Continuous, Equip, Field, or by its own text.
+    fn stays_on_field(&self, card: InstanceId) -> bool {
+        let stats = self.stats(card);
+        !stats.is_monster()
+            && (!stats.subtype.leaves_after_resolving()
+                || self.script(card).is_some_and(|s| s.has(Tag::StaysOnField)))
     }
 
     pub(crate) fn choose_actions(&self, actions: &mut Vec<Action>) {
@@ -985,6 +1079,10 @@ impl Game {
             }
             for i in 0..pc.question().len() {
                 actions.push(Action::Answer { option: i as u8 });
+            }
+            if pc.declares() {
+                let names = self.shared.pool.iter().filter(|c| !c.token);
+                actions.extend(names.map(|c| Action::Declare { card: c.id }));
             }
         }
     }

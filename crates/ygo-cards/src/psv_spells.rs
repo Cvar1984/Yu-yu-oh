@@ -7,6 +7,7 @@ use ygo_engine::{
     PlayerId, Position, Registry, Source, StatMod, Tag, TargetSets, WindowKind,
 };
 
+use crate::helpers::{face_up_on_field, single, singles};
 use crate::positions::{FACE_UP, face_up};
 
 pub const BURNING_LAND: CardId = CardId(24294108);
@@ -23,21 +24,6 @@ pub const PROHIBITION: CardId = CardId(43711255);
 pub const RAIN_OF_MERCY: CardId = CardId(66719324);
 pub const SEVEN_COMPLETED: CardId = CardId(86198326);
 pub const THE_SHALLOW_GRAVE: CardId = CardId(43434803);
-
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
-fn face_up_on_field(g: &Game, card: InstanceId) -> bool {
-    g.on_field(card) && g.instance(card).position.is_face_up()
-}
 
 /// The Standby Phase just began, for "during each Standby Phase" effects.
 pub(crate) fn standby_began(g: &Game, events: &[Event], kind: WindowKind) -> bool {
@@ -65,44 +51,6 @@ fn imitations(g: &Game, player: PlayerId, level: u8) -> Vec<InstanceId> {
             s.is_monster() && s.race == "Insect" && s.level == level + 1 && g.special_summonable(c)
         })
         .collect()
-}
-
-/// Prohibition: one card for each name the activating player can see
-/// now (face-up on the field, in a Graveyard, banished, or in their own
-/// hand), so declaring never reveals a hidden card.
-fn declarable_names(g: &Game, player: PlayerId) -> Vec<InstanceId> {
-    let mut seen = Vec::new();
-    let mut out = Vec::new();
-    for p in PlayerId::BOTH {
-        let visible = g
-            .monsters_controlled(p)
-            .into_iter()
-            .chain(g.spells_traps_controlled(p))
-            .filter(|&c| g.instance(c).position.is_face_up())
-            .chain(g.graveyard(p).iter().copied())
-            .chain(g.banished(p).iter().copied())
-            .chain(if p == player {
-                g.hand(p).to_vec()
-            } else {
-                Vec::new()
-            });
-        for c in visible {
-            let id = g.stats(c).id;
-            if id != PROHIBITION && !seen.contains(&id) {
-                seen.push(id);
-                out.push(c);
-            }
-        }
-    }
-    out
-}
-
-/// The card whose name Prohibition declared (kept as id + 1 in its counter).
-fn declared(g: &Game, prohibition: InstanceId) -> Option<CardId> {
-    match g.counter(prohibition) {
-        0 => None,
-        n => Some(g.stats(InstanceId(n - 1)).id),
-    }
 }
 
 /// Ground Collapse's choices: your five Main Monster Zones, then your
@@ -227,12 +175,14 @@ pub fn register(r: &mut Registry) {
         },
     );
     // At the start of Main Phase 1: until your next turn, neither player
-    // can activate or Set Spell or Trap Cards. "At the start" is read as
-    // "in Main Phase 1, with no chain".
+    // can activate or Set Spell or Trap Cards. "At the start": before its
+    // player did anything else in that phase.
     r.register(
         COLD_WAVE,
         single(Effect {
-            timing: |g, s, _| g.phase() == Phase::Main1 && g.turn_player() == s.controller,
+            timing: |g, s, _| {
+                g.phase() == Phase::Main1 && g.turn_player() == s.controller && g.at_phase_start()
+            },
             ..Effect::activate(1, |g, ctx| {
                 let until = g.turn() + 1;
                 g.forbid_spells_and_traps_until(ctx.source, until);
@@ -436,7 +386,8 @@ pub fn register(r: &mut Registry) {
                     return Flow::Done;
                 }
                 g.destroy(target, ctx.source);
-                if g.instance(target).location != Location::Graveyard {
+                // Banisher of the Light may have banished it already.
+                if g.on_field(target) {
                     return Flow::Done;
                 }
                 g.banish(target);
@@ -453,34 +404,28 @@ pub fn register(r: &mut Registry) {
                         for c in copies {
                             g.banish(c);
                         }
+                        g.shuffle_deck(p);
                     }
                 }
                 Flow::Done
             })
         }),
     );
-    // Declare 1 card name; cards with that name cannot be used, except
-    // those already on the field. The name is declared on resolution,
-    // among the names you can see.
+    // Declare 1 card name, any in the game; cards with that name cannot be
+    // used, except those already on the field. The name is declared on
+    // resolution.
     r.register(
         PROHIBITION,
         CardScript {
             tags: Vec::new(),
             effects: vec![
-                Effect::activate(1, |g, ctx| {
-                    let options = declarable_names(g, ctx.controller);
-                    if options.is_empty() {
-                        return Flow::Done;
-                    }
-                    Flow::Choose {
-                        options,
-                        then: |g, ctx, card| {
-                            if g.on_field(ctx.source) {
-                                g.set_counter(ctx.source, card.0.wrapping_add(1));
-                            }
-                            Flow::Done
-                        },
-                    }
+                Effect::activate(1, |_, _| Flow::Declare {
+                    then: |g, ctx, name| {
+                        if g.on_field(ctx.source) {
+                            g.set_declared(ctx.source, name);
+                        }
+                        Flow::Done
+                    },
                 }),
                 Effect {
                     forbid: Some(|g, s, action| {
@@ -491,7 +436,7 @@ pub fn register(r: &mut Registry) {
                             | Action::ProcedureSummon { card, .. } => *card,
                             _ => return false,
                         };
-                        !g.on_field(card) && declared(g, s.card) == Some(g.stats(card).id)
+                        !g.on_field(card) && g.declared(s.card) == Some(g.instance(card).card)
                     }),
                     ..Effect::continuous()
                 },

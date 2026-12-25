@@ -1,5 +1,6 @@
 //! Cards that look at hidden cards or let the other player choose.
 
+use crate::helpers::single;
 use ygo_data::{CardId, CardKind};
 use ygo_engine::{CardScript, Effect, EffectCtx, Flow, Game, InstanceId, Registry, Tag};
 
@@ -10,13 +11,6 @@ pub const PAINFUL_CHOICE: CardId = CardId(74191942);
 pub const CEREMONIAL_BELL: CardId = CardId(20228463);
 pub const HIROS_SHADOW_SCOUT: CardId = CardId(81863068);
 pub const BIG_EYE: CardId = CardId(16768387);
-
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
 
 /// Painful Choice: the controller picks five from the Deck one at a time
 /// (`ctx.targets` accumulates them), then the opponent picks one of them.

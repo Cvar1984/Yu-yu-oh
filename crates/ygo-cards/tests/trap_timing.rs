@@ -186,3 +186,69 @@ fn your_own_set_trap_can_be_activated_in_your_main_phase_next_turn() {
     activate_on(&mut g, REINFORCEMENTS, &[celtic]);
     assert_eq!(g.atk(celtic), 1900);
 }
+
+/// The page asks about a card whose moment has come and only lights up one
+/// that could be activated at any time.
+#[test]
+fn only_a_card_that_waits_for_a_moment_answers_it() {
+    let traps = [
+        MIRROR_FORCE,
+        TRAP_HOLE,
+        SOLEMN_JUDGMENT,
+        WABOKU,
+        REINFORCEMENTS,
+    ];
+    let mut g = game(&traps, &[CELTIC_GUARDIAN]);
+    for trap in traps {
+        set_card(&mut g, P0, trap);
+    }
+    play(&mut g, Action::EndTurn);
+    // Every window player 0 may respond in: the cards that answer it, and
+    // the others that could be activated.
+    let mut answered = std::collections::BTreeSet::new();
+    let mut free = std::collections::BTreeSet::new();
+    let mut walk = |g: &mut Game| {
+        while g.pending_decision().map(|d| d.kind) == Some(DecisionKind::Respond) {
+            for (i, &trap) in traps.iter().enumerate() {
+                for a in activations(g, trap) {
+                    let Action::Activate { card, effect, .. } = a else {
+                        unreachable!()
+                    };
+                    if g.pending_decision().unwrap().player != P0 {
+                        continue;
+                    }
+                    if g.answers_the_moment(card, effect) {
+                        answered.insert((i, format!("{:?}", g.window().unwrap().0)));
+                    } else {
+                        free.insert(i);
+                    }
+                }
+            }
+            play(g, Action::Pass);
+        }
+    };
+    walk(&mut g);
+    let celtic = in_hand(&g, P1, CELTIC_GUARDIAN);
+    play(&mut g, summon(celtic));
+    walk(&mut g);
+    play(&mut g, Action::EnterBattlePhase);
+    walk(&mut g);
+    play(
+        &mut g,
+        Action::Attack {
+            attacker: celtic,
+            target: None,
+        },
+    );
+    walk(&mut g);
+    let expected = [
+        (0, "AttackDeclared"),
+        (1, "SummonSuccess"),
+        (2, "SummonDeclared"),
+    ];
+    assert_eq!(
+        answered.into_iter().collect::<Vec<_>>(),
+        expected.map(|(i, w)| (i, w.to_string()))
+    );
+    assert_eq!(free.into_iter().collect::<Vec<_>>(), [3, 4]);
+}

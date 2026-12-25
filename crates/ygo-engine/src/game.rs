@@ -34,6 +34,10 @@ pub struct Game {
     pub(crate) lingering: Vec<Lingering>,
     /// Per player: battle damage prevented for the current battle.
     pub(crate) damage_prevented: [bool; 2],
+    /// Per player: an effect made them draw from an empty Deck.
+    pub(crate) decked_out: [bool; 2],
+    /// The turn player did something in the current Main Phase.
+    pub(crate) acted_this_phase: bool,
     /// Controller of the effect currently paying a cost or resolving.
     pub(crate) resolving: Option<PlayerId>,
     /// The attack between its declaration and the end of its Damage Step.
@@ -171,6 +175,8 @@ impl Game {
             pending_choice: None,
             lingering: Vec::new(),
             damage_prevented: [false, false],
+            decked_out: [false, false],
+            acted_this_phase: false,
             resolving: None,
             current_attack: None,
             extra_battle_phase: None,

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 mod common;
 
-use common::{assert_no_hidden_names, assert_no_hidden_names_across};
+use common::{assert_no_hidden_names, assert_no_hidden_names_across, without_declarations};
 use ygo_cli::describe;
 use ygo_data::CardId;
 use ygo_engine::testing::{
@@ -174,6 +174,7 @@ fn nothing_hidden_is_ever_named_in_random_games() {
                         text.push('\n');
                     }
                 }
+                let text = without_declarations(&text, g.actions(), &shared);
                 assert_no_hidden_names(&text, &obs, &shared);
             }
             let actions = g.legal_actions();

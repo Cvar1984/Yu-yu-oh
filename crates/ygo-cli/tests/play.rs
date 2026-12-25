@@ -5,7 +5,7 @@ mod common;
 
 use std::path::PathBuf;
 
-use common::assert_no_hidden_names;
+use common::{assert_no_hidden_names, without_declarations};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyCode;
@@ -178,7 +178,7 @@ fn the_screen_shows_the_board_and_never_a_hidden_card() {
                 .filter(|n| logged.contains(n))
                 .collect();
             names.sort_by_key(|n| std::cmp::Reverse(n.len()));
-            let mut rest = text;
+            let mut rest = without_declarations(&text, app.session.actions(), &shared);
             for n in names {
                 rest = rest.replace(n, "#");
             }

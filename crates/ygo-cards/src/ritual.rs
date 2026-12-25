@@ -2,6 +2,7 @@
 
 use ygo_data::CardId;
 
+use crate::helpers::subsets;
 use crate::positions;
 use ygo_engine::{
     CardScript, Effect, Flow, Game, InstanceId, Location, Registry, Source, StatMod, Tag,
@@ -68,7 +69,10 @@ fn ritual_targets(g: &Game, s: Source) -> TargetSets {
                 let level = |t: &InstanceId| u32::from(g.stats(*t).level);
                 let total: u32 = tributes.iter().map(level).sum();
                 let smallest = tributes.iter().map(level).min().unwrap_or(0);
-                if total >= u32::from(levels) && total - smallest < u32::from(levels) {
+                if total >= u32::from(levels)
+                    && total - smallest < u32::from(levels)
+                    && g.room_after_leaving(player, &tributes)
+                {
                     let mut set = vec![monster];
                     set.extend(tributes);
                     sets.push(set);
@@ -77,29 +81,6 @@ fn ritual_targets(g: &Game, s: Source) -> TargetSets {
         }
     }
     sets
-}
-
-fn subsets(items: &[InstanceId], k: usize) -> TargetSets {
-    fn go(
-        items: &[InstanceId],
-        k: usize,
-        start: usize,
-        cur: &mut Vec<InstanceId>,
-        out: &mut TargetSets,
-    ) {
-        if cur.len() == k {
-            out.push(cur.clone());
-            return;
-        }
-        for i in start..items.len() {
-            cur.push(items[i]);
-            go(items, k, i + 1, cur, out);
-            cur.pop();
-        }
-    }
-    let mut out = Vec::new();
-    go(items, k, 0, &mut Vec::new(), &mut out);
-    out
 }
 
 /// The monster Relinquished has absorbed, if any.
@@ -169,9 +150,7 @@ pub fn register(r: &mut Registry) {
                 tags: Vec::new(),
                 effects: vec![Effect {
                     timing: |g, s, _| {
-                        g.ritual_summons_allowed()
-                            && g.can_special_summon(s.controller)
-                            && !ritual_targets(g, s).is_empty()
+                        g.ritual_summons_allowed() && !ritual_targets(g, s).is_empty()
                     },
                     non_targeting: true,
                     targets: Some(ritual_targets),

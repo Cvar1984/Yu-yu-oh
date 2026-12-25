@@ -56,6 +56,10 @@ pub struct TrainOptions<'a> {
     /// Play and train each generation from the latest candidate, not the
     /// best.
     pub keep_training: bool,
+    /// The games are the best player's own, without search, and teach its
+    /// own moves (`selfplay::play_alone`): the network keeps its playing
+    /// while it learns to build.
+    pub keep_playing: bool,
     pub out: &'a Path,
     pub generations: usize,
     /// Self-play games per generation.
@@ -417,15 +421,14 @@ fn matchups(
     scheduled(opts.games.div_ceil(2)).chain(built).collect()
 }
 
-/// Plays a generation's self-play games with `net`.
+/// Plays a generation's self-play games with `judge`.
 fn self_play(
     bots: &Bots,
-    net: &Net,
+    judge: &Judge,
     opts: &TrainOptions,
     workshop: Option<&Workshop>,
     generation: usize,
 ) -> Result<Vec<SelfPlayGame>, String> {
-    let judge = Judge::from(net);
     let matchups = matchups(opts, workshop, generation);
     let keep_pieces = generation <= opts.keep_pieces;
     let play = |i: u32| -> Result<SelfPlayGame, String> {
@@ -436,14 +439,19 @@ fn self_play(
             .wrapping_add(u64::from(i));
         let mut setup = GameSetup::new(decks, seed);
         setup.first_player = Some(first);
-        selfplay::play(
-            bots.shared.clone(),
-            &setup,
-            &judge,
-            &opts.search,
-            opts.explore_turns,
-            keep_pieces,
-        )
+        let shared = bots.shared.clone();
+        if opts.keep_playing {
+            selfplay::play_alone(shared, &setup, judge, opts.explore_turns)
+        } else {
+            selfplay::play(
+                shared,
+                &setup,
+                judge,
+                &opts.search,
+                opts.explore_turns,
+                keep_pieces,
+            )
+        }
         .map_err(|e| e.to_string())
     };
     in_parallel(opts.games, opts.threads, play)
@@ -590,7 +598,11 @@ pub fn run(
     for generation in before + 1..=before + opts.generations {
         let started = std::time::Instant::now();
         let base = if opts.keep_training { &latest } else { &net };
-        let games = self_play(bots, base, opts, workshop.as_ref(), generation)?;
+        let teacher = match opts.keep_playing {
+            true => player.clone(),
+            false => Judge::from(base),
+        };
+        let games = self_play(bots, &teacher, opts, workshop.as_ref(), generation)?;
         let decisions: usize = games.iter().map(|g| g.targets.len()).sum();
         let rule = if generation <= opts.keep_pieces {
             " (Exodia bootstrap rule)"

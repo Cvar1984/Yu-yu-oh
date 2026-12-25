@@ -112,6 +112,10 @@ pub struct Build {
     pub schema_version: u32,
     pub seed: u64,
     pub settings: Settings,
+    /// Who plays the games (`ygo-cli`'s `player_id`); rounds judged by
+    /// different players cannot be compared. Empty in older files.
+    #[serde(default)]
+    pub player: String,
     /// The decks every candidate is judged against, stored so a resumed run
     /// plays the same ones.
     pub gauntlet: Vec<Deck>,
@@ -137,6 +141,7 @@ impl Build {
             schema_version: BUILD_SCHEMA_VERSION,
             seed,
             settings,
+            player: String::new(),
             gauntlet,
             lanes: lanes
                 .into_iter()

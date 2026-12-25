@@ -34,20 +34,13 @@ pub const EATGABOON: CardId = CardId(42578427);
 const HEAVY_STORM: CardId = CardId(19613556);
 const FINAL_DESTINY: CardId = CardId(18591904);
 use crate::flips::{DRAGON_CAPTURE_JAR, DRAGON_PIPER};
+use crate::helpers::{face_up_on_field, singles};
 
 fn script(effects: Vec<Effect>) -> CardScript {
     CardScript {
         tags: Vec::new(),
         effects,
     }
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
-fn active(g: &Game, s: Source) -> bool {
-    g.on_field(s.card) && g.instance(s.card).position.is_face_up()
 }
 
 fn sent_from_spell_trap_zone(s: Source, w: &Window) -> bool {
@@ -235,7 +228,8 @@ fn weak_summon(
         Event::Summoned {
             player,
             card,
-            position: Position::FaceUpAttack,
+            // Face-up Defense Position under Light of Intervention.
+            position: Position::FaceUpAttack | Position::FaceUpDefense,
         }
         | Event::FlipSummoned { player, card }
             if *player != s.controller && g.on_field(*card) && weak(g, *card) =>
@@ -307,7 +301,7 @@ pub fn register(r: &mut Registry) {
             },
             vec![Effect {
                 timing: |g, s, w| {
-                    active(g, s)
+                    face_up_on_field(g, s.card)
                         && g.equip_target(s.card)
                             .is_some_and(|t| standby_of(g, g.instance(t).controller, w))
                 },
@@ -377,7 +371,7 @@ pub fn register(r: &mut Registry) {
                 ..Effect::continuous()
             },
             vec![Effect {
-                timing: |g, s, w| active(g, s) && standby_of(g, s.controller, w),
+                timing: |g, s, w| face_up_on_field(g, s.card) && standby_of(g, s.controller, w),
                 ..Effect::trigger(true, |g, ctx| {
                     let n = g.counter(ctx.source).saturating_add(1);
                     g.set_counter(ctx.source, n);
@@ -484,7 +478,9 @@ pub fn register(r: &mut Registry) {
             snatch_resolve,
             Effect::continuous(),
             vec![Effect {
-                timing: |g, s, w| active(g, s) && standby_of(g, s.controller.opponent(), w),
+                timing: |g, s, w| {
+                    face_up_on_field(g, s.card) && standby_of(g, s.controller.opponent(), w)
+                },
                 ..Effect::trigger(true, |g, ctx| {
                     g.gain_lp(ctx.controller.opponent(), 1000);
                     Flow::Done
@@ -525,7 +521,7 @@ pub fn register(r: &mut Registry) {
                 Effect {
                     timing: |g, s, w| {
                         let n = g.counter(s.card);
-                        active(g, s)
+                        face_up_on_field(g, s.card)
                             && n > 0
                             && w.events.iter().any(|e| {
                                 matches!(e,
@@ -549,7 +545,7 @@ pub fn register(r: &mut Registry) {
             // opponent: a trigger of this face-up Continuous Trap.
             Effect {
                 timing: |g, s, w| {
-                    active(g, s)
+                    face_up_on_field(g, s.card)
                         && w.events.iter().any(|e| {
                             matches!(e, Event::BattleDamageDealt { damaged, .. } if *damaged != s.controller)
                         })

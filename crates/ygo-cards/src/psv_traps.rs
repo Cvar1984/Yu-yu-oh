@@ -3,10 +3,12 @@
 
 use ygo_data::{CardId, CardKind};
 use ygo_engine::{
-    CardScript, Effect, EffectCtx, Event, Flow, Game, InstanceId, Lingering, LingeringKind,
-    Location, Phase, PlayerId, Position, Registry, Source, StatMod, Tag, TargetSets, Window,
+    CardScript, Effect, EffectCtx, EffectKind, Event, Flow, Game, InstanceId, Lingering,
+    LingeringKind, Location, Phase, PlayerId, Position, Registry, Source, StatMod, Tag, TargetSets,
+    Window,
 };
 
+use crate::helpers::{all_monsters, face_up_on_field, remembered, single, singles};
 use crate::psv_monsters::is_effect_monster;
 use crate::psv_spells::standby_began;
 
@@ -124,17 +126,6 @@ fn negate_all(
 /// The Monster Card Attributes Earthshaker names.
 pub const ATTRIBUTES: [&str; 6] = ["LIGHT", "DARK", "EARTH", "WATER", "FIRE", "WIND"];
 
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
 /// A Continuous Trap: the activation does nothing, the rest are `more`.
 fn continuous_trap(more: Vec<Effect>) -> CardScript {
     let mut effects = vec![Effect::activate(2, ygo_engine::nothing)];
@@ -143,17 +134,6 @@ fn continuous_trap(more: Vec<Effect>) -> CardScript {
         tags: Vec::new(),
         effects,
     }
-}
-
-fn face_up_on_field(g: &Game, card: InstanceId) -> bool {
-    g.on_field(card) && g.instance(card).position.is_face_up()
-}
-
-fn all_monsters(g: &Game) -> Vec<InstanceId> {
-    PlayerId::BOTH
-        .into_iter()
-        .flat_map(|p| g.monsters_controlled(p))
-        .collect()
 }
 
 /// The open window, for `targets` functions that capture its events.
@@ -215,14 +195,6 @@ fn copies_in_graveyard(g: &Game, player: PlayerId, id: CardId) -> u32 {
         .iter()
         .filter(|&&c| g.stats(c).id == id)
         .count() as u32
-}
-
-/// The monster a card's `counter` remembers (stored as id + 1).
-fn remembered(g: &Game, card: InstanceId) -> Option<InstanceId> {
-    match g.counter(card) {
-        0 => None,
-        n => Some(InstanceId(n - 1)),
-    }
 }
 
 /// Cards sent to the Graveyard in the window (Skull Invitation).
@@ -418,7 +390,7 @@ pub fn register(r: &mut Registry) {
                 let equips: Vec<_> = PlayerId::BOTH
                     .into_iter()
                     .flat_map(|p| g.spells_traps_controlled(p))
-                    .filter(|&c| g.equip_target(c).is_some())
+                    .filter(|&c| g.equipped_as_equip_card(c).is_some())
                     .collect();
                 for e in equips {
                     g.negate_until_end_of_turn(ctx.source, e);
@@ -686,6 +658,7 @@ pub fn register(r: &mut Registry) {
                 for c in cards {
                     g.mill(c);
                 }
+                g.shuffle_deck(player);
                 Flow::Done
             })
         }),
@@ -1149,11 +1122,13 @@ pub fn register(r: &mut Registry) {
             })
         }]),
     );
-    // Discard 1 Spell to inflict 500 damage to your opponent. Used as a
-    // Main Phase action of the face-up card.
+    // Discard 1 Spell to inflict 500 damage to your opponent: a fast effect
+    // of the face-up card, in either player's turn.
     r.register(
         TYPE_ZERO_MAGIC_CRUSHER,
         continuous_trap(vec![Effect {
+            kind: EffectKind::Quick,
+            speed: 2,
             timing: |g, s, _| face_up_on_field(g, s.card),
             cost_choices: Some(|g, s| singles(spells_in_hand(g, s.controller))),
             cost: Some(|g, ctx| g.discard(ctx.cost[0])),

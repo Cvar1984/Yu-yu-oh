@@ -7,8 +7,8 @@ use ygo_data::CardKind;
 
 use crate::chain::Pending;
 use crate::{
-    Effect, EffectKind, Event, Game, GameResult, InstanceId, Lingering, LingeringKind, Location,
-    PlayerId, Position, Source, StatMod, Tag, WinReason,
+    CardIndex, Effect, EffectKind, Event, Game, GameResult, InstanceId, Lingering, LingeringKind,
+    Location, PlayerId, Position, Source, StatMod, Tag, WinReason,
 };
 
 /// A continuous modifier on the field: its source and its function.
@@ -24,7 +24,8 @@ impl Game {
     }
 
     /// Draws up to `n` cards for `player`; returns how many were drawn.
-    /// Drawing from an empty Deck outside the Draw Phase is not a loss.
+    /// A player who must draw and cannot loses once the effect is done
+    /// (`Game::advance`), as in the Draw Phase.
     pub fn draw(&mut self, player: PlayerId, n: usize) -> usize {
         let mut drawn = 0;
         for _ in 0..n {
@@ -36,6 +37,7 @@ impl Game {
                 }
                 None => {
                     self.emit(Event::DeckEmpty { player });
+                    self.decked_out[player.index()] = true;
                     break;
                 }
             }
@@ -235,8 +237,10 @@ impl Game {
             self.emit(Event::Flipped { card });
         }
         if position == Position::FaceDownDefense {
-            // Equip Cards are destroyed when their monster turns face-down.
+            // Equip Cards are destroyed when their monster turns face-down,
+            // and effects applied to the face-up monster end.
             self.send_equips_to_graveyard(card);
+            self.forget_changes(card);
         }
         self.emit(Event::PositionChanged { card, position });
     }
@@ -589,6 +593,7 @@ impl Game {
         inst.position_changed_this_turn = false;
         inst.attacks_this_turn = 0;
         inst.counter = 0;
+        inst.declared = None;
         self.emit(Event::SpecialSummoned {
             player,
             card,
@@ -609,15 +614,25 @@ impl Game {
         };
         self.remove_from_current_place(card);
         self.players[to.index()].monster_zones[zone] = Some(card);
-        let turn = self.turn;
+        // It did not enter the field: it may change position, and an attack
+        // it made this turn still counts.
         let inst = &mut self.instances[card.index()];
         inst.location = Location::MonsterZone(zone as u8);
         inst.controller = to;
-        inst.turn_entered_field = Some(turn);
-        inst.position_changed_this_turn = false;
-        inst.attacks_this_turn = 0;
         self.emit(Event::ControlChanged { card, to });
         true
+    }
+
+    /// Gives a borrowed monster back to `to`; without a free Monster Zone
+    /// there it goes to the Graveyard.
+    fn give_back(&mut self, card: InstanceId, to: PlayerId) {
+        let inst = &self.instances[card.index()];
+        if matches!(inst.location, Location::MonsterZone(_))
+            && inst.controller != to
+            && !self.change_control(card, to)
+        {
+            self.send_to_graveyard(card);
+        }
     }
 
     pub fn gain_lp(&mut self, player: PlayerId, amount: u32) {
@@ -663,7 +678,7 @@ impl Game {
         for l in due {
             match l.kind {
                 LingeringKind::ReturnControl { card, to } => {
-                    self.change_control(card, to);
+                    self.give_back(card, to);
                 }
                 LingeringKind::Destroy { card } => {
                     self.destroy(card, l.source);
@@ -980,6 +995,7 @@ impl Game {
         inst.turn_entered_field = None;
         inst.equipped_to = None;
         inst.counter = 0;
+        inst.declared = None;
         self.players[player.index()].deck.insert(0, card);
         self.emit(Event::ReturnedToDeck { player, card });
         self.shuffle_deck(player);
@@ -1143,8 +1159,12 @@ impl Game {
 
     /// A monster becomes an Equip Card attached to `to` by its own effect,
     /// which goes on there (Kiseitai, Cocoon of Evolution). Returns `false`
-    /// without a free zone.
+    /// without a free zone or when `to` is no face-up monster.
     pub fn equip_itself(&mut self, card: InstanceId, holder: PlayerId, to: InstanceId) -> bool {
+        let target = &self.instances[to.index()];
+        if !matches!(target.location, Location::MonsterZone(_)) || !target.position.is_face_up() {
+            return false;
+        }
         let Some(zone) = self.free_spell_trap_zone(holder) else {
             return false;
         };
@@ -1154,8 +1174,13 @@ impl Game {
         );
         self.place_spell_trap(holder, card, zone, Position::FaceUp);
         if was_monster {
-            // It is no monster on the field any more: its own Equips go.
+            // It is no monster on the field any more: its own Equips go, and
+            // so do the effects applied to it.
             self.send_equips_to_graveyard(card);
+            self.forget_changes(card);
+            self.lingering.retain(
+                |l| !matches!(l.kind, LingeringKind::ReturnControl { card: c, .. } if c == card),
+            );
         }
         self.instances[card.index()].equipped_to = Some(to);
         self.emit(Event::Equipped { card, to });
@@ -1214,7 +1239,7 @@ impl Game {
 
     /// Changes the targets of the chain link `card` activated (Fairy's Hand Mirror).
     pub fn retarget(&mut self, card: InstanceId, targets: Vec<InstanceId>) -> bool {
-        match self.chain.iter_mut().find(|l| l.card == card) {
+        match self.chain.iter_mut().rev().find(|l| l.card == card) {
             Some(link) => {
                 link.targets = targets;
                 true
@@ -1239,6 +1264,7 @@ impl Game {
         let card = match action {
             crate::Action::Summon { card, .. }
             | crate::Action::SetSpellTrap { card }
+            | crate::Action::ProcedureSummon { card, .. }
             | crate::Action::Activate { card, .. } => *card,
             _ => return false,
         };
@@ -1376,14 +1402,10 @@ impl Game {
         }
         self.players[pa.index()].monster_zones[za as usize] = Some(b);
         self.players[pb.index()].monster_zones[zb as usize] = Some(a);
-        let turn = self.turn;
         for (card, zone, to) in [(a, zb, pb), (b, za, pa)] {
             let inst = &mut self.instances[card.index()];
             inst.location = Location::MonsterZone(zone);
             inst.controller = to;
-            inst.turn_entered_field = Some(turn);
-            inst.position_changed_this_turn = false;
-            inst.attacks_this_turn = 0;
             self.emit(Event::ControlChanged { card, to });
         }
         true
@@ -1436,6 +1458,26 @@ impl Game {
         true
     }
 
+    /// Moves an Equip Card to another monster (Tailor of the Fickle). One
+    /// that holds control (Snatch Steal) gives its monster back and takes
+    /// the new one.
+    pub fn move_equip(&mut self, equip: InstanceId, to: InstanceId) -> bool {
+        let from = self.equip_target(equip);
+        if from == Some(to) || !self.equip(equip, to) {
+            return false;
+        }
+        if self
+            .script(equip)
+            .is_some_and(|s| s.has(Tag::ControlWhileEquipped))
+        {
+            if let Some(from) = from {
+                self.give_back(from, self.instances[from.index()].owner);
+            }
+            self.change_control(to, self.instances[equip.index()].controller);
+        }
+        true
+    }
+
     /// Turns a face-down Defense Position monster face-up by an effect.
     /// Its FLIP effect fires in the next window.
     pub fn flip_face_up(&mut self, card: InstanceId) -> bool {
@@ -1465,6 +1507,16 @@ impl Game {
         self.instances[equip.index()].equipped_to
     }
 
+    /// The monster `card` is an Equip Card on: an Equip Spell's, or that of
+    /// a monster equipped to another. A Trap that only holds a monster
+    /// (Shadow Spell, Spellbinding Circle) is no Equip Card.
+    pub fn equipped_as_equip_card(&self, card: InstanceId) -> Option<InstanceId> {
+        let stats = self.stats(card);
+        (stats.is_monster() || stats.subtype == crate::SpellTrapType::Equip)
+            .then(|| self.equip_target(card))
+            .flatten()
+    }
+
     /// Spells and Traps `player` controls on the field, Field Zone included.
     pub fn spells_traps_controlled(&self, player: PlayerId) -> Vec<InstanceId> {
         let state = &self.players[player.index()];
@@ -1483,6 +1535,18 @@ impl Game {
 
     pub fn counter(&self, card: InstanceId) -> u8 {
         self.instances[card.index()].counter
+    }
+
+    /// The card whose name `card` declared (Prohibition), while it is on the
+    /// field.
+    pub fn declared(&self, card: InstanceId) -> Option<CardIndex> {
+        self.instances[card.index()]
+            .declared
+            .filter(|_| self.on_field(card))
+    }
+
+    pub fn set_declared(&mut self, card: InstanceId, name: CardIndex) {
+        self.instances[card.index()].declared = Some(name);
     }
 
     pub fn set_counter(&mut self, card: InstanceId, value: u8) {
@@ -1505,6 +1569,7 @@ impl Game {
         inst.turn_entered_field = None;
         inst.equipped_to = None;
         inst.counter = 0;
+        inst.declared = None;
         self.players[owner.index()].deck.push(card);
         self.emit(Event::PlacedOnTopOfDeck {
             player: owner,
@@ -1536,6 +1601,7 @@ impl Game {
         inst.turn_entered_field = None;
         inst.equipped_to = None;
         inst.counter = 0;
+        inst.declared = None;
         self.players[owner.index()].deck.insert(0, card);
         self.emit(Event::ReturnedToDeck {
             player: owner,
@@ -1675,6 +1741,7 @@ impl Game {
         inst.turn_set = (position == Position::FaceDown).then_some(turn);
         inst.turn_entered_field = Some(turn);
         inst.counter = 0;
+        inst.declared = None;
     }
 
     /// A Field Spell becomes active. With `field_spells_on_field` at 1 (the
@@ -1702,31 +1769,57 @@ impl Game {
     /// flipped) and reset when it next enters the field. Lingering effects
     /// it created stay, since a resolved Spell's effect outlives the card.
     fn on_leave_field(&mut self, card: InstanceId) {
-        // An Equip that took control gives it back as it leaves.
-        if let Some(target) = self.instances[card.index()].equipped_to
+        // An Equip that took control gives it back as it leaves. It lets go
+        // of its monster first: that one may go to the Graveyard (no free
+        // zone) and would send its Equips there too.
+        if let Some(target) = self.instances[card.index()].equipped_to.take()
             && self
                 .script(card)
                 .is_some_and(|s| s.has(Tag::ControlWhileEquipped))
         {
-            // Only if the monster is really still on the field: when the
-            // monster itself is leaving, its Equips are cleaned up after it
-            // left its zone.
+            // Only a monster this Equip's controller holds (it may never have
+            // got control) that is really still on the field: when the monster
+            // itself is leaving, its Equips are cleaned up after it left its
+            // zone.
+            let holder = self.instances[card.index()].controller;
             let inst = &self.instances[target.index()];
             let (owner, controller) = (inst.owner, inst.controller);
             let still_there = self.players[controller.index()]
                 .monster_zones
                 .contains(&Some(target));
-            if controller != owner && still_there {
-                self.change_control(target, owner);
+            if controller == holder && controller != owner && still_there {
+                self.give_back(target, owner);
             }
         }
         self.send_equips_to_graveyard(card);
         // A zone lock ends when its source leaves the field (Ground Collapse).
         self.lingering
             .retain(|l| !(l.source == card && matches!(l.kind, LingeringKind::ZoneLocked { .. })));
-        // A Type given until the End Phase ends when the monster leaves.
-        self.lingering
-            .retain(|l| l.kind != LingeringKind::Race { card });
+        self.forget_changes(card);
+        self.lingering.retain(|l| {
+            !matches!(l.kind,
+                LingeringKind::ReturnControl { card: c, .. }
+                | LingeringKind::MustTribute { card: c, .. } if c == card)
+        });
+    }
+
+    /// Ends what effects applied to `card` as it was on the field (it left,
+    /// or turned face-down): ATK/DEF and Type changes, locks, a scheduled
+    /// destruction, a negation, marks. A card that comes back is a new one,
+    /// and its once-per-turn effects may be used again.
+    fn forget_changes(&mut self, card: InstanceId) {
+        self.instances[card.index()].effect_uses = 0;
+        self.lingering.retain(|l| {
+            !matches!(l.kind,
+                LingeringKind::Stats { card: c, .. }
+                | LingeringKind::DamageCalcStats { card: c, .. }
+                | LingeringKind::PositionLocked { card: c }
+                | LingeringKind::CannotAttack { card: c }
+                | LingeringKind::Destroy { card: c }
+                | LingeringKind::Negated { card: c }
+                | LingeringKind::Race { card: c }
+                | LingeringKind::Marked { card: c } if c == card)
+        });
     }
 
     fn send_equips_to_graveyard(&mut self, card: InstanceId) {
@@ -1986,6 +2079,7 @@ impl Game {
                         inst.attacks_this_turn = 0;
                         inst.position_changed_this_turn = false;
                         inst.counter = 0;
+                        inst.declared = None;
                         self.emit(Event::ReturnedToField { card });
                     }
                 }
@@ -2040,6 +2134,7 @@ impl Game {
         inst.turn_entered_field = Some(turn);
         inst.attacks_this_turn = 0;
         inst.counter = 0;
+        inst.declared = None;
         self.emit(Event::SpecialSummoned {
             player,
             card,
@@ -2160,6 +2255,7 @@ impl Game {
         inst.turn_set = (position == Position::FaceDown).then_some(turn);
         inst.turn_entered_field = Some(turn);
         inst.counter = 0;
+        inst.declared = None;
         inst.absorbed = false;
     }
 

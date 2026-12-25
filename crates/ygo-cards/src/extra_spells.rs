@@ -1,4 +1,4 @@
-//! Spells among the 66 EXTRA cards (handoff update, 2026-11-20). Black
+//! Spells among the 57 EXTRA cards (2026-11-20). Black
 //! Luster Ritual and White Dragon Ritual live in `ritual`.
 
 use ygo_data::{CardId, CardKind};
@@ -9,6 +9,7 @@ use ygo_engine::{
 
 use crate::continuous::{equip_resolve, equipped_bonus, face_up_monsters};
 use crate::extra_monsters::LORD_OF_D;
+use crate::helpers::{single, singles};
 use crate::positions;
 
 pub const ANCIENT_TELESCOPE: CardId = CardId(17092736);
@@ -34,17 +35,6 @@ pub const THE_INEXPERIENCED_SPY: CardId = CardId(81820689);
 /// loses 200 DEF."
 pub const ATTRIBUTE_EQUIPS: [(CardId, &str); 2] =
     [(INVIGORATION, "EARTH"), (SWORD_OF_DARK_DESTRUCTION, "DARK")];
-
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
 
 fn attribute_of_equip(g: &Game, s: Source) -> &'static str {
     let id = g.stats(s.card).id;
@@ -121,7 +111,7 @@ fn lord_of_d_on_field(g: &Game) -> bool {
     })
 }
 
-/// The Flute: summon one chosen Dragon, then perhaps a second.
+/// The Flute: summon one chosen Dragon, then perhaps a second ("up to 2").
 fn flute_next(g: &mut Game, ctx: &mut EffectCtx) -> Flow {
     let options = flute_dragons(g, ctx.controller);
     if ctx.value >= 2
@@ -141,7 +131,24 @@ fn flute_next(g: &mut Game, ctx: &mut EffectCtx) -> Flow {
                 then: |g, ctx, option| {
                     g.special_summon(ctx.targets[0], ctx.controller, positions::face_up(option));
                     ctx.value += 1;
-                    flute_next(g, ctx)
+                    if ctx.value >= 2
+                        || flute_dragons(g, ctx.controller).is_empty()
+                        || !g.can_special_summon(ctx.controller)
+                        || !lord_of_d_on_field(g)
+                    {
+                        return Flow::Done;
+                    }
+                    Flow::Ask {
+                        about: None,
+                        options: vec!["Special Summon a second Dragon", "Stop at one"],
+                        then: |g, ctx, option| {
+                            if option == 0 {
+                                flute_next(g, ctx)
+                            } else {
+                                Flow::Done
+                            }
+                        },
+                    }
                 },
             }
         },
@@ -411,7 +418,8 @@ pub fn register(r: &mut Registry) {
                 }
                 let (flip, name) = (g.stats(target).flip, g.stats(target).id);
                 g.destroy(target, ctx.source);
-                if g.instance(target).location != Location::Graveyard {
+                // Banisher of the Light may have banished it already.
+                if g.on_field(target) {
                     return Flow::Done;
                 }
                 g.banish(target);
@@ -424,6 +432,7 @@ pub fn register(r: &mut Registry) {
                                 g.banish(c);
                             }
                         }
+                        g.shuffle_deck(p);
                     }
                 }
                 Flow::Done

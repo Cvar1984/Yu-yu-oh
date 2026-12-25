@@ -2,10 +2,10 @@
 
 use ygo_data::CardId;
 
+use crate::helpers::single;
 use crate::positions;
 use ygo_engine::{
-    CardScript, Effect, EffectCtx, Flow, Game, InstanceId, Lingering, LingeringKind, Registry,
-    Source, TargetSets, Window,
+    Effect, Flow, Game, InstanceId, Lingering, LingeringKind, Registry, Source, TargetSets,
 };
 
 pub const POT_OF_GREED: CardId = CardId(55144522);
@@ -16,13 +16,6 @@ pub const UPSTART_GOBLIN: CardId = CardId(70368879);
 pub const MONSTER_REBORN: CardId = CardId(83764718);
 pub const CHANGE_OF_HEART: CardId = CardId(4031928);
 pub const TRIBUTE_TO_THE_DOOMED: CardId = CardId(79759861);
-
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
 
 pub fn register(r: &mut Registry) {
     r.register(
@@ -215,8 +208,3 @@ fn doomed_targets(g: &Game, s: Source) -> TargetSets {
         .map(|m| vec![m])
         .collect()
 }
-
-// Keep the unused-import lint honest for `EffectCtx` and `Window`, which
-// script signatures name only through inference.
-#[allow(dead_code)]
-fn _signatures(_: &EffectCtx, _: &Window) {}

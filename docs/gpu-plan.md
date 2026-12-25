@@ -26,7 +26,7 @@ shipping rule or the default CPU build.
 - colab-mcp (github.com/googlecolab/colab-mcp) bridges a local agent to a
   Colab tab in the browser and needs the client "running locally on your
   device". This cloud session cannot use it: either the owner runs the
-  notebook below, or runs Claude Code on their own computer with colab-mcp.
+  notebook below, or runs a local agent on their own computer with colab-mcp.
 - Colab's T4 runtime is believed to give about 2 CPU cores, and its
   sessions end after some hours or when idle. Both are checked in step 1
   (`nproc`, the session limits of the owner's plan).
