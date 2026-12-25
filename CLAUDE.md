@@ -41,6 +41,7 @@ Milestones M0 to M9 and their gates are in `docs/handoff.md`. Do not start a mil
 - Paths inside `rules.toml` are relative to `--data-root` (default: the working directory).
 - Every behaviour switch in `rules.toml` gets a test that flips it. Every scripted card gets a rulings test.
 - CI runs `cargo fmt --check`, `cargo clippy --workspace --all-targets` with `-D warnings`, and `cargo test --workspace`. Run `scripts/check.sh` before every commit; it fails on the first problem.
+- Commits and pushes (owner, 2026-12-25): no attribution and no traces of the assistant. No `Co-Authored-By`, session link or "Generated with" line in a commit message or pull request, and no assistant name in a branch name. Author and committer are `Cvar1984 <cvar1984@cvar1984.net>`, as on `main`.
 - The workflow lives in `docs/ci-workflow.yml` until someone with the GitHub `workflow` scope moves it to `.github/workflows/ci.yml`; sessions here cannot push workflow files.
 
 ## Commands
