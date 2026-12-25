@@ -16,7 +16,7 @@ fn shared() -> Arc<Shared> {
 fn new_game(seed: u64) -> Game {
     let decks = [
         sample_deck("save_a_owner_current_40.json"),
-        sample_deck("save_b_dark_plasma_40.json"),
+        sample_deck("enemy_e5_dark_plasma_zone.json"),
     ];
     Game::new(shared(), &GameSetup::new(decks, seed)).unwrap()
 }

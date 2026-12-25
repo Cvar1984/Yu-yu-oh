@@ -8,8 +8,8 @@ use ygo_engine::{CardIndex, DeckList, Game, GameSetup};
 fn decks() -> Vec<DeckList> {
     vec![
         sample_deck("save_a_owner_current_40.json"),
-        sample_deck("save_a_best_overall_40.json"),
-        sample_deck("save_b_dark_plasma_40.json"),
+        sample_deck("owner_network_40.json"),
+        sample_deck("enemy_e5_dark_plasma_zone.json"),
     ]
 }
 

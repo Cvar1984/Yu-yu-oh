@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "name": "Owner's deck tuned: Snatch Steal, Call of the Haunted, Mirror Force",
- "for": "save A",
+ "for": "owner",
  "notes": "Owner 2026-11-25: the owner's current deck plus one each of Snatch Steal, Call of the Haunted and Mirror Force, trimmed to its best 40 by tools/deck_trim.py (the network on both sides, the six enemy decks): out went Magic Jammer and both Mystic Plasma Zones. Fresh seeds, network alone, 2,000 games against each enemy deck: 61.2% (E1 74.3, E2 68.9, E3 56.8, E4 75.3, E5 44.0, E6 48.1), against 49.5% for save_a_owner_current_40 and 55.0% for the 43-card pool; head to head against save_a_owner_current_40 68.1% +-2.0 (network alone, 2,000 games) and 68.0% +-6.5 (network search on both sides, 200 games).",
  "main": [
   {

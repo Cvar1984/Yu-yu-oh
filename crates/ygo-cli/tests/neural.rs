@@ -10,9 +10,8 @@ use ygo_cli::bots::Bots;
 use ygo_cli::decks;
 use ygo_cli::sim::{self, SimOptions};
 use ygo_cli::train::{self, Building, Gate, Verdict, adopted};
-use ygo_data::Collection;
 use ygo_deckbuilder::pool::Pool;
-use ygo_engine::testing::{bundle, root};
+use ygo_engine::testing::{bundle, root, three_copies};
 
 fn bots() -> Bots {
     Bots::new(&bundle())
@@ -170,11 +169,7 @@ fn a_joint_generation_saves_its_decks_and_can_be_resumed() {
     let start = [load("enemy_e3_removal.json"), load("save_a_tuned_40.json")];
     let out = std::env::temp_dir().join(format!("ygo-cli-joint-{}", std::process::id()));
     // The cards of the two decks only, so the test is quick.
-    let mut few = Collection::load(&root().join("data/collection.json")).unwrap();
-    few.cards.retain_mut(|c| {
-        c.copies = 3;
-        start.iter().any(|d| d.in_main(c.id))
-    });
+    let few = three_copies(|c| start.iter().any(|d| d.in_main(c)));
     let bots = bots();
     let mut opts = small_run(&start, &out, cpu());
     opts.gate_games = 2;

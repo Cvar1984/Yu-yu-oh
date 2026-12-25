@@ -140,8 +140,8 @@ fn nothing_hidden_is_ever_named_in_random_games() {
     let shared = shared();
     let decks = [
         "save_a_owner_current_40.json",
-        "save_b_dark_plasma_40.json",
-        "save_a_best_overall_40.json",
+        "enemy_e5_dark_plasma_zone.json",
+        "owner_network_40.json",
     ];
     let mut lcg = 11u64;
     for seed in 0..24u64 {

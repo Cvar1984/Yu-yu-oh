@@ -25,7 +25,7 @@ fn record(seed: u64) -> GameRecord {
     let setup = GameSetup::new(
         [
             sample_deck("save_a_owner_current_40.json"),
-            sample_deck("save_b_dark_plasma_40.json"),
+            sample_deck("enemy_e5_dark_plasma_zone.json"),
         ],
         seed,
     );

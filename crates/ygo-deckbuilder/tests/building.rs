@@ -7,20 +7,16 @@ use rand_chacha::ChaCha8Rng;
 use rand_core::SeedableRng;
 use ygo_ai::encode::{ACTION_F, CARD_F, GLOBAL_F, encode_pick};
 use ygo_ai::neural::{Judge, Net, cpu};
-use ygo_data::{Bundle, CardId, Collection, DeckProblem, OwnedCard, check_deck};
+use ygo_data::{Bundle, CardId, DeckProblem, OwnedCard, check_deck};
 use ygo_deckbuilder::build::{build, forecast};
 use ygo_deckbuilder::odds::odds;
 use ygo_deckbuilder::pool::Pool;
 use ygo_deckbuilder::score::score;
-use ygo_engine::testing::{bundle, root, sample_deck, shared_from};
+use ygo_engine::testing::{bundle, sample_deck, shared_from, three_copies};
 use ygo_engine::{DeckList, Shared};
 
 const GRAVITY_BIND: CardId = CardId(85742772);
 const POT_OF_GREED: CardId = CardId(55144522);
-
-fn save_a() -> Collection {
-    Collection::load(&root().join("data/collection.json")).unwrap()
-}
 
 fn setup() -> (Bundle, Arc<Shared>) {
     (bundle(), shared_from(ygo_cards::registry()))
@@ -35,13 +31,8 @@ fn id(b: &Bundle, name: &str) -> CardId {
 #[test]
 fn built_decks_are_legal_and_owned() {
     let (b, shared) = setup();
-    let mut owned = save_a();
-    // A fifth of the collection, so the test is quick.
-    let mut n = 0;
-    owned.cards.retain(|_| {
-        n += 1;
-        n % 5 == 0
-    });
+    // About a fifth of the cards, so the test is quick.
+    let owned = three_copies(|c| c.0 % 5 == 0);
     let pool = Pool::new(&b, shared, Some(&owned));
     let net = Net::new(&cpu());
     let mut rng = ChaCha8Rng::seed_from_u64(3);
@@ -49,7 +40,7 @@ fn built_decks_are_legal_and_owned() {
         let main = build(&mut Judge::from(&net), &pool, &[], temperature, &mut rng).unwrap();
         assert_eq!(main.len(), b.rules.deck.main_min);
         assert!(!pool.locks_itself(&main));
-        let deck = pool.deck("test", Some("save A"), &main);
+        let deck = pool.deck("test", Some("owner"), &main);
         let problems = check_deck(&deck, &b.cards, &b.banlist, &b.rules, Some(&owned));
         assert_eq!(problems, Vec::<DeckProblem>::new());
         let f = forecast(&mut Judge::from(&net), &pool, &main);
@@ -61,7 +52,7 @@ fn built_decks_are_legal_and_owned() {
 fn options_keep_the_ban_list_and_the_copies_owned() {
     let (b, shared) = setup();
     let fissure = id(&b, "Fissure");
-    let mut owned = save_a();
+    let mut owned = three_copies(|_| false);
     owned.cards = vec![
         OwnedCard {
             id: POT_OF_GREED,

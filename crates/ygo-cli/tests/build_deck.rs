@@ -4,13 +4,13 @@
 use ygo_ai::neural::{Net, cpu};
 use ygo_cli::bots::Bots;
 use ygo_cli::build_deck::{BuildOptions, enemies, run};
-use ygo_data::{Collection, Deck, check_deck};
-use ygo_engine::testing::{bundle, root};
+use ygo_data::{Deck, check_deck};
+use ygo_engine::testing::{bundle, root, three_copies};
 
 #[test]
 fn a_built_deck_is_saved_with_its_results() {
     let b = bundle();
-    let collection = Collection::load(&root().join("data/collection_save_b.json")).unwrap();
+    let collection = three_copies(|c| c.0 % 3 == 0);
     let opponents = enemies(&root().join("data/decks"), &b).unwrap();
     assert_eq!(opponents.len(), 6);
     let out = std::env::temp_dir().join(format!("ygo-built-{}.json", std::process::id()));
@@ -20,7 +20,7 @@ fn a_built_deck_is_saved_with_its_results() {
         &Net::new(&cpu()),
         &BuildOptions {
             collection: Some(&collection),
-            played_by: "save B",
+            played_by: "owner",
             out: &out,
             name: "Test",
             opponents: &opponents[..1],
@@ -35,7 +35,7 @@ fn a_built_deck_is_saved_with_its_results() {
     let saved = Deck::load(&out).unwrap();
     std::fs::remove_file(&out).ok();
     assert_eq!(saved, deck);
-    assert_eq!(saved.played_by.as_deref(), Some("save B"));
+    assert_eq!(saved.played_by.as_deref(), Some("owner"));
     // Measured again on five times the games.
     assert_eq!(score.games(), 5);
     let problems = check_deck(&deck, &b.cards, &b.banlist, &b.rules, Some(&collection));

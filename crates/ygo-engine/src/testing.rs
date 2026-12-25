@@ -46,6 +46,29 @@ pub fn shared_with(change: impl FnOnce(&mut Rules)) -> Arc<Shared> {
     with_rules(&shared(), change)
 }
 
+/// A collection with three copies of every card `keep` takes, so a test can
+/// build decks from a few cards only.
+pub fn three_copies(keep: impl Fn(CardId) -> bool) -> ygo_data::Collection {
+    ygo_data::Collection {
+        schema_version: ygo_data::SCHEMA_VERSION,
+        owner: None,
+        read_from: None,
+        totals: None,
+        unique: None,
+        copies: None,
+        cards: bundle()
+            .cards
+            .iter()
+            .filter(|c| keep(c.id))
+            .map(|c| ygo_data::OwnedCard {
+                id: c.id,
+                name: None,
+                copies: 3,
+            })
+            .collect(),
+    }
+}
+
 pub fn sample_deck(name: &str) -> DeckList {
     DeckList::from(&Deck::load(&root().join("data/decks").join(name)).unwrap())
 }

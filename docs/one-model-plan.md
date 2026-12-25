@@ -12,10 +12,10 @@ limit; a collection file is an option (`--collection`), not the default.
 | Step | State |
 | --- | --- |
 | 1. The network sees what cards do (inputs from the card text) | done |
-| 2. Today's network takes the new inputs at weight zero, then trains | loading done, training to do |
-| 3. Deck building as decisions of the same network: one card at a time from every card, within the ban list, with a forecast of how the deck will do | built; trained in step 4 |
-| 4. Both trained together, some games on fixed decks | written (`ygo train --build`); the long run is to do |
-| 5. Gate: its deck beats `save_a_tuned_40` on fresh games, and it plays at least as well as `data/networks/best.bpk` | to do |
+| 2. Today's network takes the new inputs at weight zero, then trains | done |
+| 3. Deck building as decisions of the same network: one card at a time from every card, within the ban list, with a forecast of how the deck will do | done |
+| 4. Both trained together, some games on fixed decks | done: 59 rounds on Kaggle (below) |
+| 5. Gate: its deck beats `save_a_tuned_40` on fresh games, and it plays at least as well as `data/networks/best.bpk` | passed; the network ships (below) |
 
 ## Step 1: inputs from the card text (2026-12-24)
 
@@ -181,3 +181,47 @@ each time between moves the network scores exactly equal.
 Sending self-play positions to the GPU in batches could now save at most the
 network's half of a step, less the cost of batching: not worth its
 complexity on 2 cores.
+
+## First long run (Kaggle, 2026-12-25)
+
+Kaggle's T4 (4 CPU cores), 400 self-play games and 20 new decks per round:
+59 rounds in 6 hours, 365 s per round, about 240 s of it self-play. The
+build took 11.5 minutes. The run started from the shipped network.
+
+| Rounds | Decks the best network builds from nothing | New decks | Best deck |
+| --- | --- | --- | --- |
+| 1-10 | 28.0% | 41.7% | 66.2% |
+| 11-20 | 60.4% | 67.5% | 79.2% |
+| 21-30 | 67.7% | 71.0% | 83.4% |
+| 31-40 | 68.2% | 72.0% | 83.8% |
+| 41-50 | 67.0% | 72.9% | 82.3% |
+| 51-59 | 67.7% | 74.8% | 84.9% |
+
+(Means over the rounds, against the six enemy decks.) Building was learned
+in some 20 rounds and then held level; ten candidates were adopted, eight of
+them by round 15.
+
+Round 60 crashed: two Relinquished were equipped to each other and sent each
+other to the Graveyard without end. An absorbed monster could still use its
+own effects from the Spell & Trap zone. Now its effects are off there
+(`CardInstance.absorbed`) and its own Equips go to the Graveyard when it is
+absorbed; `tests/ritual.rs` has the crash and both rules.
+
+## Step 5: the gate, passed (2026-12-25)
+
+The run's `best.bpk` against the network shipped until then, alone, on fresh
+seeds (the network on both sides; a deck-out win counts as a draw):
+
+| Check | Result |
+| --- | --- |
+| Playing, 4,000 mirror games on the six enemy decks, the tuned deck and the run's best deck | 57.5% ±1.5 (49.3% to 67.4% per deck) |
+| The run's best deck against the six enemy decks, 3,000 games | 81.0% ±1.4; `save_a_tuned_40` 55.2% ±1.8 |
+| The same with the earlier network playing both sides, 1,800 games | 76.8% ±1.9; `save_a_tuned_40` 61.1% ±2.3 |
+| The run's best deck against `save_a_tuned_40`, 2,000 games | 82.7% ±1.7 |
+| A deck the network built alone (`ygo build-deck`, 16 tries, 30 s on the phone) | 76.2% ±1.5 against the enemy decks, 76.6% ±1.9 against `save_a_tuned_40` |
+
+It ships as `data/networks/best.bpk`. The owner does not have Dark Titan of
+Terror, one card of the best deck: of eight replacements a second Graceful
+Charity did best, and on new games (6,000 each) the deck scores 82.0% ±1.0
+with it against 79.8% ±1.0 before. That is `data/decks/owner_network_40.json`;
+it beats the tuned deck 84.0% ±1.6.

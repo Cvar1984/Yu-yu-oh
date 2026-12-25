@@ -4,25 +4,25 @@
 use rand_chacha::ChaCha8Rng;
 use rand_core::SeedableRng;
 use ygo_ai::neural::{Judge, Net, cpu};
-use ygo_data::{Collection, OwnedCard};
 use ygo_deckbuilder::build::{build, forecast};
 use ygo_deckbuilder::pool::Pool;
 use ygo_deckbuilder::score::Score;
-use ygo_engine::testing::{bundle, root, sample_deck, shared_from};
+use ygo_engine::testing::{bundle, sample_deck, shared_from, three_copies};
 use ygo_train::building::{Archive, propose, samples};
 use ygo_train::imitation::{Options, Picks, train_on};
 
-/// Save A's tuned deck and the control deck, and only their cards, so the
+/// The owner's tuned deck and an enemy deck, and only their cards, so the
 /// test is quick.
 #[test]
 fn the_network_learns_a_good_deck_and_a_forecast() {
     let b = bundle();
     let good = sample_deck("save_a_tuned_40.json").main;
-    let bad = sample_deck("save_a_control_no_tribute_40.json").main;
-    let mut owned = Collection::load(&root().join("data/collection.json")).unwrap();
-    owned
-        .cards
-        .retain(|c: &OwnedCard| good.contains(&c.id) || bad.contains(&c.id));
+    let bad = sample_deck("enemy_e3_removal.json").main;
+    let mut owned = three_copies(|c| good.contains(&c) || bad.contains(&c));
+    for c in &mut owned.cards {
+        let copies = |main: &[_]| main.iter().filter(|&&m| m == c.id).count();
+        c.copies = copies(&good).max(copies(&bad));
+    }
     let pool = Pool::new(&b, shared_from(ygo_cards::registry()), Some(&owned));
     // The policy target of a part is what is missing from it.
     for s in &samples(&pool, &good, 0.8, true, 5, 1)[1..] {

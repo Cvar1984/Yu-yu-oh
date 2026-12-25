@@ -9,8 +9,8 @@ use ygo_wasm::Host;
 
 const DECKS: [&str; 3] = [
     "save_a_owner_current_40.json",
-    "save_b_dark_plasma_40.json",
-    "save_a_best_overall_40.json",
+    "enemy_e5_dark_plasma_zone.json",
+    "owner_network_40.json",
 ];
 
 fn read(path: &str) -> String {
