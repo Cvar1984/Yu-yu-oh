@@ -69,18 +69,26 @@ impl Game {
         Some((Decision { player, kind }, actions))
     }
 
-    fn stop_at(&mut self, decision: Decision, mut actions: Vec<Action>) {
+    /// Drops the actions `player` may not take now: hand plays they cannot
+    /// pay the toll for, Spells and Traps while those are forbidden,
+    /// anything a continuous effect forbids (Prohibition), and Setting a
+    /// borrowed Spell.
+    fn retain_allowed(&self, player: PlayerId, actions: &mut Vec<Action>) {
         let toll = self.hand_play_toll();
-        if toll > 0 && self.players[decision.player.index()].lp <= toll {
+        if toll > 0 && self.players[player.index()].lp <= toll {
             actions.retain(|a| !self.plays_from_hand(a));
         }
         if self.spells_and_traps_forbidden() {
             actions.retain(|a| !self.plays_spell_or_trap(a));
         }
         actions.retain(|a| !self.action_forbidden(a));
-        actions.retain(|a| {
-            !matches!(a, Action::SetSpellTrap { card } if self.borrowed_by(*card, decision.player))
-        });
+        actions.retain(
+            |a| !matches!(a, Action::SetSpellTrap { card } if self.borrowed_by(*card, player)),
+        );
+    }
+
+    fn stop_at(&mut self, decision: Decision, mut actions: Vec<Action>) {
+        self.retain_allowed(decision.player, &mut actions);
         self.decision = Some(decision);
         self.actions = actions;
         self.update_memory();
@@ -195,7 +203,11 @@ impl Game {
                     let priority = *priority;
                     let group = self.trigger_group();
                     if let Some(first) = group.first() {
-                        let actions = self.trigger_actions();
+                        // A trigger that cannot be activated now (a
+                        // Prohibition names its card) does not activate,
+                        // even a mandatory one.
+                        let mut actions = self.trigger_actions();
+                        self.retain_allowed(first.controller, &mut actions);
                         match actions.first() {
                             None => self.drop_trigger_group(),
                             Some(Action::Activate {
@@ -209,7 +221,6 @@ impl Game {
                                 self.activate(first.controller, card, effect, targets, cost);
                             }
                             Some(_) => {
-                                let mut actions = actions;
                                 if !first.mandatory {
                                     actions.push(Action::Pass);
                                 }

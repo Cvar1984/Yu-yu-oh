@@ -39,6 +39,7 @@ fn turtle_oath_tributes_levels_totalling_eight_from_hand_or_field() {
                     SUMMONED_SKULL,
                     MYSTICAL_ELF,
                     MYSTICAL_ELF,
+                    HAMBURGER_RECIPE,
                 ],
                 &[],
             ],
@@ -46,7 +47,7 @@ fn turtle_oath_tributes_levels_totalling_eight_from_hand_or_field() {
         ),
     )
     .unwrap();
-    // Hand: Skull (6), Elf (4), Elf (4). Sets reaching 8: Skull+Elf x2 and
+    // Hand: Skull (6), Elf (4), Elf (4), and a Spell. Sets reaching 8: Skull+Elf x2 and
     // Elf+Elf. Skull+Elf+Elf is not offered: a monster beyond the ones
     // needed may not be Tributed (Skull+Elf already reach 8).
     let offered = activations(&g, TURTLE_OATH);
@@ -100,8 +101,8 @@ fn ritual_spells_need_their_monster_the_levels_and_the_rule() {
     .unwrap();
     assert_eq!(
         activations(&g, COMMENCEMENT_DANCE).len(),
-        1,
-        "Elf (4) plus two Kuribohs (1 each) reach 6 exactly: one set of three"
+        3,
+        "Elf (4) plus two of the three Kuribohs (1 each) reach 6 exactly"
     );
     let _ = g;
     let base = shared();
@@ -137,9 +138,9 @@ fn relinquished_absorbs_a_monster_and_fights_with_its_stats() {
     )
     .unwrap();
     let offered = activations(&g, BLACK_ILLUSION_RITUAL);
-    // Three Elves: one Elf alone reaches Level 1, so only the 3 singles; a
+    // Four Elves: one Elf alone reaches Level 1, so only the 4 singles; a
     // second Elf would be an excess Tribute.
-    assert_eq!(offered.len(), 3, "{offered:?}");
+    assert_eq!(offered.len(), 4, "{offered:?}");
     let one_elf = offered
         .iter()
         .find(|a| matches!(a, Action::Activate { targets, .. } if targets.len() == 2))

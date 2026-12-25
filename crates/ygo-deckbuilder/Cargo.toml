@@ -12,6 +12,8 @@ ygo-engine.workspace = true
 ygo-ai = { workspace = true, features = ["neural"] }
 rand_core = "0.10"
 rand_chacha = "0.10"
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 ygo-cards.workspace = true

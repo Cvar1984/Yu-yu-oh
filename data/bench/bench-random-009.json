@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-009",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 13599884,
+      "name": "Steel Scorpion",
+      "count": 1
+    },
+    {
+      "id": 14141448,
+      "name": "Great Moth",
+      "count": 3
+    },
+    {
+      "id": 15025844,
+      "name": "Mystical Elf",
+      "count": 1
+    },
+    {
+      "id": 19523799,
+      "name": "Ookazi",
+      "count": 1
+    },
+    {
+      "id": 21263083,
+      "name": "Pale Beast",
+      "count": 2
+    },
+    {
+      "id": 24128274,
+      "name": "Deepsea Warrior",
+      "count": 3
+    },
+    {
+      "id": 30532390,
+      "name": "Sky Scout",
+      "count": 3
+    },
+    {
+      "id": 35316708,
+      "name": "Time Seal",
+      "count": 2
+    },
+    {
+      "id": 36039163,
+      "name": "Penguin Knight",
+      "count": 3
+    },
+    {
+      "id": 36468556,
+      "name": "Ceasefire",
+      "count": 1
+    },
+    {
+      "id": 41392891,
+      "name": "Feral Imp",
+      "count": 1
+    },
+    {
+      "id": 42578427,
+      "name": "Eatgaboon",
+      "count": 3
+    },
+    {
+      "id": 46009906,
+      "name": "Beast Fangs",
+      "count": 2
+    },
+    {
+      "id": 46474915,
+      "name": "Magical Ghost",
+      "count": 1
+    },
+    {
+      "id": 52097679,
+      "name": "Shield & Sword",
+      "count": 3
+    },
+    {
+      "id": 59784896,
+      "name": "Dark Zebra",
+      "count": 1
+    },
+    {
+      "id": 62867251,
+      "name": "Light of Intervention",
+      "count": 3
+    },
+    {
+      "id": 73079365,
+      "name": "Gust",
+      "count": 3
+    },
+    {
+      "id": 83887306,
+      "name": "Two-Pronged Attack",
+      "count": 2
+    },
+    {
+      "id": 90020065,
+      "name": "Jigen Bakudan",
+      "count": 1
+    }
+  ],
+  "extra": [
+    {
+      "id": 1641882,
+      "name": "Fusionist",
+      "count": 1
+    },
+    {
+      "id": 41462083,
+      "name": "Thousand Dragon",
+      "count": 1
+    },
+    {
+      "id": 58528964,
+      "name": "Flame Ghost",
+      "count": 1
+    },
+    {
+      "id": 63519819,
+      "name": "Thousand-Eyes Restrict",
+      "count": 1
+    },
+    {
+      "id": 74703140,
+      "name": "Punished Eagle",
+      "count": 1
+    }
+  ]
+}

@@ -53,7 +53,23 @@ pub unsafe extern "C" fn ygo_handle(ptr: *mut u8, len: usize) -> usize {
 pub unsafe extern "C" fn ygo_set_network(ptr: *mut u8, len: usize) -> usize {
     // SAFETY: as in `ygo_handle`.
     let bytes = unsafe { Vec::from_raw_parts(ptr, len, len) };
-    match HOST.with(|h| h.borrow_mut().set_network(bytes)) {
+    answer(HOST.with(|h| h.borrow_mut().set_network(bytes)))
+}
+
+/// Loads the search bot's network, as `ygo_set_network` does the other.
+///
+/// # Safety
+/// As for `ygo_handle`: `ptr` and `len` come from one `ygo_alloc(len)`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ygo_set_search_network(ptr: *mut u8, len: usize) -> usize {
+    // SAFETY: as in `ygo_handle`.
+    let bytes = unsafe { Vec::from_raw_parts(ptr, len, len) };
+    answer(HOST.with(|h| h.borrow_mut().set_search_network(bytes)))
+}
+
+/// 0, or the length of the error message read through `ygo_response_ptr`.
+fn answer(result: Result<(), String>) -> usize {
+    match result {
         Ok(()) => 0,
         Err(e) => RESPONSE.with(|r| {
             let mut r = r.borrow_mut();

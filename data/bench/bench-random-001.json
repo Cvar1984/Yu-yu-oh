@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-001",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 1
+    },
+    {
+      "id": 4266839,
+      "name": "Kiseitai",
+      "count": 1
+    },
+    {
+      "id": 12206212,
+      "name": "Harpie Lady Sisters",
+      "count": 3
+    },
+    {
+      "id": 24068492,
+      "name": "Just Desserts",
+      "count": 2
+    },
+    {
+      "id": 36304921,
+      "name": "Witty Phantom",
+      "count": 1
+    },
+    {
+      "id": 37313348,
+      "name": "Turtle Tiger",
+      "count": 2
+    },
+    {
+      "id": 41949033,
+      "name": "Dark Assailant",
+      "count": 2
+    },
+    {
+      "id": 42703248,
+      "name": "Giant Trunade",
+      "count": 2
+    },
+    {
+      "id": 44763025,
+      "name": "Delinquent Duo",
+      "count": 1
+    },
+    {
+      "id": 55444629,
+      "name": "Lesser Dragon",
+      "count": 2
+    },
+    {
+      "id": 55784832,
+      "name": "Morinphen",
+      "count": 1
+    },
+    {
+      "id": 55998462,
+      "name": "Metal Fish",
+      "count": 1
+    },
+    {
+      "id": 64389297,
+      "name": "Magical Labyrinth",
+      "count": 1
+    },
+    {
+      "id": 66672569,
+      "name": "Dragon Zombie",
+      "count": 2
+    },
+    {
+      "id": 66719324,
+      "name": "Rain of Mercy",
+      "count": 2
+    },
+    {
+      "id": 72892473,
+      "name": "Card Destruction",
+      "count": 1
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 78423643,
+      "name": "Three-Headed Geedo",
+      "count": 2
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 1
+    },
+    {
+      "id": 81480460,
+      "name": "Barrel Dragon",
+      "count": 2
+    },
+    {
+      "id": 81863068,
+      "name": "Hiro's Shadow Scout",
+      "count": 2
+    },
+    {
+      "id": 87511987,
+      "name": "Spikebot",
+      "count": 2
+    },
+    {
+      "id": 93108433,
+      "name": "Monster Recovery",
+      "count": 2
+    },
+    {
+      "id": 93221206,
+      "name": "Ancient Elf",
+      "count": 1
+    },
+    {
+      "id": 96981563,
+      "name": "Giant Turtle Who Feeds on Flames",
+      "count": 2
+    }
+  ],
+  "extra": [
+    {
+      "id": 11901678,
+      "name": "Black Skull Dragon",
+      "count": 1
+    },
+    {
+      "id": 19066538,
+      "name": "Roaring Ocean Snake",
+      "count": 1
+    },
+    {
+      "id": 25655502,
+      "name": "Bickuribox",
+      "count": 1
+    },
+    {
+      "id": 51828629,
+      "name": "Giltia the D. Knight",
+      "count": 1
+    },
+    {
+      "id": 66889139,
+      "name": "Gaia the Dragon Champion",
+      "count": 1
+    }
+  ]
+}

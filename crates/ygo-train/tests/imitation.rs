@@ -4,7 +4,7 @@
 
 use ygo_ai::neural::{Judge, Net, NeuralPlayer, cpu};
 use ygo_ai::{Player, RandomPlayer, play_game};
-use ygo_engine::testing::{sample_deck, shared_from};
+use ygo_engine::testing::{pool_list, shared_from};
 use ygo_engine::{GameRecord, GameResult, GameSetup, PlayerView, Shared};
 use ygo_train::imitation::{Options, samples, train};
 
@@ -14,10 +14,7 @@ fn shared() -> std::sync::Arc<Shared> {
 
 /// A game between two random players, the first labelled "teacher".
 fn record(seed: u64) -> GameRecord {
-    let decks = [
-        sample_deck("enemy_e3_removal.json"),
-        sample_deck("enemy_e4_big_beatdown.json"),
-    ];
+    let decks = [pool_list(0), pool_list(2)];
     let mut a = RandomPlayer::new(seed);
     let mut b = RandomPlayer::new(seed + 1);
     let mut players: [&mut dyn Player; 2] = [&mut a, &mut b];
@@ -84,10 +81,7 @@ fn a_short_run_reports_and_plays() {
     assert!(epochs[1].samples > 0 && epochs[1].loss.is_finite());
     assert!(epochs[0].held_out > 0, "one record of four held out");
     // The trained network plays a legal game.
-    let decks = [
-        sample_deck("enemy_e3_removal.json"),
-        sample_deck("enemy_e3_removal.json"),
-    ];
+    let decks = [pool_list(0), pool_list(0)];
     let mut a = NeuralPlayer::new(Judge::from(&net), 0.0, 1);
     let mut b = RandomPlayer::new(1);
     let mut players: [&mut dyn Player; 2] = [&mut a, &mut b];

@@ -22,4 +22,4 @@ jobs:
       - run: cargo test --workspace
       - run: cargo run -p ygo-cli -- check-data
       - name: Random-play speed (compare with the baseline in CLAUDE.md)
-        run: cargo run --release -p ygo-cli -- sim data/decks/enemy_e1_toon.json data/decks/enemy_e2_special_summon.json -n 2000
+        run: cargo run --release -p ygo-cli -- sim data/decks/owner_slot3_40.json data/decks/owner_exodia_40.json -n 2000

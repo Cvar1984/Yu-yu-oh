@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-011",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 9159938,
+      "name": "Dark Gray",
+      "count": 2
+    },
+    {
+      "id": 12472242,
+      "name": "Leghul",
+      "count": 1
+    },
+    {
+      "id": 23615409,
+      "name": "Insect Barrier",
+      "count": 2
+    },
+    {
+      "id": 36996508,
+      "name": "Dark Magician",
+      "count": 3
+    },
+    {
+      "id": 37120512,
+      "name": "Sword of Dark Destruction",
+      "count": 1
+    },
+    {
+      "id": 40240595,
+      "name": "Cocoon of Evolution",
+      "count": 1
+    },
+    {
+      "id": 42431843,
+      "name": "Ancient Brain",
+      "count": 2
+    },
+    {
+      "id": 43973174,
+      "name": "The Flute of Summoning Dragon",
+      "count": 2
+    },
+    {
+      "id": 53153481,
+      "name": "Armaill",
+      "count": 1
+    },
+    {
+      "id": 60682203,
+      "name": "Cold Wave",
+      "count": 3
+    },
+    {
+      "id": 67494157,
+      "name": "Crawling Dragon",
+      "count": 3
+    },
+    {
+      "id": 67724379,
+      "name": "Koumori Dragon",
+      "count": 3
+    },
+    {
+      "id": 74677422,
+      "name": "Red-Eyes Black Dragon",
+      "count": 3
+    },
+    {
+      "id": 77414722,
+      "name": "Magic Jammer",
+      "count": 3
+    },
+    {
+      "id": 78780140,
+      "name": "Trent",
+      "count": 3
+    },
+    {
+      "id": 78984772,
+      "name": "Twin-Headed Fire Dragon",
+      "count": 3
+    },
+    {
+      "id": 88733579,
+      "name": "Drill Bug",
+      "count": 2
+    },
+    {
+      "id": 93889755,
+      "name": "Crass Clown",
+      "count": 2
+    }
+  ],
+  "extra": [
+    {
+      "id": 1641882,
+      "name": "Fusionist",
+      "count": 1
+    },
+    {
+      "id": 19066538,
+      "name": "Roaring Ocean Snake",
+      "count": 1
+    },
+    {
+      "id": 54752875,
+      "name": "Twin-Headed Thunder Dragon",
+      "count": 1
+    },
+    {
+      "id": 63519819,
+      "name": "Thousand-Eyes Restrict",
+      "count": 1
+    },
+    {
+      "id": 74703140,
+      "name": "Punished Eagle",
+      "count": 1
+    }
+  ]
+}

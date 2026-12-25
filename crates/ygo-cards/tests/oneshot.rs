@@ -430,6 +430,7 @@ fn the_cheerful_coffin_discards_up_to_three_monsters() {
                     MYSTICAL_ELF,
                     SPARKS,
                     SPARKS,
+                    SPARKS,
                 ],
                 &[],
             ],
@@ -460,7 +461,7 @@ fn the_cheerful_coffin_discards_up_to_three_monsters() {
     answer(&mut g, 0); // Discard another
     play(&mut g, Action::Choose { card: elves[1] });
     assert_eq!(g.graveyard(P0).len(), 3, "both Elves and the Coffin");
-    assert_eq!(g.hand(P0).len(), 2, "the two Sparks stay");
+    assert_eq!(g.hand(P0).len(), 3, "the three Sparks stay");
 }
 
 #[test]

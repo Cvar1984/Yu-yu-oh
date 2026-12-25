@@ -135,7 +135,7 @@ function assert(cond, what) { if (!cond) throw new Error(what); }
   // Import a shipped deck file.
   await page.evaluate(() => { state.game = null; state.view = null; save(); renderSetup(); });
   await page.click('#open-builder');
-  await page.setInputFiles('#b-import', path.join(root, 'data/decks/enemy_e1_toon.json'));
+  await page.setInputFiles('#b-import', path.join(root, 'data/decks/owner_exodia_40.json'));
   const imported = await page.inputValue('#b-name');
   assert((await page.textContent('#b-main-count')).startsWith('40 '), 'imported 40 cards');
   assert((await page.textContent('#b-status')).includes('Legal'), 'imported deck is legal');

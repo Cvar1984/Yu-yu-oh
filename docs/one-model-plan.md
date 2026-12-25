@@ -15,7 +15,7 @@ limit; a collection file is an option (`--collection`), not the default.
 | 2. Today's network takes the new inputs at weight zero, then trains | done |
 | 3. Deck building as decisions of the same network: one card at a time from every card, within the ban list, with a forecast of how the deck will do | done |
 | 4. Both trained together, some games on fixed decks | done: 59 rounds on Kaggle (below) |
-| 5. Gate: its deck beats `save_a_tuned_40` on fresh games, and it plays at least as well as `data/networks/best.bpk` | passed; the network ships (below) |
+| 5. Gate: its deck beats `save_a_tuned_40` on fresh games, and it plays at least as well as `data/networks/best.bpk` | passed on the older rules; not under the merged ones (last section) |
 
 ## Step 1: inputs from the card text (2026-12-24)
 
@@ -225,3 +225,41 @@ was the weak card: of eight replacements a second Graceful
 Charity did best, and on new games (6,000 each) the deck scores 82.0% ±1.0
 with it against 79.8% ±1.0 before. That is `data/decks/owner_network_40.json`;
 it beats the tuned deck 84.0% ±1.6.
+
+## Merged with the other line of work (2026-12-25)
+
+Steps 1 to 5 started from the `main` of 2026-11-28. Meanwhile `main` got the
+game's complete card list (536), its real limits, 6-card hands, the owner's
+two save slots in place of the enemy decks, a learned vector per card, the
+league and a second deck builder (M8). The merge keeps both:
+
+- A network can have the text inputs and the card table; files of either
+  kind load. `Judge` reads the table too.
+- `ygo build-deck` is M8's search; the network's own builder is now
+  `ygo pick-deck` (`ygo_deckbuilder::picks`).
+- `ygo train` takes the options of both. Decks are scored against the
+  `--against` decks, else those in `data/decks`.
+
+`tools/ship_check.py` on fresh seeds, this plan's network against the one on
+`main`, under the merged rules: it fails, so `best.bpk` is `main`'s.
+
+| Check | This plan's network |
+| --- | --- |
+| Alone, overall, 22,000 games | 48.71% ±0.66 |
+| Alone, slot 3 mirror, 8,000 games | 51.55% ±1.10 |
+| Alone, Exodia mirror, 8,000 games | 51.18% ±1.10 |
+| Alone, slot 3 against Exodia, 6,000 games | 41.63% ±1.25 |
+| With search, 600 games | 44.00% ±3.97 |
+
+At building it is far ahead, as `main`'s network never learned it. Best of 16
+decks each, against the two save slots and six held-out decks, 8,000 new
+games, `best.bpk` playing: 84.1% ±0.8 against 23.7% ±0.9. So it ships as
+`data/networks/builder.bpk`, for picking only.
+
+`owner_network_40` broke the game's limits (3 Mirror Force, 3 Snatch Steal, 2
+Dark Hole; each is limited to 1). The new one, `data/built/owner_network_40.json`,
+is the 84.1% deck. It scores 68.8% against the owner's Exodia deck and 59.8%
+against slot 3.
+
+Next: joint training from `best.bpk` under the merged rules, until one
+network passes at both jobs.

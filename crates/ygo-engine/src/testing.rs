@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ygo_data::{Bundle, CardId, CardKind, Deck, Rules};
+use ygo_data::{Bundle, CardId, CardKind, Deck, DeckEntry, Rules};
 
 use std::collections::BTreeSet;
 
@@ -71,6 +71,44 @@ pub fn three_copies(keep: impl Fn(CardId) -> bool) -> ygo_data::Collection {
 
 pub fn sample_deck(name: &str) -> DeckList {
     DeckList::from(&Deck::load(&root().join("data/decks").join(name)).unwrap())
+}
+
+/// A legal 40-card deck made from the pool, with no file behind it: the
+/// Main Deck cards in id order, one copy each, starting at card
+/// `40 * part` and wrapping round, so successive parts cover every card.
+pub fn pool_deck(part: usize) -> Deck {
+    let shared = shared();
+    let pool = &shared.pool;
+    let mut cards: Vec<&crate::CardStats> = (0..pool.len() as u16)
+        .map(crate::CardIndex)
+        .map(|i| pool.get(i))
+        .filter(|c| c.is_main_deck())
+        .collect();
+    cards.sort_by_key(|c| c.id);
+    let main = cards
+        .iter()
+        .cycle()
+        .skip(40 * part)
+        .take(40)
+        .map(|c| DeckEntry {
+            id: c.id,
+            name: Some(c.name.clone()),
+            count: 1,
+        })
+        .collect();
+    Deck {
+        schema_version: ygo_data::SCHEMA_VERSION,
+        name: format!("Pool part {part}"),
+        played_by: None,
+        notes: None,
+        main,
+        extra: Vec::new(),
+    }
+}
+
+/// [`pool_deck`] as the engine's deck list.
+pub fn pool_list(part: usize) -> DeckList {
+    DeckList::from(&pool_deck(part))
 }
 
 /// The lowest `n` Normal Monster ids, three copies each where needed:

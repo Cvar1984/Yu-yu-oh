@@ -4,7 +4,7 @@ mod common;
 
 use std::collections::BTreeSet;
 
-use common::{normal_deck, sample_deck, shared};
+use common::{normal_deck, pool_deck, sample_deck, shared};
 use ygo_data::CardId;
 use ygo_engine::{DeckList, Game, GameSetup, InstanceId, Location, Phase, PlayerId, SetupError};
 
@@ -99,16 +99,11 @@ fn first_player_is_chosen_by_the_seed_or_the_setup() {
 
 #[test]
 fn sample_decks_load_including_effect_cards() {
-    let setup = GameSetup::new(
-        [
-            sample_deck("save_a_owner_current_40.json"),
-            sample_deck("enemy_e5_dark_plasma_zone.json"),
-        ],
-        11,
-    );
+    let exodia = sample_deck("owner_exodia_40.json");
+    let setup = GameSetup::new([exodia.clone(), exodia], 11);
     let g = Game::new(shared(), &setup).unwrap();
-    assert_eq!(g.player(PlayerId(0)).deck.len(), 35);
-    assert_eq!(g.player(PlayerId(1)).deck.len(), 35);
+    assert_eq!(g.player(PlayerId(0)).deck.len(), 34);
+    assert_eq!(g.player(PlayerId(1)).deck.len(), 34);
 }
 
 #[test]
@@ -179,11 +174,28 @@ fn extra_deck_cards_start_in_the_extra_zone() {
 #[test]
 fn deck_list_expands_entry_counts() {
     let deck =
-        ygo_data::Deck::load(&common::root().join("data/decks/save_a_owner_current_40.json"))
-            .unwrap();
+        ygo_data::Deck::load(&common::root().join("data/decks/owner_exodia_40.json")).unwrap();
     let list = DeckList::from(&deck);
     assert_eq!(list.main.len(), 40);
-    assert!(list.extra.is_empty());
+    assert_eq!(list.extra.len(), deck.extra_size());
+}
+
+#[test]
+fn pool_decks_are_legal_and_together_hold_every_main_deck_card() {
+    let b = ygo_engine::testing::bundle();
+    let mut seen = BTreeSet::new();
+    for part in 0..20 {
+        let deck = pool_deck(part);
+        let problems = ygo_data::check_deck(&deck, &b.cards, &b.banlist, &b.rules, None);
+        assert!(problems.is_empty(), "part {part}: {problems:?}");
+        seen.extend(deck.main.iter().map(|e| e.id));
+    }
+    let shared = shared();
+    let main_deck = (0..shared.pool.len() as u16)
+        .map(|i| shared.pool.get(ygo_engine::CardIndex(i)))
+        .filter(|c| c.is_main_deck())
+        .count();
+    assert_eq!(seen.len(), main_deck);
 }
 
 #[test]

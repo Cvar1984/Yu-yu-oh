@@ -34,11 +34,11 @@ fn nobody_draws_on_their_first_turn() {
     let mut g = game();
     let events = play(&mut g, Action::EndTurn);
     assert_eq!((g.turn(), g.turn_player()), (2, PlayerId(1)));
-    assert_eq!(g.player(PlayerId(1)).hand.len(), 5);
-    assert_eq!(g.player(PlayerId(1)).deck.len(), 35);
+    assert_eq!(g.player(PlayerId(1)).hand.len(), 6);
+    assert_eq!(g.player(PlayerId(1)).deck.len(), 34);
     assert!(!events.iter().any(|e| matches!(e, Event::Drew { .. })));
     play(&mut g, Action::EndTurn);
-    assert_eq!(g.player(PlayerId(0)).hand.len(), 6, "turn 3: a normal draw");
+    assert_eq!(g.player(PlayerId(0)).hand.len(), 7, "turn 3: a normal draw");
 }
 
 #[test]
@@ -49,9 +49,9 @@ fn flip_second_player_skips_draw_and_the_opponent_draws_on_turn_2() {
     assert_eq!(g.turn(), 2);
     assert_eq!(g.turn_player(), PlayerId(1));
     assert_eq!(g.phase(), Phase::Main1);
-    assert_eq!(g.player(PlayerId(1)).hand.len(), 6);
-    assert_eq!(g.player(PlayerId(1)).deck.len(), 34);
-    let drawn = g.player(PlayerId(1)).hand[5];
+    assert_eq!(g.player(PlayerId(1)).hand.len(), 7);
+    assert_eq!(g.player(PlayerId(1)).deck.len(), 33);
+    let drawn = g.player(PlayerId(1)).hand[6];
     assert_eq!(g.instance(drawn).location, Location::Hand);
     assert_eq!(
         events,
@@ -77,13 +77,13 @@ fn flip_second_player_skips_draw_and_the_opponent_draws_on_turn_2() {
 }
 
 #[test]
-fn doing_nothing_ends_by_deck_out_on_turn_73() {
-    // 35 cards after the opening hand, and nobody draws on their first
-    // turn. Player 0 draws on turns 3 to 71 and finds an empty deck on
-    // turn 73; player 1 drew their last card on turn 72.
+fn doing_nothing_ends_by_deck_out_on_turn_71() {
+    // 34 cards after the opening hand of 6, and nobody draws on their
+    // first turn. Player 0 draws on turns 3 to 69 and finds an empty deck
+    // on turn 71; player 1 drew their last card on turn 70.
     let mut g = game();
     end_turns_until_over(&mut g);
-    assert_eq!(g.turn(), 73);
+    assert_eq!(g.turn(), 71);
     assert_eq!(
         g.result(),
         Some(GameResult::Win {
@@ -100,9 +100,9 @@ fn doing_nothing_ends_by_deck_out_on_turn_73() {
 fn flip_first_player_skips_draw() {
     let shared = shared_with(|r| r.turn.first_player_skips_draw = false);
     let mut g = Game::new(shared, &setup(1)).unwrap();
-    assert_eq!(g.player(PlayerId(0)).hand.len(), 6, "drew on turn 1");
+    assert_eq!(g.player(PlayerId(0)).hand.len(), 7, "drew on turn 1");
     end_turns_until_over(&mut g);
-    assert_eq!(g.turn(), 71);
+    assert_eq!(g.turn(), 69);
     assert_eq!(
         g.result(),
         Some(GameResult::Win {
@@ -139,11 +139,11 @@ fn flip_deck_out_loses_then_the_turn_cap_draws_the_game() {
 }
 
 #[test]
-fn hand_limit_after_draw_when_the_rules_say_so() {
-    // Max hand 4: the opening 5 cards already exceed it at turn 1, and the
+fn flip_hand_limit_check_to_after_draw() {
+    // Max hand 5: the opening 6 cards already exceed it at turn 1, and the
     // check happens in the Draw Phase before any Main Phase action.
     let shared = shared_with(|r| {
-        r.hand.max_size = 4;
+        r.hand.max_size = 5;
         r.hand.hand_limit_check = HandLimitCheck::AfterDraw;
     });
     let mut g = Game::new(shared, &setup(1)).unwrap();
@@ -151,7 +151,7 @@ fn hand_limit_after_draw_when_the_rules_say_so() {
     let d = g.pending_decision().unwrap();
     assert_eq!((d.player, d.kind), (PlayerId(0), DecisionKind::HandLimit));
     let actions = g.legal_actions();
-    assert_eq!(actions.len(), 5);
+    assert_eq!(actions.len(), 6);
     assert!(actions.iter().all(|a| matches!(a, Action::Discard { .. })));
     assert_eq!(
         g.apply(&Action::EndTurn),
@@ -171,29 +171,31 @@ fn hand_limit_after_draw_when_the_rules_say_so() {
     );
     assert_eq!(g.instance(card).location, Location::Graveyard);
     assert_eq!(g.player(PlayerId(0)).graveyard, vec![card]);
-    assert_eq!(g.player(PlayerId(0)).hand.len(), 4);
+    assert_eq!(g.player(PlayerId(0)).hand.len(), 5);
     assert_eq!(g.phase(), Phase::Main1);
 
-    // Player 1 holds 5 on turn 2 (no first-turn draw) and discards once.
+    // Player 1 holds 6 on turn 2 (no first-turn draw) and discards once.
     play(&mut g, Action::EndTurn);
     assert_eq!(g.turn_player(), PlayerId(1));
     assert_eq!(g.phase(), Phase::Draw);
-    assert_eq!(g.legal_actions().len(), 5);
+    assert_eq!(g.legal_actions().len(), 6);
     let a = g.legal_actions()[0].clone();
     play(&mut g, a);
     assert_eq!(g.phase(), Phase::Main1);
-    assert_eq!(g.player(PlayerId(1)).hand.len(), 4);
+    assert_eq!(g.player(PlayerId(1)).hand.len(), 5);
 }
 
 #[test]
-fn flip_hand_limit_check_to_the_official_end_phase() {
+fn hand_limit_is_checked_in_the_turn_players_end_phase() {
+    // Owner, 2026-12-18: the official End Phase check. Max hand 5 against
+    // the opening 6, so both players are over it from the start.
     let shared = shared_with(|r| {
-        r.hand.max_size = 4;
+        r.hand.max_size = 5;
         r.hand.hand_limit_check = HandLimitCheck::EndPhase;
     });
     let mut g = Game::new(shared, &setup(1)).unwrap();
     assert_eq!(g.phase(), Phase::Main1, "no discard in the Draw Phase");
-    assert_eq!(g.player(PlayerId(0)).hand.len(), 5);
+    assert_eq!(g.player(PlayerId(0)).hand.len(), 6);
 
     play(&mut g, Action::EndTurn);
     assert_eq!(g.phase(), Phase::End);
@@ -204,7 +206,16 @@ fn flip_hand_limit_check_to_the_official_end_phase() {
     play(&mut g, a);
     assert_eq!(g.turn(), 2);
     assert_eq!(g.turn_player(), PlayerId(1));
-    assert_eq!(g.player(PlayerId(0)).hand.len(), 4);
+    assert_eq!(g.player(PlayerId(0)).hand.len(), 5);
+    assert_eq!(
+        g.player(PlayerId(1)).hand.len(),
+        6,
+        "only the turn player discards: player 1 waits for their own End Phase"
+    );
+
+    play(&mut g, Action::EndTurn);
+    let d = g.pending_decision().unwrap();
+    assert_eq!((d.player, d.kind), (PlayerId(1), DecisionKind::HandLimit));
 }
 
 #[test]
@@ -213,6 +224,6 @@ fn hand_limit_tests_cover_both_modes() {
     for mode in [HandLimitCheck::AfterDraw, HandLimitCheck::EndPhase] {
         let shared = shared_with(|r| r.hand.hand_limit_check = mode);
         let g = Game::new(shared, &setup(1)).unwrap();
-        assert_eq!(g.player(PlayerId(0)).hand.len(), 5);
+        assert_eq!(g.player(PlayerId(0)).hand.len(), 6);
     }
 }

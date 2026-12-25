@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-015",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 2311603,
+      "name": "Overdrive",
+      "count": 3
+    },
+    {
+      "id": 3819470,
+      "name": "Seven Tools of the Bandit",
+      "count": 2
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 14141448,
+      "name": "Great Moth",
+      "count": 3
+    },
+    {
+      "id": 32269855,
+      "name": "The All-Seeing White Tiger",
+      "count": 1
+    },
+    {
+      "id": 35316708,
+      "name": "Time Seal",
+      "count": 3
+    },
+    {
+      "id": 37120512,
+      "name": "Sword of Dark Destruction",
+      "count": 3
+    },
+    {
+      "id": 37313786,
+      "name": "Gamble",
+      "count": 2
+    },
+    {
+      "id": 49587034,
+      "name": "Lightforce Sword",
+      "count": 3
+    },
+    {
+      "id": 51275027,
+      "name": "The Unhappy Maiden",
+      "count": 3
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 2
+    },
+    {
+      "id": 66516792,
+      "name": "Serpent Night Dragon",
+      "count": 3
+    },
+    {
+      "id": 72053645,
+      "name": "Weather Report",
+      "count": 1
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 3
+    },
+    {
+      "id": 81386177,
+      "name": "Bottom Dweller",
+      "count": 2
+    },
+    {
+      "id": 83225447,
+      "name": "Stim-Pack",
+      "count": 2
+    },
+    {
+      "id": 88733579,
+      "name": "Drill Bug",
+      "count": 1
+    },
+    {
+      "id": 94675535,
+      "name": "Larvas",
+      "count": 2
+    }
+  ],
+  "extra": [
+    {
+      "id": 1641882,
+      "name": "Fusionist",
+      "count": 1
+    },
+    {
+      "id": 25655502,
+      "name": "Bickuribox",
+      "count": 1
+    },
+    {
+      "id": 45231177,
+      "name": "Flame Swordsman",
+      "count": 1
+    },
+    {
+      "id": 58528964,
+      "name": "Flame Ghost",
+      "count": 1
+    },
+    {
+      "id": 70681994,
+      "name": "Dragoness the Wicked Knight",
+      "count": 1
+    }
+  ]
+}

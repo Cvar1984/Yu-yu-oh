@@ -5,5 +5,7 @@
 //! build decks from scored ones (`building`).
 
 pub mod building;
+pub mod glicko;
 pub mod imitation;
+pub mod league;
 pub mod selfplay;

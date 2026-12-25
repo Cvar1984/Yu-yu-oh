@@ -242,6 +242,7 @@ fn thunder_dragon_discards_itself_to_add_two_more() {
             MYSTICAL_ELF,
             MYSTICAL_ELF,
             MYSTICAL_ELF,
+            MYSTICAL_ELF,
             THUNDER_DRAGON,
             THUNDER_DRAGON,
         ],
@@ -736,6 +737,7 @@ fn magical_labyrinth_turns_labyrinth_wall_into_wall_shadow() {
         &[
             LABYRINTH_WALL,
             MAGICAL_LABYRINTH,
+            MYSTICAL_ELF,
             MYSTICAL_ELF,
             MYSTICAL_ELF,
             MYSTICAL_ELF,

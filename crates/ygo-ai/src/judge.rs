@@ -13,8 +13,8 @@ use std::sync::Arc;
 
 use burn::nn::Linear;
 
-use crate::encode::{ACTION_F, CARD_F, DECK_FLAG, Encoded, LINGER_F};
-use crate::neural::Net;
+use crate::encode::{ACTION_F, ACTION_ROWS, CARD_F, DECK_FLAG, Encoded, LINGER_F};
+use crate::neural::{CardTable, Net};
 
 /// Card results kept before starting over: a few megabytes, more than one
 /// game needs.
@@ -75,6 +75,45 @@ impl Layer {
     }
 }
 
+/// A network's card table, worked out ahead: what each row adds to the
+/// first card layer, and in each of an action's places to the action layer.
+struct Table {
+    card: Vec<f32>,
+    action: [Vec<f32>; ACTION_ROWS],
+}
+
+impl Table {
+    fn new(t: &CardTable) -> Self {
+        let rows = t.rows.weight.val();
+        let [_, dim] = rows.dims();
+        let rows = rows.into_data().try_to_vec::<f32>().expect("f32 rows");
+        let (card, action) = (Layer::new(&t.card), Layer::new(&t.action));
+        let mut out = Vec::new();
+        let mut all = |layer: &Layer, place: usize| {
+            let mut table = Vec::with_capacity(rows.len() / dim * layer.bias.len());
+            for row in rows.chunks_exact(dim) {
+                let before = std::iter::repeat_n(0.0, place * dim);
+                layer.forward(before.chain(row.iter().copied()), &mut out);
+                // The bias counts once, with the first place.
+                if place > 0 {
+                    out.iter_mut().zip(&layer.bias).for_each(|(o, b)| *o -= b);
+                }
+                table.extend_from_slice(&out);
+            }
+            table
+        };
+        Self {
+            card: all(&card, 0),
+            action: std::array::from_fn(|place| all(&action, place)),
+        }
+    }
+}
+
+/// Row `row` of a table whose rows are `width` long.
+fn row(table: &[f32], row: u32, width: usize) -> &[f32] {
+    &table[row as usize * width..][..width]
+}
+
 struct Layers {
     card1: Layer,
     card2: Layer,
@@ -86,10 +125,12 @@ struct Layers {
     act_state: Layer,
     act_out: Layer,
     value: Layer,
+    table: Option<Table>,
 }
 
-/// A card vector and what the per-card net made of it.
+/// A card vector, its table row, and what the per-card net made of them.
 struct Kept {
+    row: u32,
     vector: Vec<f32>,
     result: Vec<f32>,
 }
@@ -98,7 +139,7 @@ struct Kept {
 /// its own memory of cards; that memory never changes an answer.
 pub struct Judge {
     layers: Arc<Layers>,
-    /// By the hash of the vector.
+    /// By the hash of the vector and the row.
     cards: HashMap<u64, Kept>,
 }
 
@@ -131,16 +172,17 @@ impl From<&Net> for Judge {
                 act_state: Layer::new(&net.act_state),
                 act_out: Layer::new(&net.act_out),
                 value: Layer::new(&net.value),
+                table: net.cards.as_ref().map(Table::new),
             }),
             cards: HashMap::new(),
         }
     }
 }
 
-/// A quick hash of a card vector, four numbers at a time.
-fn hash(v: &[f32]) -> u64 {
+/// A quick hash of a card vector and its row, four numbers at a time.
+fn hash(v: &[f32], row: u32) -> u64 {
     const M: u64 = 0x9E37_79B9_7F4A_7C15;
-    let mut lanes = [1u64, 2, 3, 4];
+    let mut lanes = [1 + (u64::from(row) << 3), 2, 3, 4];
     let mix = |lane: &mut u64, x: f32| {
         *lane = (lane.rotate_left(23) ^ u64::from(x.to_bits())).wrapping_mul(M);
     };
@@ -176,23 +218,29 @@ impl Judge {
         let card = l.card2.bias.len();
         let (mut table, mut deck) = (vec![0.0; card], vec![0.0; card]);
         let (mut in_play, mut in_deck) = (0, 0);
-        for v in decision.cards.as_chunks::<CARD_F>().0 {
+        for (i, v) in decision.cards.as_chunks::<CARD_F>().0.iter().enumerate() {
             let (sum, count) = match v[DECK_FLAG] == 1.0 {
                 true => (&mut deck, &mut in_deck),
                 false => (&mut table, &mut in_play),
             };
             *count += 1;
-            let key = hash(v);
+            // Without a table the row makes no difference.
+            let card_row = l.table.as_ref().map_or(0, |_| decision.card_rows[i]);
+            let key = hash(v, card_row);
             match self.cards.get(&key) {
-                Some(kept) if kept.vector == v => add(sum, &kept.result),
+                Some(kept) if kept.row == card_row && kept.vector == v => add(sum, &kept.result),
                 _ => {
-                    l.card1.forward_relu(v.iter().copied(), &mut x);
-                    l.card2.forward_relu(x.iter().copied(), &mut y);
+                    l.card1.forward(v.iter().copied(), &mut x);
+                    if let Some(t) = &l.table {
+                        add(&mut x, row(&t.card, card_row, card));
+                    }
+                    l.card2.forward_relu(x.iter().map(|x| x.max(0.0)), &mut y);
                     add(sum, &y);
                     if self.cards.len() >= KEPT_CARDS {
                         self.cards.clear();
                     }
                     let kept = Kept {
+                        row: card_row,
                         vector: v.to_vec(),
                         result: y.clone(),
                     };
@@ -226,8 +274,15 @@ impl Judge {
             .as_chunks::<ACTION_F>()
             .0
             .iter()
-            .map(|v| {
+            .enumerate()
+            .map(|(i, v)| {
                 l.act.forward(v.iter().copied(), &mut x);
+                if let Some(t) = &l.table {
+                    let rows = &decision.action_rows[i * ACTION_ROWS..][..ACTION_ROWS];
+                    for (table, &r) in t.action.iter().zip(rows) {
+                        add(&mut x, row(table, r, from_state.len()));
+                    }
+                }
                 add(&mut x, &from_state);
                 l.act_out.forward(x.iter().map(|x| x.max(0.0)), &mut y);
                 y[0]

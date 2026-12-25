@@ -26,11 +26,13 @@ pub struct SimOptions<'a> {
 }
 
 /// What one game left for the report.
-struct Played {
-    first: PlayerId,
-    result: GameResult,
-    turns: u32,
-    actions: usize,
+pub struct Played {
+    /// The game's number: it used seed `seed + index`.
+    pub index: u32,
+    pub first: PlayerId,
+    pub result: GameResult,
+    pub turns: u32,
+    pub actions: usize,
 }
 
 /// Outcome counts, split by who went first.
@@ -69,45 +71,18 @@ impl Tally {
 
 /// Plays the games, prints the report and returns the tally.
 pub fn run(bots: &Bots, opts: &SimOptions) -> Result<Tally, Box<dyn std::error::Error>> {
-    let shared = bots.shared.clone();
-    let (bot_a, bot_b) = (bots.load(opts.bot_a)?, bots.load(opts.bot_b)?);
-    let (deck_a, deck_b) = (opts.deck_a, opts.deck_b);
-    let decks = [DeckList::from(deck_a), DeckList::from(deck_b)];
-
     let started = Instant::now();
-    let play = |i: u32| -> Result<Played, String> {
-        let mut setup = GameSetup::new(decks.clone(), opts.seed.wrapping_add(u64::from(i)));
-        setup.first_player = Some(PlayerId((i % 2) as u8));
-        setup.max_turns = opts.max_turns;
-        let mut a = bot_a.player(setup.seed ^ 0xA);
-        let mut b = bot_b.player(setup.seed ^ 0xB);
-        let mut players: [&mut dyn Player; 2] = [a.as_mut(), b.as_mut()];
-        let labels = [opts.bot_a.to_string(), opts.bot_b.to_string()];
-        let (game, record) =
-            play_game(shared.clone(), &setup, &mut players, labels).map_err(|e| e.to_string())?;
-        if let Some(dir) = opts.record_dir {
-            let path = dir.join(format!("game-{}.jsonl", setup.seed));
-            std::fs::write(&path, record.to_jsonl())
-                .map_err(|source| DataError::Io { path, source }.to_string())?;
-        }
-        Ok(Played {
-            first: setup.first_player.unwrap(),
-            result: record.result.expect("a played-out game has a result"),
-            turns: game.turn(),
-            actions: record.actions.len(),
-        })
-    };
+    let games = play_games(bots, opts)?;
     let mut tally = Tally::default();
     let mut actions = 0u64;
-    for played in in_parallel(opts.games, opts.threads, play) {
-        let p = played?;
+    for p in &games {
         tally.record(p.first, p.result, p.turns);
         actions += p.actions as u64;
     }
     let elapsed = started.elapsed().as_secs_f64();
 
-    println!("A: {}", deck_a.name);
-    println!("B: {}", deck_b.name);
+    println!("A: {}", opts.deck_a.name);
+    println!("B: {}", opts.deck_b.name);
     println!(
         "games: {}  {} vs {}  seed {}",
         opts.games, opts.bot_a, opts.bot_b, opts.seed
@@ -142,6 +117,45 @@ pub fn run(bots: &Bots, opts: &SimOptions) -> Result<Tally, Box<dyn std::error::
         actions as f64 / elapsed
     );
     Ok(tally)
+}
+
+/// Plays the games without a report: game `i` uses seed `seed + i`, and A
+/// goes first in the even-numbered ones. The games come back in game order,
+/// whatever the number of threads.
+pub fn play_games(
+    bots: &Bots,
+    opts: &SimOptions,
+) -> Result<Vec<Played>, Box<dyn std::error::Error>> {
+    let shared = bots.shared.clone();
+    let (bot_a, bot_b) = (bots.load(opts.bot_a)?, bots.load(opts.bot_b)?);
+    let decks = [DeckList::from(opts.deck_a), DeckList::from(opts.deck_b)];
+    let play = |i: u32| -> Result<Played, String> {
+        let mut setup = GameSetup::new(decks.clone(), opts.seed.wrapping_add(u64::from(i)));
+        setup.first_player = Some(PlayerId((i % 2) as u8));
+        setup.max_turns = opts.max_turns;
+        let mut a = bot_a.player(setup.seed ^ 0xA);
+        let mut b = bot_b.player(setup.seed ^ 0xB);
+        let mut players: [&mut dyn Player; 2] = [a.as_mut(), b.as_mut()];
+        let labels = [opts.bot_a.to_string(), opts.bot_b.to_string()];
+        let (game, record) =
+            play_game(shared.clone(), &setup, &mut players, labels).map_err(|e| e.to_string())?;
+        if let Some(dir) = opts.record_dir {
+            let path = dir.join(format!("game-{}.jsonl", setup.seed));
+            std::fs::write(&path, record.to_jsonl())
+                .map_err(|source| DataError::Io { path, source }.to_string())?;
+        }
+        Ok(Played {
+            index: i,
+            first: setup.first_player.unwrap(),
+            result: record.result.expect("a played-out game has a result"),
+            turns: game.turn(),
+            actions: record.actions.len(),
+        })
+    };
+    let games: Result<Vec<Played>, String> = in_parallel(opts.games, opts.threads, play)
+        .into_iter()
+        .collect();
+    Ok(games?)
 }
 
 /// Win rate for A with a 95% normal-approximation confidence interval.

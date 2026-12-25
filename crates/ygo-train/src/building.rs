@@ -11,9 +11,9 @@ use rand_core::{Rng, SeedableRng};
 use ygo_ai::encode::encode_pick;
 use ygo_ai::neural::Judge;
 use ygo_data::CardId;
-use ygo_deckbuilder::build::build;
-use ygo_deckbuilder::pool::Pool;
-use ygo_deckbuilder::score::Score;
+use ygo_deckbuilder::picks::build::build;
+use ygo_deckbuilder::picks::pool::Pool;
+use ygo_deckbuilder::picks::score::Score;
 
 use crate::imitation::Sample;
 

@@ -53,12 +53,12 @@ fn confiscation_pays_1000_shows_the_hand_and_discards_the_chosen_card() {
     assert_eq!(g.player(P0).lp, 7000);
     assert!(decision_is(&g, P0, DecisionKind::Choose));
     let seen = g.observe(P0).revealed;
-    assert_eq!(seen.len(), 5, "the whole hand is shown");
+    assert_eq!(seen.len(), 6, "the whole hand is shown");
     assert!(seen.iter().all(|c| matches!(c, VisibleCard::Known { .. })));
     let celtic = in_hand(&g, P1, CELTIC_GUARDIAN);
     play(&mut g, Action::Choose { card: celtic });
     assert_eq!(g.instance(celtic).location, Location::Graveyard);
-    assert_eq!(g.player(P1).hand.len(), 4);
+    assert_eq!(g.player(P1).hand.len(), 5);
 }
 
 #[test]
@@ -72,7 +72,7 @@ fn the_forceful_sentry_puts_the_chosen_card_back_into_a_shuffled_deck() {
     let celtic = in_hand(&g, P1, CELTIC_GUARDIAN);
     let events = play(&mut g, Action::Choose { card: celtic });
     assert_eq!(g.instance(celtic).location, Location::Deck);
-    assert_eq!(g.deck_size(P1), 36);
+    assert_eq!(g.deck_size(P1), 35);
     assert!(events.contains(&Event::DeckShuffled { player: P1 }));
 }
 
@@ -81,7 +81,7 @@ fn delinquent_duo_discards_one_at_random_then_one_of_the_opponents_choice() {
     let mut g = Game::new(shared(), &stacked([&[DELINQUENT_DUO], &[]], MYSTICAL_ELF)).unwrap();
     activate(&mut g, DELINQUENT_DUO);
     assert_eq!(g.player(P0).lp, 7000);
-    assert_eq!(g.player(P1).hand.len(), 4, "one random discard");
+    assert_eq!(g.player(P1).hand.len(), 5, "one random discard");
     assert!(
         decision_is(&g, P1, DecisionKind::Choose),
         "{:?}",
@@ -89,7 +89,7 @@ fn delinquent_duo_discards_one_at_random_then_one_of_the_opponents_choice() {
     );
     let pick = g.legal_actions()[0].clone();
     play(&mut g, pick);
-    assert_eq!(g.player(P1).hand.len(), 3);
+    assert_eq!(g.player(P1).hand.len(), 4);
     assert_eq!(g.graveyard(P1).len(), 2);
 }
 
@@ -121,7 +121,7 @@ fn painful_choice_shows_five_the_opponent_picks_one_the_rest_are_discarded() {
     for &c in [picked[0], picked[1], picked[3], picked[4]].iter() {
         assert_eq!(g.instance(c).location, Location::Graveyard);
     }
-    assert_eq!(g.deck_size(P0), 35 - 5);
+    assert_eq!(g.deck_size(P0), 34 - 5);
 }
 
 #[test]
@@ -173,6 +173,7 @@ fn hiros_shadow_scout_makes_the_opponent_draw_three_and_discard_the_spells() {
             [
                 &[HIROS_SHADOW_SCOUT],
                 &[
+                    MYSTICAL_ELF,
                     MYSTICAL_ELF,
                     MYSTICAL_ELF,
                     MYSTICAL_ELF,

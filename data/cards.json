@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "source": "YGOPRODeck API v7; LOB/MRD/SRL fetched 2026-11-16, 66 extra cards fetched 2026-11-19, PSV fetched 2026-11-21",
+ "source": "YGOPRODeck API v7; LOB/MRD/SRL fetched 2026-11-16, 66 extra cards fetched 2026-11-19, PSV fetched 2026-11-21, Lord of D. fetched 2026-12-18",
  "sets": [
   "LOB",
   "MRD",
@@ -8,7 +8,7 @@
   "PSV",
   "EXTRA"
  ],
- "count": 535,
+ "count": 536,
  "cards": [
   {
    "id": 39111158,
@@ -16568,7 +16568,126 @@
     "url_full": "https://images.ygoprodeck.com/images/cards/9786492.jpg",
     "url_small": "https://images.ygoprodeck.com/images/cards_small/9786492.jpg"
    }
+  },
+  {
+   "id": 17985575,
+   "name": "Lord of D.",
+   "type": "Effect Monster",
+   "frame_type": "effect",
+   "text": "Neither player can target Dragon monsters on the field with card effects.",
+   "level": 4,
+   "atk": 1200,
+   "def": 1100,
+   "race": "Spellcaster",
+   "attribute": "DARK",
+   "printings": [
+    {
+     "set": "KC01",
+     "number": 30,
+     "code": "KC01-EN030",
+     "rarity": "Ultra Rare",
+     "set_name": "25th Anniversary Ultimate Kaiba Set"
+    },
+    {
+     "set": "BPT",
+     "number": 4,
+     "code": "BPT-004",
+     "rarity": "Secret Rare",
+     "set_name": "Booster Pack Collectors Tins 2002"
+    },
+    {
+     "set": "DLG1",
+     "number": 87,
+     "code": "DLG1-EN087",
+     "rarity": "Common",
+     "set_name": "Dark Legends"
+    },
+    {
+     "set": "SDDC",
+     "number": 15,
+     "code": "SDDC-EN015",
+     "rarity": "Common",
+     "set_name": "Dragons Collide Structure Deck"
+    },
+    {
+     "set": "DL17",
+     "number": 1,
+     "code": "DL17-EN001",
+     "rarity": "Rare",
+     "set_name": "Duelist League 17 participation cards"
+    },
+    {
+     "set": "DPBC",
+     "number": 17,
+     "code": "DPBC-EN017",
+     "rarity": "Common",
+     "set_name": "Duelist Pack: Battle City"
+    },
+    {
+     "set": "DPKB",
+     "number": 9,
+     "code": "DPKB-EN009",
+     "rarity": "Common",
+     "set_name": "Duelist Pack: Kaiba"
+    },
+    {
+     "set": "RP01",
+     "number": 86,
+     "code": "RP01-EN086",
+     "rarity": "Rare",
+     "set_name": "Retro Pack"
+    },
+    {
+     "set": "STP1",
+     "number": 5,
+     "code": "STP1-EN005",
+     "rarity": "Super Rare",
+     "set_name": "Speed Duel Tournament Pack 1"
+    },
+    {
+     "set": "STP6",
+     "number": 16,
+     "code": "STP6-EN016",
+     "rarity": "Common",
+     "set_name": "Speed Duel Tournament Pack 6"
+    },
+    {
+     "set": "SDK",
+     "number": 41,
+     "code": "SDK-041",
+     "rarity": "Super Rare",
+     "set_name": "Starter Deck: Kaiba"
+    },
+    {
+     "set": "SDK",
+     "number": 38,
+     "code": "SDK-E038",
+     "rarity": "Super Rare",
+     "set_name": "Starter Deck: Kaiba"
+    },
+    {
+     "set": "SKE",
+     "number": 16,
+     "code": "SKE-016",
+     "rarity": "Common",
+     "set_name": "Starter Deck: Kaiba Evolution"
+    },
+    {
+     "set": "SDKS",
+     "number": 11,
+     "code": "SDKS-EN011",
+     "rarity": "Common",
+     "set_name": "Structure Deck: Seto Kaiba"
+    }
+   ],
+   "in_game_index": "EXTRA",
+   "images": {
+    "full": "images/full/17985575.jpg",
+    "small": "images/small/17985575.jpg",
+    "url_full": "https://images.ygoprodeck.com/images/cards/17985575.jpg",
+    "url_small": "https://images.ygoprodeck.com/images/cards_small/17985575.jpg"
+   }
   }
  ],
- "note": "in_game_index: which list the card appears under in the owner's game. PSV = Pharaoh's Servant, the game's fourth set tab (2026-11-21). EXTRA = the 56 cards the game's 'All' list shows outside the four set tabs (starter-deck era cards)."
+ "note": "in_game_index: which list the card appears under in the owner's game. PSV = Pharaoh's Servant, the game's fourth set tab (2026-11-21). EXTRA = the 57 cards the game's 'All' list shows outside the four set tabs (starter-deck era cards)."
 }

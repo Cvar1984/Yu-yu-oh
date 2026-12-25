@@ -103,15 +103,15 @@ fn conditional_stats_follow_the_graveyard_the_hand_and_the_equips() {
     let flash = in_hand(&g, P0, FLASH_ASSAILANT);
     let maha = in_hand(&g, P0, MAHA_VAILO);
     play(&mut g, summon(muka));
-    assert_eq!(g.player(P0).hand.len(), 4);
-    assert_eq!((g.atk(muka), g.def(muka)), (600 + 1200, 300 + 1200));
+    assert_eq!(g.player(P0).hand.len(), 5);
+    assert_eq!((g.atk(muka), g.def(muka)), (600 + 1500, 300 + 1500));
     play(&mut g, summon(flash));
     assert_eq!(
         (g.atk(flash), g.def(flash)),
-        (2000 - 1200, 2000 - 1200),
-        "three cards in hand"
+        (2000 - 1600, 2000 - 1600),
+        "four cards in hand"
     );
-    assert_eq!(g.atk(muka), 600 + 900);
+    assert_eq!(g.atk(muka), 600 + 1200);
     play(&mut g, summon(maha));
     assert_eq!(g.atk(maha), 1550);
     let on_maha = activations(&g, MALEVOLENT_NUZZLER)
@@ -247,6 +247,7 @@ fn every_recruiter_may_special_summon_its_attribute_when_destroyed_by_battle() {
                         MYSTICAL_ELF,
                         MYSTICAL_ELF,
                         MYSTICAL_ELF,
+                        MYSTICAL_ELF,
                         recruit,
                     ],
                     &[SEVEN_COLORED_FISH],
@@ -306,6 +307,7 @@ fn giant_germ_burns_and_nimble_momonga_heals_then_copies_may_follow() {
                 &[
                     GIANT_GERM,
                     NIMBLE_MOMONGA,
+                    MYSTICAL_ELF,
                     MYSTICAL_ELF,
                     MYSTICAL_ELF,
                     MYSTICAL_ELF,
@@ -442,6 +444,7 @@ fn senju_and_sonic_bird_search_on_summon() {
                     MYSTICAL_ELF,
                     MYSTICAL_ELF,
                     MYSTICAL_ELF,
+                    MYSTICAL_ELF,
                     CRAB_TURTLE,
                     TURTLE_OATH,
                 ],
@@ -507,7 +510,7 @@ fn electric_snake_minar_and_penguin_knight_react_to_the_opponents_effects() {
     pass_all(&mut g);
     play(&mut g, Action::Choose { card: snake });
     pass_all(&mut g);
-    assert_eq!(g.player(P1).hand.len(), 4 + 2, "Electric Snake drew two");
+    assert_eq!(g.player(P1).hand.len(), 5 + 2, "Electric Snake drew two");
     let a = activations(&g, CONFISCATION)[0].clone();
     play(&mut g, a);
     pass_all(&mut g);

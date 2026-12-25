@@ -102,6 +102,7 @@ pub fn register(r: &mut Registry) {
         SOLEMN_JUDGMENT,
         single(Effect {
             timing: |g, s, w| solemn_target(g, s, w).is_some(),
+            non_targeting: true,
             targets: Some(|g, s| {
                 let w = g.window().map(|(kind, events)| Window { kind, events });
                 one(w.and_then(|w| solemn_target(g, s, &w)))
@@ -128,6 +129,7 @@ pub fn register(r: &mut Registry) {
                 last_link_of_kind(g, CardKind::Spell).is_some()
                     && g.hand(s.controller).iter().any(|&c| c != s.card)
             },
+            non_targeting: true,
             targets: Some(|g, _| one(last_link_of_kind(g, CardKind::Spell))),
             cost_choices: Some(|g, s| {
                 g.hand(s.controller)
@@ -150,6 +152,7 @@ pub fn register(r: &mut Registry) {
             timing: |g, s, _| {
                 last_link_of_kind(g, CardKind::Trap).is_some() && g.can_pay_lp(s.controller, 1000)
             },
+            non_targeting: true,
             targets: Some(|g, _| one(last_link_of_kind(g, CardKind::Trap))),
             cost: Some(|g, ctx| g.pay_lp(ctx.controller, 1000)),
             ..Effect::activate(3, |g, ctx| {

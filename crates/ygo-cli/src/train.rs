@@ -17,19 +17,27 @@
 //! the gate at playing (`player.bpk`). When that changes, the good decks
 //! are scored again and the others forgotten. The good decks are saved as
 //! `deck-<n>.json`, best first.
+//!
+//! With `against` decks, games pair each deck with each of those instead of
+//! mirrors; with `keep_pieces`, the first generations play under the Exodia
+//! bootstrap rule (`docs/exodia-plan.md`); with `gate_search` both sides of
+//! the gate search. With `keep_training`, each generation plays and trains
+//! from the latest candidate instead of the network, so gains add up even
+//! when no candidate passes the gate; the gate still decides `best.bpk`
+//! (Network v2 run 2, owner 2026-12-05).
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
 use rand_chacha::ChaCha8Rng;
-use rand_core::SeedableRng;
+use rand_core::{Rng, SeedableRng};
 use ygo_ai::in_parallel;
 use ygo_ai::mcts::MctsSettings;
 use ygo_ai::neural::{Judge, Net};
 use ygo_data::{CardId, Deck};
-use ygo_deckbuilder::build::{build, forecast};
-use ygo_deckbuilder::pool::Pool;
-use ygo_deckbuilder::score::{Score, score};
+use ygo_deckbuilder::picks::build::{build, forecast};
+use ygo_deckbuilder::picks::pool::Pool;
+use ygo_deckbuilder::picks::score::{Score, score};
 use ygo_engine::{DeckList, GameSetup, PlayerId};
 use ygo_train::building::{Archive, propose};
 use ygo_train::imitation::{self, Options, Picks};
@@ -40,6 +48,14 @@ use crate::sim::{self, SimOptions};
 
 pub struct TrainOptions<'a> {
     pub decks: &'a [Deck],
+    /// Opponent decks: games pair each of `decks` with each of these; empty
+    /// for mirror games.
+    pub against: &'a [Deck],
+    /// Generations (the first ones) played under the Exodia bootstrap rule.
+    pub keep_pieces: usize,
+    /// Play and train each generation from the latest candidate, not the
+    /// best.
+    pub keep_training: bool,
     pub out: &'a Path,
     pub generations: usize,
     /// Self-play games per generation.
@@ -50,6 +66,13 @@ pub struct TrainOptions<'a> {
     /// Train on the search's most visited move instead of its visit shares.
     pub hard_targets: bool,
     pub gate_games: u32,
+    /// Stop after this many gates in a row keep the best; 0 never stops
+    /// early.
+    pub patience: usize,
+    /// Gate with these search settings on both sides instead of alone:
+    /// self-play can make a network a better guide for the search and a
+    /// worse player alone (`docs/generalization-plan.md`).
+    pub gate_search: Option<MctsSettings>,
     pub search: MctsSettings,
     pub train: Options,
     pub seed: u64,
@@ -309,24 +332,89 @@ fn save(net: &Net, path: &Path) -> Result<(), String> {
     net.save(path)
 }
 
-/// The two decks of self-play game `i` and who goes first: mirror games on
-/// the training decks, and with a `workshop` every other game a good built
-/// deck against an opponent's.
-fn matchup(opts: &TrainOptions, workshop: Option<&Workshop>, i: u32) -> ([DeckList; 2], PlayerId) {
-    let mut j = i;
-    if let Some(w) = workshop.filter(|w| !w.archive.decks.is_empty()) {
-        j = i / 2;
-        if i % 2 == 1 {
-            let good = w.archive.good();
-            let (n, m) = (good.len() as u32, w.opponents.len() as u32);
-            let mine = w.b.pool.list(&good[(j % n) as usize].main);
-            let theirs = w.opponents[(j / n % m) as usize].clone();
-            return ([mine, theirs], PlayerId((j / (n * m) % 2) as u8));
-        }
+/// The decks of the games: each of `decks` against each of `against`, or
+/// mirrors when `against` is empty.
+fn pairs<'a>(decks: &'a [Deck], against: &'a [Deck]) -> Vec<(&'a Deck, &'a Deck)> {
+    if against.is_empty() {
+        decks.iter().map(|d| (d, d)).collect()
+    } else {
+        decks
+            .iter()
+            .flat_map(|d| against.iter().map(move |o| (d, o)))
+            .collect()
     }
-    let n = opts.decks.len() as u32;
-    let deck = DeckList::from(&opts.decks[(j % n) as usize]);
-    ([deck.clone(), deck], PlayerId((j / n % 2) as u8))
+}
+
+/// The self-play schedule of a generation: for each game, the index of its
+/// deck pair (of `n`) and who goes first. Pairs come in a seeded order, so
+/// a generation's games spread over the decks instead of taking the first
+/// deck's pairs first, and each generation goes on where the last stopped,
+/// so a pool with more pairs than games a generation is covered over the
+/// generations, each pair equally often. A pair's next game swaps who
+/// goes first; games in a row alternate.
+pub fn schedule(n: usize, games: u32, generation: usize, seed: u64) -> Vec<(usize, PlayerId)> {
+    let mut order: Vec<usize> = (0..n).collect();
+    let mut rng = ChaCha8Rng::seed_from_u64(seed);
+    for i in (1..n).rev() {
+        order.swap(i, (rng.next_u64() % (i as u64 + 1)) as usize);
+    }
+    let n = n as u64;
+    let offset = (generation as u64).saturating_sub(1) * u64::from(games);
+    (0..u64::from(games))
+        .map(|i| {
+            let k = offset + i;
+            (order[(k % n) as usize], PlayerId(((k / n + k) % 2) as u8))
+        })
+        .collect()
+}
+
+/// The gate plays at least this many games per thread on each side of a
+/// pair (fewer keep the threads waiting for one game); with more pairs
+/// than that allows, it plays an evenly spaced subset, the same every
+/// generation, and both sides of each.
+const GATE_GAMES_PER_THREAD: u32 = 2;
+
+pub fn gate_pairs<'a>(
+    pairs: &[(&'a Deck, &'a Deck)],
+    games: u32,
+    threads: usize,
+) -> Vec<(&'a Deck, &'a Deck)> {
+    let per_pair = 2 * GATE_GAMES_PER_THREAD * threads.max(1) as u32;
+    let most = (games / per_pair).max(1) as usize;
+    if pairs.len() <= most {
+        return pairs.to_vec();
+    }
+    (0..most).map(|i| pairs[i * pairs.len() / most]).collect()
+}
+
+/// The decks of a generation's self-play games and who goes first: the
+/// scheduled `pairs`, and with a `workshop` every other game a good built
+/// deck against an opponent's.
+fn matchups(
+    opts: &TrainOptions,
+    workshop: Option<&Workshop>,
+    generation: usize,
+) -> Vec<([DeckList; 2], PlayerId)> {
+    let pairs = pairs(opts.decks, opts.against);
+    let scheduled = |games: u32| {
+        schedule(pairs.len(), games, generation, opts.seed)
+            .into_iter()
+            .map(|(pair, first)| {
+                let (a, b) = pairs[pair];
+                ([DeckList::from(a), DeckList::from(b)], first)
+            })
+    };
+    let Some(w) = workshop.filter(|w| !w.archive.decks.is_empty()) else {
+        return scheduled(opts.games).collect();
+    };
+    let good = w.archive.good();
+    let (n, m) = (good.len() as u32, w.opponents.len() as u32);
+    let built = (0..opts.games / 2).map(|j| {
+        let mine = w.b.pool.list(&good[(j % n) as usize].main);
+        let theirs = w.opponents[(j / n % m) as usize].clone();
+        ([mine, theirs], PlayerId((j / (n * m) % 2) as u8))
+    });
+    scheduled(opts.games.div_ceil(2)).chain(built).collect()
 }
 
 /// Plays a generation's self-play games with `net`.
@@ -338,8 +426,10 @@ fn self_play(
     generation: usize,
 ) -> Result<Vec<SelfPlayGame>, String> {
     let judge = Judge::from(net);
+    let matchups = matchups(opts, workshop, generation);
+    let keep_pieces = generation <= opts.keep_pieces;
     let play = |i: u32| -> Result<SelfPlayGame, String> {
-        let (decks, first) = matchup(opts, workshop, i);
+        let (decks, first) = matchups[i as usize].clone();
         let seed = opts
             .seed
             .wrapping_add(generation as u64 * 1_000_000)
@@ -352,6 +442,7 @@ fn self_play(
             &judge,
             &opts.search,
             opts.explore_turns,
+            keep_pieces,
         )
         .map_err(|e| e.to_string())
     };
@@ -360,32 +451,54 @@ fn self_play(
         .collect()
 }
 
-/// The candidate alone against the best alone, the games split over the
-/// decks.
+/// The candidate against the best, both alone or, with `search`, both
+/// searching, the games split over the deck pairs; in a pair of two decks
+/// each network plays each deck.
+#[allow(clippy::too_many_arguments)]
 pub fn gate(
     bots: &Bots,
     candidate: &Path,
     best: &Path,
-    decks: &[Deck],
+    pairs: &[(&Deck, &Deck)],
     games: u32,
     seed: u64,
     threads: usize,
+    search: Option<&MctsSettings>,
 ) -> Result<Gate, String> {
+    let mut searching;
+    let (bots, kind) = match search {
+        Some(s) => {
+            searching = bots.clone();
+            searching.mcts = s.clone();
+            (&searching, "neural-search")
+        }
+        None => (bots, "neural"),
+    };
     let (a, b) = (
-        format!("neural:{}", candidate.display()),
-        format!("neural:{}", best.display()),
+        format!("{kind}:{}", candidate.display()),
+        format!("{kind}:{}", best.display()),
     );
-    let per_deck = games.div_ceil(decks.len() as u32);
+    let sides: Vec<(&Deck, &Deck)> = pairs
+        .iter()
+        .flat_map(|&(x, y)| {
+            if std::ptr::eq(x, y) {
+                vec![(x, y)]
+            } else {
+                vec![(x, y), (y, x)]
+            }
+        })
+        .collect();
+    let per_side = games.div_ceil(sides.len() as u32);
     let (mut won, mut drawn, mut total) = (0u32, 0u32, 0u32);
-    for (i, deck) in decks.iter().enumerate() {
+    for (i, (deck_a, deck_b)) in sides.into_iter().enumerate() {
         let tally = sim::run(
             bots,
             &SimOptions {
-                deck_a: deck,
-                deck_b: deck,
+                deck_a,
+                deck_b,
                 bot_a: &a,
                 bot_b: &b,
-                games: per_deck,
+                games: per_side,
                 seed: seed.wrapping_add(i as u64 * 100_000),
                 max_turns: GameSetup::DEFAULT_MAX_TURNS,
                 record_dir: None,
@@ -443,6 +556,8 @@ pub fn run(
     let best_path: PathBuf = opts.out.join("best.bpk");
     let player_path: PathBuf = opts.out.join("player.bpk");
     let mut net = net;
+    let mut latest = net.clone();
+    let mut failed = 0;
     save(&net, &best_path)?;
     save(&player, &player_path)?;
     let mut player = Judge::from(&player);
@@ -474,10 +589,16 @@ pub fn run(
     let mut buffer: VecDeque<Vec<SelfPlayGame>> = VecDeque::new();
     for generation in before + 1..=before + opts.generations {
         let started = std::time::Instant::now();
-        let games = self_play(bots, &net, opts, workshop.as_ref(), generation)?;
+        let base = if opts.keep_training { &latest } else { &net };
+        let games = self_play(bots, base, opts, workshop.as_ref(), generation)?;
         let decisions: usize = games.iter().map(|g| g.targets.len()).sum();
+        let rule = if generation <= opts.keep_pieces {
+            " (Exodia bootstrap rule)"
+        } else {
+            ""
+        };
         println!(
-            "generation {generation}: {} self-play games, {decisions} decisions, {:.0}s",
+            "generation {generation}: {} self-play games{rule}, {decisions} decisions, {:.0}s",
             games.len(),
             started.elapsed().as_secs_f64()
         );
@@ -486,7 +607,7 @@ pub fn run(
             buffer.pop_front();
         }
         if let Some(w) = &mut workshop {
-            w.propose(&net, &player, measuring_seed(opts, generation, 1))?;
+            w.propose(base, &player, measuring_seed(opts, generation, 1))?;
             w.measure_good(&player, measuring_seed(opts, generation, 2), false)?;
         }
         let all: Vec<&SelfPlayGame> = buffer.iter().flatten().collect();
@@ -500,7 +621,7 @@ pub fn run(
             samples_of: &deck_samples,
         });
         let candidate = imitation::train_on(
-            net.clone(),
+            base.clone(),
             all.len(),
             &|i| selfplay::samples(all[i], &shared, opts.hard_targets),
             picks.as_ref(),
@@ -529,13 +650,23 @@ pub fn run(
             bots,
             &path,
             &player_path,
-            opts.decks,
+            &gate_pairs(
+                &pairs(opts.decks, opts.against),
+                opts.gate_games,
+                opts.threads,
+            ),
             opts.gate_games,
             opts.seed.wrapping_add(generation as u64 * 7_919),
             opts.threads,
+            opts.gate_search.as_ref(),
         )?;
         println!(
-            "  gate, playing: candidate {:.1}% ±{:.1} against the best player over {} games",
+            "  gate, playing{}: candidate {:.1}% ±{:.1} against the best player over {} games",
+            if opts.gate_search.is_some() {
+                " (both searching)"
+            } else {
+                ""
+            },
             100.0 * g.score,
             100.0 * g.half,
             g.games
@@ -552,7 +683,8 @@ pub fn run(
         };
         if adopted(playing, building) {
             println!("  promoted (playing {playing:?}, building {building:?})");
-            net = candidate;
+            failed = 0;
+            net = candidate.clone();
             save(&net, &best_path)?;
             if playing == Verdict::Better {
                 player = Judge::from(&net);
@@ -562,6 +694,7 @@ pub fn run(
                 }
             }
         } else {
+            failed += 1;
             println!("  kept the best (playing {playing:?}, building {building:?})");
         }
         if let Some(w) = &workshop {
@@ -575,7 +708,12 @@ pub fn run(
                 );
             }
         }
+        latest = candidate;
         println!("  generation took {:.0}s", started.elapsed().as_secs_f64());
+        if opts.patience > 0 && failed >= opts.patience {
+            println!("stopped: {failed} gates in a row kept the best (--patience)");
+            break;
+        }
     }
     Ok(net)
 }

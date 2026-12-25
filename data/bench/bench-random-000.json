@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "name": "bench-random-000",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 5265750,
+      "name": "Skull Mariner",
+      "count": 2
+    },
+    {
+      "id": 12206212,
+      "name": "Harpie Lady Sisters",
+      "count": 2
+    },
+    {
+      "id": 15052462,
+      "name": "Violet Crystal",
+      "count": 3
+    },
+    {
+      "id": 21263083,
+      "name": "Pale Beast",
+      "count": 3
+    },
+    {
+      "id": 25880422,
+      "name": "Block Attack",
+      "count": 3
+    },
+    {
+      "id": 29267084,
+      "name": "Shadow Spell",
+      "count": 3
+    },
+    {
+      "id": 31122091,
+      "name": "Gyakutenno Megami",
+      "count": 2
+    },
+    {
+      "id": 34460851,
+      "name": "Flame Manipulator",
+      "count": 3
+    },
+    {
+      "id": 40453765,
+      "name": "Swamp Battleguard",
+      "count": 3
+    },
+    {
+      "id": 51267887,
+      "name": "Raise Body Heat",
+      "count": 1
+    },
+    {
+      "id": 56594520,
+      "name": "Gaia Power",
+      "count": 1
+    },
+    {
+      "id": 59383041,
+      "name": "Toon Alligator",
+      "count": 2
+    },
+    {
+      "id": 74191942,
+      "name": "Painful Choice",
+      "count": 1
+    },
+    {
+      "id": 89631139,
+      "name": "Blue-Eyes White Dragon",
+      "count": 1
+    },
+    {
+      "id": 90219263,
+      "name": "Elegant Egotist",
+      "count": 1
+    },
+    {
+      "id": 90908427,
+      "name": "Steel Ogre Grotto #2",
+      "count": 3
+    },
+    {
+      "id": 90963488,
+      "name": "Nemuriko",
+      "count": 2
+    },
+    {
+      "id": 96355986,
+      "name": "Enchanted Javelin",
+      "count": 1
+    },
+    {
+      "id": 97590748,
+      "name": "La Jinn the Mystical Genie of the Lamp",
+      "count": 2
+    },
+    {
+      "id": 99597615,
+      "name": "Malevolent Nuzzler",
+      "count": 1
+    }
+  ],
+  "extra": [
+    {
+      "id": 19066538,
+      "name": "Roaring Ocean Snake",
+      "count": 1
+    },
+    {
+      "id": 28593363,
+      "name": "Deepsea Shark",
+      "count": 1
+    },
+    {
+      "id": 37421579,
+      "name": "Charubin the Fire Knight",
+      "count": 1
+    },
+    {
+      "id": 89112729,
+      "name": "Cyber Saurus",
+      "count": 1
+    },
+    {
+      "id": 95952802,
+      "name": "Flower Wolf",
+      "count": 1
+    }
+  ]
+}

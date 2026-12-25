@@ -101,5 +101,5 @@ fn every_non_normal_card_in_the_pool_has_a_script() {
         .iter()
         .filter(|c| c.kind() != CardKind::Normal)
         .count();
-    assert_eq!(non_normal, 342);
+    assert_eq!(non_normal, 343);
 }

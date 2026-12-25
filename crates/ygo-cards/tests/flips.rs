@@ -159,7 +159,7 @@ fn hane_hane_returns_a_monster_to_its_owners_hand() {
 fn mask_of_darkness_returns_a_trap_from_the_graveyard() {
     let base = shared();
     let tight = with_rules(&base, |r| {
-        r.hand.max_size = 4;
+        r.hand.max_size = 5;
         r.hand.hand_limit_check = ygo_data::HandLimitCheck::AfterDraw;
     });
     let mut g = Game::new(

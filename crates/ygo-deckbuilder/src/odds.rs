@@ -1,72 +1,84 @@
-//! What the first cards of a deck hold: a deck that wins but often opens
-//! without a monster to summon annoys its player (handoff: report
-//! consistency next to every win rate).
+//! Opening-hand odds, counted exactly (hypergeometric), from card stats and
+//! script tags only: no hand-made card lists.
 
-use ygo_ai::meaning;
-use ygo_data::CardId;
-use ygo_engine::CardStats;
+use ygo_data::Deck;
+use ygo_engine::Shared;
 
-use crate::pool::Pool;
+/// The least ATK of a beater.
+pub const BEATER_ATK: i32 = 1600;
+/// The highest Level summoned without a Tribute.
+pub const NO_TRIBUTE_LEVEL: u8 = 4;
 
-/// Chances, 0 to 1. Six cards are the opening hand and one draw, ten
-/// about turn five of the deck's player.
+/// The chances for an opening hand of the Main Deck.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Odds {
-    /// No monster in six cards that can be summoned without a Tribute.
+    /// At least one Normal-Summonable monster of Level 4 or lower with
+    /// 1,600 or more ATK.
+    pub beater: f64,
+    /// No monster at all.
     pub no_monster: f64,
-    /// Such a monster with 1600 ATK or more in six cards.
-    pub attacker: f64,
-    /// In ten cards, one that destroys or takes a card the
-    /// opponent may control.
-    pub removal: f64,
-    /// In ten cards, a Spell or Trap that raises ATK.
-    pub boost: f64,
+    /// Two or more Normal-Summonable monsters that need Tributes.
+    pub two_tributes: f64,
 }
 
-/// The chance that `drawn` of `size` cards hold none of `wanted`.
-fn none(size: usize, wanted: usize, drawn: usize) -> f64 {
-    (0..drawn.min(size))
-        .map(|i| (size - i).saturating_sub(wanted) as f64 / (size - i) as f64)
-        .product()
+/// How many of the Main Deck's cards fall in each group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Counts {
+    pub cards: u64,
+    pub monsters: u64,
+    pub beaters: u64,
+    pub tributes: u64,
 }
 
-pub fn odds(pool: &Pool, main: &[CardId]) -> Odds {
-    let shared = &pool.shared;
-    let count = |wanted: &dyn Fn(&CardStats) -> bool| {
-        main.iter()
-            .filter_map(|&c| shared.pool.index_of(c))
-            .filter(|&i| wanted(shared.pool.get(i)))
-            .count()
-    };
-    let summonable = |c: &CardStats| {
-        let script = shared.pool.index_of(c.id).and_then(|i| shared.script(i));
-        c.is_monster() && c.level <= 4 && c.can_normal_summon(script)
-    };
-    // What the text says the card does; a Normal Monster's says nothing.
-    let does = |c: &CardStats, what: &[&str]| {
-        let read = meaning::meaning(&c.text);
-        c.kind != ygo_data::CardKind::Normal
-            && (0..meaning::MEANING_F)
-                .any(|i| read[i] > 0.0 && what.contains(&meaning::name(i).as_str()))
-    };
-    let removes = |c: &CardStats| {
-        does(
-            c,
-            &[
-                "destroy monster: opponent",
-                "destroy monster: either",
-                "destroy card: opponent",
-                "destroy card: either",
-                "take control: opponent",
-            ],
-        )
-    };
-    let boosts = |c: &CardStats| !c.is_monster() && does(c, &["ATK change"]);
-    let n = main.len();
-    Odds {
-        no_monster: none(n, count(&summonable), 6),
-        attacker: 1.0 - none(n, count(&|c| summonable(c) && c.atk >= 1600), 6),
-        removal: 1.0 - none(n, count(&removes), 10),
-        boost: 1.0 - none(n, count(&boosts), 10),
+/// The groups of `deck`'s Main Deck. A card the pool does not know counts
+/// only as a card.
+pub fn counts(deck: &Deck, shared: &Shared) -> Counts {
+    let mut c = Counts::default();
+    for e in &deck.main {
+        let n = e.count as u64;
+        c.cards += n;
+        let Some(index) = shared.pool.index_of(e.id) else {
+            continue;
+        };
+        let s = shared.pool.get(index);
+        if !s.is_monster() {
+            continue;
+        }
+        c.monsters += n;
+        if s.can_normal_summon(shared.script(index)) {
+            if s.level > NO_TRIBUTE_LEVEL {
+                c.tributes += n;
+            } else if s.atk >= BEATER_ATK {
+                c.beaters += n;
+            }
+        }
     }
+    c
+}
+
+/// The odds for a hand of `hand` cards.
+pub fn opening_odds(deck: &Deck, shared: &Shared, hand: usize) -> Odds {
+    let c = counts(deck, shared);
+    let h = hand as u64;
+    let all = choose(c.cards, h);
+    let none_of = |k: u64| choose(c.cards - k, h) / all;
+    let one_of = |k: u64| k as f64 * choose(c.cards - k, h.saturating_sub(1)) / all;
+    Odds {
+        beater: 1.0 - none_of(c.beaters),
+        no_monster: none_of(c.monsters),
+        two_tributes: if h == 0 {
+            0.0
+        } else {
+            1.0 - none_of(c.tributes) - one_of(c.tributes)
+        },
+    }
+}
+
+/// n choose k, 0 when k > n.
+fn choose(n: u64, k: u64) -> f64 {
+    if k > n {
+        return 0.0;
+    }
+    let k = k.min(n - k);
+    (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64)
 }

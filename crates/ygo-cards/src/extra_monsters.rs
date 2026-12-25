@@ -1,10 +1,11 @@
-//! Monsters among the 66 EXTRA cards (handoff update, 2026-11-20). Black
-//! Luster Soldier lives with its Ritual Spell in `ritual`.
+//! Monsters among the EXTRA cards (handoff update, 2026-11-20; Lord of D.,
+//! the game's 536th card, 2026-12-18). Black Luster Soldier lives with its
+//! Ritual Spell in `ritual`.
 
 use ygo_data::{CardId, CardKind};
 use ygo_engine::{
-    CardScript, Effect, Event, Flow, Game, InstanceId, Phase, PlayerId, Position, Registry, Source,
-    TargetSets, Window, WindowKind,
+    CardScript, Effect, Event, Flow, Game, InstanceId, Location, Phase, PlayerId, Position,
+    Registry, Source, TargetSets, Window, WindowKind,
 };
 
 use crate::flips::{destroy_if_kind, picks_of_kind};
@@ -13,6 +14,7 @@ pub const MYSTERIOUS_PUPPETEER: CardId = CardId(54098121);
 pub const THE_WICKED_WORM_BEAST: CardId = CardId(6285791);
 pub const PENGUIN_SOLDIER: CardId = CardId(93920745);
 pub const TRAP_MASTER: CardId = CardId(46461247);
+pub const LORD_OF_D: CardId = CardId(17985575);
 
 fn single(effect: Effect) -> CardScript {
     CardScript {
@@ -53,6 +55,19 @@ fn up_to_two_monsters(g: &Game, _s: Source) -> TargetSets {
 }
 
 pub fn register(r: &mut Registry) {
+    // Neither player can target Dragon monsters on the field with card
+    // effects. A face-down monster has no Type, so only face-up ones count.
+    r.register(
+        LORD_OF_D,
+        single(Effect {
+            untargetable: Some(|g, _, card| {
+                matches!(g.instance(card).location, Location::MonsterZone(_))
+                    && g.instance(card).position.is_face_up()
+                    && g.race(card) == "Dragon"
+            }),
+            ..Effect::continuous()
+        }),
+    );
     // Each time a monster is Normal or Flip Summoned: gain 500 LP.
     r.register(
         MYSTERIOUS_PUPPETEER,

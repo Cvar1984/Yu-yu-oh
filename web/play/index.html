@@ -350,13 +350,15 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 // ---- The engine: one JSON command in, one JSON answer out. ----
 const Engine = {
-  x: null, bytes: null, net: null,
+  x: null, bytes: null, net: null, searchNet: null,
   async load() {
-    const [res, net] = await Promise.all([fetch("ygo.wasm"), fetch("data/network.bpk")]);
+    const [res, net, searchNet] = await Promise.all([fetch("ygo.wasm"), fetch("data/network.bpk"), fetch("data/search.bpk")]);
     if (!res.ok) throw new Error("Could not load the engine (ygo.wasm): HTTP " + res.status);
     this.bytes = await res.arrayBuffer();
-    // Without the network file only the random bot is offered.
+    // Without the network file only the random bot is offered; without the
+    // search network's file the search bot plays with the network file.
     if (net.ok) this.net = new Uint8Array(await net.arrayBuffer());
+    if (searchNet.ok) this.searchNet = new Uint8Array(await searchNet.arrayBuffer());
     await this.instantiate();
   },
   async instantiate() {
@@ -376,14 +378,16 @@ const Engine = {
     }
     const instance = await WebAssembly.instantiate(module, imports);
     this.x = instance.exports;
-    if (this.net) this.setNetwork();
+    if (this.net) this.setNetwork(this.net, "ygo_set_network");
+    if (this.searchNet) this.setNetwork(this.searchNet, "ygo_set_search_network");
   },
-  // The trained network, handed to the engine before "init".
-  setNetwork() {
-    const x = this.x, b = this.net;
+  // A trained network, handed to the engine function named `exported`
+  // before "init".
+  setNetwork(b, exported) {
+    const x = this.x;
     const ptr = x.ygo_alloc(b.length);
     new Uint8Array(x.memory.buffer, ptr, b.length).set(b);
-    const n = x.ygo_set_network(ptr, b.length);
+    const n = x[exported](ptr, b.length);
     if (n) throw new Error("Could not load the network: " + new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.ygo_response_ptr(), n)));
   },
   call(cmd) {

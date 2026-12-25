@@ -555,6 +555,7 @@ pub fn register(r: &mut Registry) {
         GRYPHON_WING,
         single(Effect {
             timing: |g, s, _| feather_duster(g, s).is_some(),
+            non_targeting: true,
             targets: Some(|g, s| feather_duster(g, s).map(|c| vec![c]).into_iter().collect()),
             ..Effect::activate(2, |g, ctx| {
                 if g.negate_activation(ctx.targets[0], ctx.source) {

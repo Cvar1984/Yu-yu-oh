@@ -14,7 +14,7 @@ use ygo_cli::decks;
 use ygo_cli::play::{self, First, HUMAN, PlayOptions};
 use ygo_cli::session::PlaySession;
 use ygo_cli::tui::{self, App};
-use ygo_engine::testing::{bundle, root};
+use ygo_engine::testing::{bundle, pool_deck, root};
 use ygo_engine::{CardIndex, GameRecord, GameSetup, VisibleCard};
 
 fn deck(name: &str) -> PathBuf {
@@ -35,8 +35,8 @@ fn bots() -> Bots {
 
 fn start_with(bot: &str, seed: u64, first: First) -> PlaySession {
     let b = bundle();
-    let mine = decks::load_legal(&deck("save_a_owner_current_40.json"), &b).unwrap();
-    let theirs = decks::load_legal(&deck("enemy_e5_dark_plasma_zone.json"), &b).unwrap();
+    let mine = decks::load_legal(&deck("owner_exodia_40.json"), &b).unwrap();
+    let theirs = decks::check_legal(pool_deck(1), &deck("pool part 1"), &b).unwrap();
     let mut bots = bots();
     // A light search keeps the test quick.
     bots.mcts.iterations = 10;
@@ -140,6 +140,17 @@ fn who_goes_first_follows_the_choice() {
     for name in bots().names() {
         assert!(bots().make(&name, 1).is_ok(), "{name}");
     }
+}
+
+/// `network-search` plays with the search network when one is loaded, and
+/// `network` never does.
+#[test]
+fn the_search_bot_plays_with_its_own_network() {
+    let mut only_search = bots();
+    only_search.search_network = only_search.network.take();
+    assert!(only_search.make("network-search", 1).is_ok());
+    let err = only_search.make("network", 1).err().expect("no network");
+    assert!(err.contains("no network is loaded"), "{err}");
 }
 
 #[test]

@@ -215,6 +215,8 @@ pub(crate) const HOOK_RACE: u8 = 4;
 pub(crate) const HOOK_SELF: u8 = 8;
 /// A script that reveals hands (The Eye of Truth, Respect Play).
 pub(crate) const HOOK_REVEAL: u8 = 16;
+/// A script with an `untargetable` hook (Lord of D.).
+pub(crate) const HOOK_TARGET: u8 = 32;
 
 fn hooks_of(script: &CardScript) -> u8 {
     let reveals = [
@@ -229,6 +231,11 @@ fn hooks_of(script: &CardScript) -> u8 {
         bits | if e.negate.is_some() { HOOK_NEGATE } else { 0 }
             | if e.forbid.is_some() { HOOK_FORBID } else { 0 }
             | if e.race.is_some() { HOOK_RACE } else { 0 }
+            | if e.untargetable.is_some() {
+                HOOK_TARGET
+            } else {
+                0
+            }
             | if e.spell_immune.is_some() || e.unattackable.is_some() {
                 HOOK_SELF
             } else {

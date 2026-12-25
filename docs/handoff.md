@@ -252,9 +252,9 @@ Each milestone ends at a gate; don't start the next until it passes. The engine 
 | M4 | CLI: human vs heuristic bots, game records, replay | The owner plays a full game in the terminal |
 | M5 | Search bot (information-set MCTS) | Beats every heuristic bot over at least 1,000 games |
 | M6 | Neural policy and value, self-play training | Each promoted checkpoint beats the previous one |
-| M7 (skipped, owner 2026-12-24: `docs/one-model-plan.md`) | League with playstyles, elimination, hall of fame, exploiters | Ratings table runs unattended for many generations |
-| M8 | Deck builder with co-evolution | Finds decks that beat the prototype's best decks from the same card pool |
-| M9 | Browser UI and server; human games feed training | The owner plays the bot in the browser |
+| M7 | League with playstyles, elimination, hall of fame, exploiters | Ratings table runs unattended for many generations |
+| M8 | Deck builder with co-evolution | In a league (owner, 2026-11-29), the builder's best deck of each style ranks above that style's fixed deck (the five themed decks and the six enemy decks are the styles) |
+| M9 | Browser UI; human games feed training (no server since 2026-11-28: the browser runs the engine) | The owner plays the bot in the browser, and those games train the network |
 
 ## Findings from the Python prototype
 
@@ -368,3 +368,54 @@ Each answer sets a key in `rules.toml` or a project choice. Until then the defau
 - [ ] How long may the bot think per decision when playing a human?
 
 Sources: [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) (card data, images, rate limit). Card data fetched 2026-11-16.
+
+## Update 2026-11-28: cleanup (owner)
+
+After the M7 gate the owner removed what no longer serves the project:
+
+| Removed | Why |
+| --- | --- |
+| The save A and save B decks (7) and both collection files | Decks now use the whole card pool under the ban list; the owner's decks are five themed decks built from it: WATER, DARK, EARTH, Pyro and Dragon (`data/decks/owner_*_40.json`, `for: "owner"`, built by `tools/deck_theme.py` and judged by the network against the six enemy decks). The collection loader stays for M8, which may again search within a collection. |
+| `reference/` (the Python prototype, `effects_catalog.json`, `rulings.md`) | Its 77 acceptance cases are Rust tests (`docs/acceptance.md`); its rules were simplified and `rulings.md` repeated house rules the owner has since changed. The findings above keep its numbers as history. |
+| `tools/nn_spike/` | The M6 library trial is done (burn); its results are in `docs/m6-plan.md`. |
+| `crates/ygo-server` | The browser game runs the whole engine in WebAssembly (`web/play/`), so M9 needs no server: M9 is now "human games from the browser feed training". |
+
+The five themed decks against the six enemy decks (the network on both sides, 1,500 fresh games each, ±2.5): WATER 60.6% (its seed deck), EARTH 59.9% (seed), DARK 55.4% (searched), Pyro 52.5% (searched), Dragon 46.1% (searched). The swap search judged each swap on 180 games, and in two themes its result scored below the seed on fresh games: it keeps swaps that only looked better by luck, so `tools/deck_theme.py` now saves whichever of the two measures better. M8's deck builder needs larger evaluations or a statistical test before it keeps a swap.
+
+Milestone changes: M8's gate named "the prototype's best decks", which are gone; it needs restating with the owner (for example: beats the league's best decks, or the five themed decks, under the same card pool).
+
+## Update 2026-11-29: styles in the league; M8's gate (owner)
+
+The owner settled both open points with the league. The league now keeps every style evolving: each shipped deck (the five themed decks and the six enemy decks) is a lineage that starts with two population agents and always keeps at least one (`lineage_quota`, default 1); an agent that leaves is replaced by a mutant of the best living agent of its own lineage. M8's gate is judged in such a league: the deck builder's best deck of each style must rank above that style's fixed deck.
+
+## Update 2026-12-18: the game's card list (owner)
+
+The owner sent their in-game card list (All, "536/536 owned", 34 pages of 16), transcribed in `docs/game-card-index.txt`. Every one of our 535 cards is on it, so nothing was removed; the 536th is Lord of D. (DARK Spellcaster, Level 4, 1200/1100: "Neither player can target Dragon monsters on the field with card effects"), added as an EXTRA card. It brings The Flute of Summoning Dragon to life, whose text needs Lord of D. on the field.
+
+- Engine: a continuous `untargetable` hook; activation drops any target set that holds a card it protects. Effects whose `targets` only remember cards they do not target are marked `non_targeting` (Kotodama, Solemn Judgment, Magic Jammer, Seven Tools of the Bandit, Infinite Dismissal, Vampire Baby, Gearfried the Iron Knight, Gryphon Wing, Magic Drain, Forced Requisition, Skull Invitation, World Suppression, the Ritual Spells' Tributes). Protection is checked when an effect is activated, not again on resolution.
+- Network: a new card moves the rows of every card with a larger id (426 here). `ygo remap-network` moves each card's learned vector to its new row by id and starts a new card at zeros; the shipped network was remapped this way. Check: 100 games (4 deck pairs, seed 7, the network on both sides) played by the build before the change and the build after it gave identical records, 12,849 lines.
+- The game lists the 56 older EXTRA cards and 10 Pharaoh's Servant cards in one block between Spell Ruler and the rest of Pharaoh's Servant; only `in_game_index` labels would differ, so the order was left as it is.
+
+## Update 2026-12-18: the game's limits, a 6-card hand (owner)
+
+- Ban list: the game's own limits replace the 13-card list, from the red 1s and 2s of its card index (`docs/game-card-index.txt`): 28 cards at 1, 4 at 2 (Heavy Storm, Backup Soldier, Nobleman of Crossout, Morphing Jar #2), for every player.
+- Decks: Mirror Force at 1 broke the six enemy decks, the five themed owner decks and the built Toon deck (2 or 3 copies each); the owner chose to remove all twelve, and their styles with them. `data/decks/` holds only the Exodia deck; `data/styles.json` only its style. No copies were kept as test fixtures: tests that need other decks use `ygo_engine::testing::pool_deck(part)`, 40 different Main Deck cards in id order (legal under any limit of 1 or more; successive parts cover every card).
+- Hand: both players start with 6 cards (`opening_size = 6`), and the hand limit of 6 is checked in the turn player's own End Phase (`hand_limit_check = "end_phase"`, the modern rule). A Pot of Greed may take the hand to 7 or more for the rest of the turn; if it is still over 6 at that player's End Phase, they discard down to 6. The opponent is never checked in your End Phase. `tests/spells.rs` (Pot of Greed) and `tests/turn.rs` in the engine show it.
+- Still to decide: new fixed decks. Until then the league has one fixed member, M8's gate one style, and `tools/ship_check.py` stops because its rule judges non-Exodia mirrors.
+- The network reads the house rules as inputs (`encode.rs`: the opening size and the hand-limit mode among them) and was trained only under a 5-card opening and the after-draw limit. The shipped network against random, the same deck on both sides, 400 games each (seed 424200, new rules against the old ones on the same seeds): Exodia mirror 97.0% ±1.7 against 99.2% ±0.8 (95.0% against 99.0% when random goes first); pool part 0 mirror 91.0% ±2.8 against 92.5% ±2.6; pool part 5 mirror 92.0% ±2.7 against 89.8% ±3.0. Only the Exodia mirror is clearly lower, where a 6-card hand also gives the random side its pieces sooner. Self-play under the new rules is the way to adapt the network.
+
+## Update 2026-12-18: the owner's save slots
+
+The owner is sending the decks of their in-game save slots (screenshots of the game's deck editor; every card read, the Monster, Spell and Trap totals match the game's). Slot 1 is their Exodia deck and replaces the 2026-12-03 version in `owner_exodia_40.json` (the notes list what changed); slot 3 is `owner_slot3_40.json`, with a style "Slot 3" that keeps no rule until the owner gives one. Both are legal under the game's limits. The shipped network on both sides, 1,000 games (seed 525000): slot 1 wins 8.2% ±1.7 against slot 3. The network against random in each mirror, 400 games (seed 525500): 98.8% ±1.1 (slot 1), 99.2% ±0.8 (slot 3).
+
+## Update 2026-12-18: a network for any deck (owner)
+
+The owner wants a bot that finds good card combinations for any type of deck, starting with a network trained until it plays any deck well (CPU only for now). `docs/generalization-plan.md` holds the plan and results: `ygo gen-decks` (random legal decks and mutants), held-out decks in `data/bench/`, `ygo train` covering a large deck pool over the generations with `--patience`. The baseline: the shipped network beats random 92.57% ±0.66 on the held-out decks. The new decks found an engine bug, fixed: after a chain inside a summon's negation window resolved without negating it, a speed-2 card could start a chain before the summon succeeded.
+
+## Update 2026-12-19: a new network, trained on the owner's decks
+
+Self-play on new decks failed until the value head was calibrated (`docs/generalization-plan.md`); trained then on the owner's two decks, generation 5 passed the shipping rule (alone 57.40% ±1.94 over 2,500 games, slot 3 mirror 54.50% ±3.09, with search 46.00% ±6.91 over 200 games) and is `data/networks/best.bpk`.
+
+## Update 2026-12-21: the search bot gets its own network
+
+Self-play on the owner's decks kept failing its gate, which judges each network alone: every candidate trained from the shipped network played worse alone, mostly in Exodia games, but was a much better guide for the search (`docs/generalization-plan.md`). The owner chose two networks: `network` keeps `data/networks/best.bpk`, `network-search` plays with `data/networks/search.bpk` (`--search-network`; the browser game loads `data/search.bpk`). The first one, generation 1 of the 400-step run `checkpoints/owner-3`, passed the shipping rule with search on both sides (`tools/ship_check.py --search --seed 9990000`): 63.47% ±3.45 over 750 games, slot 3 mirror 61.20% ±6.04. Training now gates with search (`ygo train --gate-iterations 100`).

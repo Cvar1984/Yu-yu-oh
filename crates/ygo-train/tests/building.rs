@@ -4,20 +4,19 @@
 use rand_chacha::ChaCha8Rng;
 use rand_core::SeedableRng;
 use ygo_ai::neural::{Judge, Net, cpu};
-use ygo_deckbuilder::build::{build, forecast};
-use ygo_deckbuilder::pool::Pool;
-use ygo_deckbuilder::score::Score;
+use ygo_deckbuilder::picks::build::{build, forecast};
+use ygo_deckbuilder::picks::pool::Pool;
+use ygo_deckbuilder::picks::score::Score;
 use ygo_engine::testing::{bundle, sample_deck, shared_from, three_copies};
 use ygo_train::building::{Archive, propose, samples};
 use ygo_train::imitation::{Options, Picks, train_on};
 
-/// The owner's tuned deck and an enemy deck, and only their cards, so the
-/// test is quick.
+/// The owner's two decks, and only their cards, so the test is quick.
 #[test]
 fn the_network_learns_a_good_deck_and_a_forecast() {
     let b = bundle();
-    let good = sample_deck("save_a_tuned_40.json").main;
-    let bad = sample_deck("enemy_e3_removal.json").main;
+    let good = sample_deck("owner_slot3_40.json").main;
+    let bad = sample_deck("owner_exodia_40.json").main;
     let mut owned = three_copies(|c| good.contains(&c) || bad.contains(&c));
     for c in &mut owned.cards {
         let copies = |main: &[_]| main.iter().filter(|&&m| m == c.id).count();

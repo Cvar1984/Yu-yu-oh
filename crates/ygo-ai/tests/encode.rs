@@ -1,9 +1,12 @@
 //! The neural encoding (`ygo_ai::encode`): every decision of random games
 //! from the whole pool encodes with the right sizes, and a sample that
 //! looks the same to the decider encodes the same, so no hidden card
-//! reaches the network.
+//! reaches the network. Card rows (Network v2): a card's row is set exactly
+//! when the viewer knows the card, and the pool's order is pinned.
 
-use ygo_ai::encode::{ACTION_F, CARD_F, GLOBAL_F, LINGER_F, encode};
+use ygo_ai::encode::{
+    ACTION_F, ACTION_ROWS, CARD_F, GLOBAL_F, LINGER_F, TEXT_F, TEXT_START, encode,
+};
 use ygo_ai::{Player, RandomPlayer};
 use ygo_engine::testing::shared_from;
 use ygo_engine::{CardIndex, DeckList, Game, GameSetup, PlayerView, Shared};
@@ -61,6 +64,13 @@ fn every_decision_of_random_games_encodes() {
                 e.card_count() >= view.own_deck().len(),
                 "the decider's Deck is among the cards"
             );
+            assert_eq!(e.card_rows.len(), e.card_count());
+            assert_eq!(e.action_rows.len(), e.action_count() * ACTION_ROWS);
+            for (v, &row) in e.cards.chunks(CARD_F).zip(&e.card_rows) {
+                // v[0] is the "known" flag: a hidden card has no row.
+                assert_eq!(v[0] == 1.0, row != 0, "row {row} of a card vector {v:?}");
+                assert!(row as usize <= shared.pool.len());
+            }
             for x in e
                 .cards
                 .iter()
@@ -104,6 +114,10 @@ fn a_sample_that_looks_the_same_encodes_the_same() {
             let seen = PlayerView::new(&sample).expect("the sample has the same decision");
             let other = encode(&seen);
             assert_eq!(real.cards, other.cards, "cards differ at step {step}");
+            assert_eq!(
+                real.card_rows, other.card_rows,
+                "card rows differ at step {step}"
+            );
             assert_eq!(real.globals, other.globals, "game differs at step {step}");
             assert_eq!(
                 real.lingering, other.lingering,
@@ -113,6 +127,10 @@ fn a_sample_that_looks_the_same_encodes_the_same() {
             // `PlayerView::sample`); compare them when they are the same.
             if view.actions() == seen.actions() {
                 assert_eq!(real.actions, other.actions, "actions differ at step {step}");
+                assert_eq!(
+                    real.action_rows, other.action_rows,
+                    "action rows differ at step {step}"
+                );
                 compared += 1;
             }
             let a = bots[view.player().index()].choose(&view);
@@ -173,3 +191,62 @@ fn a_changed_type_is_encoded() {
     pass_all(&mut g);
     assert_eq!(monster_race(&g), DRAGON);
 }
+
+// Pot of Greed and Raigeki are both Normal Spells with one plain
+// activation: only what their text says and their rows tell them apart.
+#[test]
+fn cards_of_the_same_kind_differ_by_text_and_row() {
+    use ygo_cards::spells::{POT_OF_GREED, RAIGEKI};
+    use ygo_engine::testing::{CELTIC_GUARDIAN, in_hand, stacked};
+    let shared = shared();
+    let g = Game::new(
+        shared.clone(),
+        &stacked([&[POT_OF_GREED, RAIGEKI], &[]], CELTIC_GUARDIAN),
+    )
+    .unwrap();
+    let view = PlayerView::new(&g).unwrap();
+    let e = encode(&view);
+    let row = |id| shared.pool.index_of(id).unwrap().0 as u32 + 1;
+    let vector = |id| {
+        let i = e.card_rows.iter().position(|&r| r == row(id)).unwrap();
+        &e.cards[i * CARD_F..(i + 1) * CARD_F]
+    };
+    let (pot, raigeki) = (vector(POT_OF_GREED), vector(RAIGEKI));
+    let text = TEXT_START..TEXT_START + TEXT_F;
+    assert_eq!(pot[..text.start], raigeki[..text.start], "the same kind");
+    assert_eq!(pot[text.end..], raigeki[text.end..], "the same place");
+    assert_ne!(pot[text.clone()], raigeki[text], "another text");
+    assert_ne!(row(POT_OF_GREED), row(RAIGEKI));
+    // Each activation names its card's row first.
+    for (k, a) in view.actions().iter().enumerate() {
+        if let ygo_engine::Action::Activate { card, .. } = a {
+            let id = g.stats(*card).id;
+            assert_eq!(e.action_rows[k * ACTION_ROWS], row(id));
+            assert_eq!(*card, in_hand(&g, ygo_engine::PlayerId(0), id));
+        }
+    }
+}
+
+/// A trained card table depends on each card keeping its row (its place in
+/// the pool, sorted by id). A changed card list fails here: a network with a
+/// card table must then be retrained, or its rows remapped, before the
+/// change ships.
+#[test]
+fn the_pool_order_behind_the_card_rows_is_pinned() {
+    let shared = shared();
+    let pool = &shared.pool;
+    // FNV-1a over the ids in pool order.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for i in 0..pool.len() as u16 {
+        for b in pool.get(CardIndex(i)).id.0.to_le_bytes() {
+            hash = (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    eprintln!("pool of {} cards, order hash {hash:#018x}", pool.len());
+    assert_eq!((pool.len(), hash), (POOL_LEN, POOL_HASH));
+}
+
+/// The 536 cards and the Token, measured 2026-12-18 (Lord of D. added;
+/// the shipped network's rows were moved with `ygo remap-network`).
+const POOL_LEN: usize = 537;
+const POOL_HASH: u64 = 0x8e6c_33ba_c94e_275e;
