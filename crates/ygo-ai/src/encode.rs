@@ -36,8 +36,10 @@ use ygo_engine::{
     WindowKind,
 };
 
+use crate::meaning::{self, MEANING_F};
+
 /// The official monster Types; any other Type takes the last slot.
-const RACES: [&str; 26] = [
+pub(crate) const RACES: [&str; 26] = [
     "Aqua",
     "Beast",
     "Beast-Warrior",
@@ -65,7 +67,8 @@ const RACES: [&str; 26] = [
     "Wyrm",
     "Zombie",
 ];
-const ATTRIBUTES: [&str; 7] = ["DARK", "DIVINE", "EARTH", "FIRE", "LIGHT", "WATER", "WIND"];
+pub(crate) const ATTRIBUTES: [&str; 7] =
+    ["DARK", "DIVINE", "EARTH", "FIRE", "LIGHT", "WATER", "WIND"];
 /// Slots kept for tags (`Tag::ALL` grows at its end).
 const TAG_SLOTS: usize = 32;
 /// Answer options told apart (`Action::Answer`); later ones share the last.
@@ -84,6 +87,18 @@ enum At {
 /// The place, side and position numbers at the end of every card vector.
 const PLACE_F: usize = 10 + 2 + 5;
 
+/// The cards a card names: how many, monsters, Spells and Traps, Extra
+/// Deck cards, and the monsters' mean Level, ATK and DEF.
+const NAMED_F: usize = 4 + 3;
+
+/// What a card does (`meaning`) and names: the numbers just before its
+/// place. Networks trained before them load with these at weight zero
+/// (`Net::from_bytes`).
+pub const TEXT_F: usize = MEANING_F + NAMED_F;
+
+/// Within a card vector: where the `TEXT_F` numbers start.
+pub const TEXT_START: usize = CARD_F - PLACE_F - TEXT_F;
+
 /// Within a card vector: the flag of the place "the viewer's own Deck".
 pub const DECK_FLAG: usize = CARD_F - PLACE_F + 9;
 
@@ -99,9 +114,19 @@ pub const CARD_F: usize = 2 // known, hidden
     + 3 // fastest speed, once per turn, Damage Step
     + 15 // continuous hooks, targets, costs
     + TAG_SLOTS
+    + TEXT_F
     + 10 // place (with the viewer's Deck)
     + 2 // the viewer's, the opponent's
     + 5; // position
+
+/// Numbers for the house rules, the last of the game vector.
+const RULES_F: usize = 25;
+
+/// Within the game vector: the cards in the viewer's own Deck.
+const OWN_DECK_COUNT: usize = 2 + 2 + 9 + 7 + 9 + 1 + 1;
+
+/// Within an action vector: how many targets it has.
+const TARGET_COUNT: usize = 14 + 1 + 5 + 1 + OPTION_SLOTS;
 
 /// Numbers for the game.
 pub const GLOBAL_F: usize = 2 // Life Points
@@ -112,7 +137,11 @@ pub const GLOBAL_F: usize = 2 // Life Points
     + 1 // the viewer holds priority
     + 2 * 8 // zone counts, each side
     + 6 // chain, its top link the viewer's, question, revealed, summon pending, lingering
-    + 25; // the house rules
+    + RULES_F;
+
+/// Card vectors an action vector and a lingering-effect vector end with.
+pub(crate) const ACTION_CARDS: usize = 3;
+pub(crate) const LINGER_CARDS: usize = 2;
 
 /// Numbers per legal action.
 pub const ACTION_F: usize = 14 // kind
@@ -121,7 +150,7 @@ pub const ACTION_F: usize = 14 // kind
     + 1 // effect number
     + OPTION_SLOTS
     + 4 // targets, costs, tributes, a direct attack
-    + 3 * CARD_F; // the card, its targets (mean), its costs or tributes (mean)
+    + ACTION_CARDS * CARD_F; // the card, its targets (mean), its costs or tributes (mean)
 
 /// Rows of a network's card table: row 0 is "unknown or none", card rows
 /// follow (index in the pool plus 1); the rest stay unused.
@@ -135,7 +164,7 @@ pub const LINGER_F: usize = LINGER_SLOTS
     + 3 // the player it names: the viewer, the opponent, none
     + 2 // ATK and DEF change
     + 2 // turns left, a count (a zone, Standby Phases)
-    + 2 * CARD_F; // its source, the card it names
+    + LINGER_CARDS * CARD_F; // its source, the card it names
 
 /// One decision as numbers. `cards` holds `cards.len() / CARD_F` card
 /// vectors; `actions` one vector per legal action, in `view.actions()`
@@ -170,14 +199,16 @@ impl Encoded {
 pub fn encode(view: &PlayerView) -> Encoded {
     let enc = Encoder {
         obs: view.observation(),
-        shared: view.shared(),
+        cards: CardEncoder {
+            shared: view.shared(),
+        },
     };
     let mut cards = Vec::new();
     enc.all_cards(&mut cards);
     let mut card_rows = Vec::with_capacity(cards.len() / CARD_F + 40);
     enc.all_rows(&mut card_rows);
     for id in view.own_deck() {
-        card_rows.push(enc.row(id));
+        card_rows.push(enc.cards.row(id));
         let start = cards.len();
         enc.known(
             id,
@@ -218,8 +249,64 @@ pub fn encode(view: &PlayerView) -> Encoded {
     }
 }
 
+/// Encodes a pick for a deck being built (`ygo-deckbuilder`): `picked` are
+/// the cards in it so far, `options` the cards that may come next, one
+/// action each. The deck reads as the viewer's own Deck does in a game,
+/// but there is no phase, no decision and no action kind, which never
+/// happens in one. The game vector holds how many cards are picked and the
+/// house rules; an action the copies already picked, which also tells
+/// apart cards that look the same (the limbs of Exodia).
+pub fn encode_pick(shared: &Shared, picked: &[CardId], options: &[CardId]) -> Encoded {
+    let enc = CardEncoder { shared };
+    let vector = |card: CardId, out: &mut Vec<f32>| {
+        enc.known(
+            card,
+            None,
+            None,
+            At::Deck,
+            Some(true),
+            Position::FaceDown,
+            out,
+        );
+    };
+    let card_rows = picked.iter().map(|&c| enc.row(c)).collect();
+    // An option is the action's card; it has no target and no cost.
+    let action_rows = options.iter().flat_map(|&c| [enc.row(c), 0, 0]).collect();
+    let mut cards = Vec::with_capacity(picked.len() * CARD_F);
+    for &card in picked {
+        vector(card, &mut cards);
+    }
+    let mut globals = vec![0.0; GLOBAL_F - RULES_F];
+    globals[OWN_DECK_COUNT] = picked.len() as f32 / 40.0;
+    enc.rules(&mut globals);
+    debug_assert_eq!(globals.len(), GLOBAL_F);
+    let mut actions = Vec::with_capacity(options.len() * ACTION_F);
+    for &card in options {
+        let start = actions.len();
+        actions.resize(start + TARGET_COUNT, 0.0);
+        let copies = picked.iter().filter(|&&c| c == card).count();
+        actions.push(copies as f32 / 5.0);
+        actions.resize(start + ACTION_F - ACTION_CARDS * CARD_F, 0.0);
+        vector(card, &mut actions);
+        actions.resize(start + ACTION_F, 0.0);
+    }
+    Encoded {
+        cards,
+        globals,
+        actions,
+        lingering: Vec::new(),
+        card_rows,
+        action_rows,
+    }
+}
+
 struct Encoder<'a> {
     obs: &'a Observation,
+    cards: CardEncoder<'a>,
+}
+
+/// What needs no game: a card by itself, and the house rules.
+struct CardEncoder<'a> {
     shared: &'a Shared,
 }
 
@@ -236,7 +323,7 @@ fn flag(out: &mut Vec<f32>, on: bool) {
     out.push(if on { 1.0 } else { 0.0 });
 }
 
-impl Encoder<'_> {
+impl CardEncoder<'_> {
     fn stats(&self, card: CardId) -> Option<(&CardStats, Option<&ygo_engine::CardScript>)> {
         let pool = &self.shared.pool;
         let index = pool.index_of(card)?;
@@ -254,9 +341,233 @@ impl Encoder<'_> {
         row
     }
 
+    /// The card vector of a card known by name. `current` is its ATK and
+    /// DEF and `race_now` its Type where an effect may have changed them.
+    #[allow(clippy::too_many_arguments)]
+    fn known(
+        &self,
+        card: CardId,
+        current: Option<(i32, i32)>,
+        race_now: Option<&str>,
+        place: At,
+        mine: Option<bool>,
+        position: Position,
+        out: &mut Vec<f32>,
+    ) {
+        let start = out.len();
+        let Some((s, script)) = self.stats(card) else {
+            // Not in the pool: cannot happen in a game; encode as hidden.
+            flag(out, false);
+            flag(out, true);
+            out.resize(start + CARD_F - PLACE_F, 0.0);
+            self.where_and_how(place, mine, position, out);
+            return;
+        };
+        flag(out, true);
+        flag(out, false);
+        let kind = [
+            CardKind::Normal,
+            CardKind::Effect,
+            CardKind::Fusion,
+            CardKind::Ritual,
+            CardKind::Spell,
+            CardKind::Trap,
+        ]
+        .iter()
+        .position(|k| *k == s.kind);
+        one_hot(out, 6, kind);
+        let subtype = [
+            SpellTrapType::Normal,
+            SpellTrapType::QuickPlay,
+            SpellTrapType::Continuous,
+            SpellTrapType::Equip,
+            SpellTrapType::Field,
+            SpellTrapType::Ritual,
+            SpellTrapType::Counter,
+        ]
+        .iter()
+        .position(|t| *t == s.subtype);
+        one_hot(out, 7, subtype);
+        let (atk, def) = current.unwrap_or((s.atk, s.def));
+        out.extend([
+            f32::from(s.level) / 12.0,
+            s.atk as f32 / 5000.0,
+            s.def as f32 / 5000.0,
+            atk as f32 / 5000.0,
+            def as f32 / 5000.0,
+        ]);
+        let monster = s.is_monster();
+        let attribute = s.attribute.as_deref().map(|a| {
+            ATTRIBUTES
+                .iter()
+                .position(|x| *x == a)
+                .unwrap_or(ATTRIBUTES.len())
+        });
+        one_hot(out, ATTRIBUTES.len() + 1, attribute.filter(|_| monster));
+        let race_now = race_now.unwrap_or(&s.race);
+        let race = monster.then(|| {
+            RACES
+                .iter()
+                .position(|r| *r == race_now)
+                .unwrap_or(RACES.len())
+        });
+        one_hot(out, RACES.len() + 1, race);
+        flag(out, s.flip);
+        flag(out, s.token);
+        flag(out, s.is_extra_deck());
+        flag(out, script.is_some());
+        self.script_features(script, out);
+        self.text_features(s, out);
+        self.where_and_how(place, mine, position, out);
+        debug_assert_eq!(out.len() - start, CARD_F);
+    }
+
+    /// What the card's script does, as counts and flags.
+    fn script_features(&self, script: Option<&ygo_engine::CardScript>, out: &mut Vec<f32>) {
+        let effects = script.map_or(&[][..], |s| &s.effects[..]);
+        for kind in 0..7 {
+            let n = effects
+                .iter()
+                .filter(|e| {
+                    let k = match e.kind {
+                        EffectKind::Ignition => 0,
+                        EffectKind::Activate => 1,
+                        EffectKind::Trigger { .. } => 2,
+                        EffectKind::Flip => 3,
+                        EffectKind::Quick => 4,
+                        EffectKind::Continuous => 5,
+                        EffectKind::Procedure => 6,
+                    };
+                    k == kind
+                })
+                .count();
+            out.push(n.min(3) as f32 / 3.0);
+        }
+        let speed = effects.iter().map(|e| e.speed).max().unwrap_or(0);
+        out.push(f32::from(speed) / 3.0);
+        flag(out, effects.iter().any(|e| e.once_per_turn));
+        flag(out, effects.iter().any(|e| e.damage_step));
+        let any = |f: fn(&ygo_engine::Effect) -> bool| effects.iter().any(f);
+        flag(out, any(|e| e.modify.is_some()));
+        flag(out, any(|e| e.restrict.is_some()));
+        flag(out, any(|e| e.on_attack.is_some()));
+        flag(out, any(|e| e.attack_lock.is_some()));
+        flag(out, any(|e| e.on_battle_damage.is_some()));
+        flag(out, any(|e| e.replace_battle_destruction.is_some()));
+        flag(out, any(|e| e.lock_position.is_some()));
+        flag(out, any(|e| e.pierce.is_some()));
+        flag(out, any(|e| e.negate.is_some()));
+        flag(out, any(|e| e.forbid.is_some()));
+        flag(out, any(|e| e.race.is_some()));
+        flag(out, any(|e| e.spell_immune.is_some()));
+        flag(out, any(|e| e.unattackable.is_some()));
+        flag(out, any(|e| e.targets.is_some()));
+        flag(out, any(|e| e.cost.is_some() || e.cost_choices.is_some()));
+        let start = out.len();
+        out.resize(start + TAG_SLOTS, 0.0);
+        if let Some(script) = script {
+            for (i, tag) in Tag::ALL.iter().enumerate().take(TAG_SLOTS) {
+                if script.has(*tag) {
+                    out[start + i] = 1.0;
+                }
+            }
+        }
+    }
+
+    /// What the card does and the cards it names, from its text. A Normal
+    /// Monster's text is a story: nothing.
+    fn text_features(&self, s: &CardStats, out: &mut Vec<f32>) {
+        let start = out.len();
+        if s.kind == CardKind::Normal {
+            out.resize(start + TEXT_F, 0.0);
+            return;
+        }
+        meaning::push(&s.text, out);
+        let named: Vec<&CardStats> = s.names.iter().map(|&n| self.shared.pool.get(n)).collect();
+        let monsters: Vec<&&CardStats> = named.iter().filter(|c| c.is_monster()).collect();
+        let mean = |f: fn(&CardStats) -> f32| {
+            monsters.iter().map(|c| f(c)).sum::<f32>() / monsters.len().max(1) as f32
+        };
+        out.push(named.len().min(5) as f32 / 5.0);
+        flag(out, !monsters.is_empty());
+        flag(out, monsters.len() < named.len());
+        flag(out, named.iter().any(|c| c.is_extra_deck()));
+        out.extend([
+            mean(|c| f32::from(c.level) / 12.0),
+            mean(|c| c.atk as f32 / 5000.0),
+            mean(|c| c.def as f32 / 5000.0),
+        ]);
+        debug_assert_eq!(out.len() - start, TEXT_F);
+    }
+
+    /// Place, side and position: the last `PLACE_F` numbers of every card.
+    fn where_and_how(&self, place: At, mine: Option<bool>, position: Position, out: &mut Vec<f32>) {
+        let p = match place {
+            At::Seen(Place::Hand) => 0,
+            At::Seen(Place::Monster(_)) => 1,
+            At::Seen(Place::SpellTrap(_)) => 2,
+            At::Seen(Place::Field) => 3,
+            At::Seen(Place::Graveyard) => 4,
+            At::Seen(Place::Banished) => 5,
+            At::Seen(Place::Extra) => 6,
+            At::Seen(Place::Revealed) => 7,
+            At::Seen(Place::Chain) => 8,
+            At::Deck => 9,
+        };
+        one_hot(out, 10, Some(p));
+        flag(out, mine == Some(true));
+        flag(out, mine == Some(false));
+        let pos = match position {
+            Position::FaceUpAttack => 0,
+            Position::FaceUpDefense => 1,
+            Position::FaceDownDefense => 2,
+            Position::FaceDown => 3,
+            Position::FaceUp => 4,
+        };
+        one_hot(out, 5, Some(pos));
+    }
+
+    /// The house rules (`rules.toml`), so one network can play under any.
+    fn rules(&self, out: &mut Vec<f32>) {
+        let r = &self.shared.rules;
+        out.extend([
+            r.deck.main_min as f32 / 60.0,
+            r.deck.main_max as f32 / 60.0,
+            r.deck.extra_max as f32 / 15.0,
+            r.deck.default_copy_limit as f32 / 3.0,
+            r.field.monster_zones as f32 / 5.0,
+            r.field.spell_trap_zones as f32 / 5.0,
+            r.field.field_spells_on_field as f32 / 2.0,
+            r.hand.opening_size as f32 / 10.0,
+            r.hand.max_size as f32 / 10.0,
+            r.life.starting_lp as f32 / 8000.0,
+            r.summon.normal_or_tribute_per_turn as f32 / 5.0,
+            r.summon.tributes_level_5_6 as f32 / 3.0,
+            r.summon.tributes_level_7_plus as f32 / 3.0,
+            r.summon.max_monsters_entering_per_turn as f32 / 5.0,
+        ]);
+        flag(out, r.hand.hand_limit_check == HandLimitCheck::AfterDraw);
+        for on in [
+            r.turn.first_player_skips_draw,
+            r.turn.second_player_skips_draw,
+            r.turn.first_player_can_attack,
+            r.turn.trap_activation_turn_set,
+            r.turn.spell_target_monster_set_this_turn,
+            r.summon.summon_in_main_phase_2,
+            r.summon.flip_summon_counts_toward_limit,
+            r.summon.special_summon_counts_toward_limit,
+            r.summon.fusion_summons,
+            r.summon.ritual_summons,
+        ] {
+            flag(out, on);
+        }
+    }
+}
+
+impl Encoder<'_> {
     fn visible_row(&self, c: &VisibleCard) -> u32 {
         match c {
-            VisibleCard::Known { card, .. } => self.row(*card),
+            VisibleCard::Known { card, .. } => self.cards.row(*card),
             VisibleCard::Hidden { .. } => 0,
         }
     }
@@ -267,7 +578,7 @@ impl Encoder<'_> {
         if let Some(f) = self.obs.find(id) {
             self.visible_row(f.card)
         } else if let Some(link) = self.obs.chain.iter().find(|l| l.instance == id) {
-            self.row(link.card)
+            self.cards.row(link.card)
         } else {
             0
         }
@@ -294,7 +605,7 @@ impl Encoder<'_> {
             }
         }
         rows.extend(self.obs.revealed.iter().map(|c| self.visible_row(c)));
-        rows.extend(self.obs.chain.iter().map(|l| self.row(l.card)));
+        rows.extend(self.obs.chain.iter().map(|l| self.cards.row(l.card)));
     }
 
     /// Every card the viewer knows of: both sides' hands, zones,
@@ -367,7 +678,8 @@ impl Encoder<'_> {
                 flag(out, false);
                 flag(out, true);
                 out.resize(start + CARD_F - PLACE_F, 0.0);
-                self.where_and_how(At::Seen(place), mine, *position, out);
+                self.cards
+                    .where_and_how(At::Seen(place), mine, *position, out);
                 debug_assert_eq!(out.len() - start, CARD_F);
             }
         }
@@ -384,152 +696,11 @@ impl Encoder<'_> {
         position: Position,
         out: &mut Vec<f32>,
     ) {
-        let start = out.len();
-        let Some((s, script)) = self.stats(card) else {
-            // Not in the pool: cannot happen in a game; encode as hidden.
-            flag(out, false);
-            flag(out, true);
-            out.resize(start + CARD_F - PLACE_F, 0.0);
-            self.where_and_how(place, mine, position, out);
-            return;
-        };
-        flag(out, true);
-        flag(out, false);
-        let kind = [
-            CardKind::Normal,
-            CardKind::Effect,
-            CardKind::Fusion,
-            CardKind::Ritual,
-            CardKind::Spell,
-            CardKind::Trap,
-        ]
-        .iter()
-        .position(|k| *k == s.kind);
-        one_hot(out, 6, kind);
-        let subtype = [
-            SpellTrapType::Normal,
-            SpellTrapType::QuickPlay,
-            SpellTrapType::Continuous,
-            SpellTrapType::Equip,
-            SpellTrapType::Field,
-            SpellTrapType::Ritual,
-            SpellTrapType::Counter,
-        ]
-        .iter()
-        .position(|t| *t == s.subtype);
-        one_hot(out, 7, subtype);
-        let (atk, def) = current.unwrap_or((s.atk, s.def));
-        out.extend([
-            f32::from(s.level) / 12.0,
-            s.atk as f32 / 5000.0,
-            s.def as f32 / 5000.0,
-            atk as f32 / 5000.0,
-            def as f32 / 5000.0,
-        ]);
-        let monster = s.is_monster();
-        let attribute = s.attribute.as_deref().map(|a| {
-            ATTRIBUTES
-                .iter()
-                .position(|x| *x == a)
-                .unwrap_or(ATTRIBUTES.len())
-        });
-        one_hot(out, ATTRIBUTES.len() + 1, attribute.filter(|_| monster));
         // The current Type, when an effect changed it (DNA Surgery).
         let changed = instance.and_then(|i| self.obs.types.iter().find(|t| t.0 == i));
-        let race_now = changed.map_or(s.race.as_str(), |t| t.1.as_str());
-        let race = monster.then(|| {
-            RACES
-                .iter()
-                .position(|r| *r == race_now)
-                .unwrap_or(RACES.len())
-        });
-        one_hot(out, RACES.len() + 1, race);
-        flag(out, s.flip);
-        flag(out, s.token);
-        flag(out, s.is_extra_deck());
-        flag(out, script.is_some());
-        self.script_features(script, out);
-        self.where_and_how(place, mine, position, out);
-        debug_assert_eq!(out.len() - start, CARD_F);
-    }
-
-    /// What the card's script does, as counts and flags.
-    fn script_features(&self, script: Option<&ygo_engine::CardScript>, out: &mut Vec<f32>) {
-        let effects = script.map_or(&[][..], |s| &s.effects[..]);
-        for kind in 0..7 {
-            let n = effects
-                .iter()
-                .filter(|e| {
-                    let k = match e.kind {
-                        EffectKind::Ignition => 0,
-                        EffectKind::Activate => 1,
-                        EffectKind::Trigger { .. } => 2,
-                        EffectKind::Flip => 3,
-                        EffectKind::Quick => 4,
-                        EffectKind::Continuous => 5,
-                        EffectKind::Procedure => 6,
-                    };
-                    k == kind
-                })
-                .count();
-            out.push(n.min(3) as f32 / 3.0);
-        }
-        let speed = effects.iter().map(|e| e.speed).max().unwrap_or(0);
-        out.push(f32::from(speed) / 3.0);
-        flag(out, effects.iter().any(|e| e.once_per_turn));
-        flag(out, effects.iter().any(|e| e.damage_step));
-        let any = |f: fn(&ygo_engine::Effect) -> bool| effects.iter().any(f);
-        flag(out, any(|e| e.modify.is_some()));
-        flag(out, any(|e| e.restrict.is_some()));
-        flag(out, any(|e| e.on_attack.is_some()));
-        flag(out, any(|e| e.attack_lock.is_some()));
-        flag(out, any(|e| e.on_battle_damage.is_some()));
-        flag(out, any(|e| e.replace_battle_destruction.is_some()));
-        flag(out, any(|e| e.lock_position.is_some()));
-        flag(out, any(|e| e.pierce.is_some()));
-        flag(out, any(|e| e.negate.is_some()));
-        flag(out, any(|e| e.forbid.is_some()));
-        flag(out, any(|e| e.race.is_some()));
-        flag(out, any(|e| e.spell_immune.is_some()));
-        flag(out, any(|e| e.unattackable.is_some()));
-        flag(out, any(|e| e.targets.is_some()));
-        flag(out, any(|e| e.cost.is_some() || e.cost_choices.is_some()));
-        let start = out.len();
-        out.resize(start + TAG_SLOTS, 0.0);
-        if let Some(script) = script {
-            for (i, tag) in Tag::ALL.iter().enumerate().take(TAG_SLOTS) {
-                if script.has(*tag) {
-                    out[start + i] = 1.0;
-                }
-            }
-        }
-    }
-
-    /// Place, side and position: the last `PLACE_F` numbers of every card.
-    fn where_and_how(&self, place: At, mine: Option<bool>, position: Position, out: &mut Vec<f32>) {
-        let p = match place {
-            At::Seen(Place::Hand) => 0,
-            At::Seen(Place::Monster(_)) => 1,
-            At::Seen(Place::SpellTrap(_)) => 2,
-            At::Seen(Place::Field) => 3,
-            At::Seen(Place::Graveyard) => 4,
-            At::Seen(Place::Banished) => 5,
-            At::Seen(Place::Extra) => 6,
-            At::Seen(Place::Revealed) => 7,
-            At::Seen(Place::Chain) => 8,
-            At::Deck => 9,
-        };
-        one_hot(out, 10, Some(p));
-        flag(out, mine == Some(true));
-        flag(out, mine == Some(false));
-        let pos = match position {
-            Position::FaceUpAttack => 0,
-            Position::FaceUpDefense => 1,
-            Position::FaceDownDefense => 2,
-            Position::FaceDown => 3,
-            Position::FaceUp => 4,
-        };
-        one_hot(out, 5, Some(pos));
+        let race_now = changed.map(|t| t.1.as_str());
+        self.cards
+            .known(card, current, race_now, place, mine, position, out);
     }
 
     fn globals(&self, out: &mut Vec<f32>) {
@@ -598,43 +769,7 @@ impl Encoder<'_> {
         out.push(obs.revealed.len() as f32 / 10.0);
         flag(out, obs.pending_summon.is_some());
         out.push(obs.lingering.len() as f32 / 10.0);
-        self.rules(out);
-    }
-
-    /// The house rules (`rules.toml`), so one network can play under any.
-    fn rules(&self, out: &mut Vec<f32>) {
-        let r = &self.shared.rules;
-        out.extend([
-            r.deck.main_min as f32 / 60.0,
-            r.deck.main_max as f32 / 60.0,
-            r.deck.extra_max as f32 / 15.0,
-            r.deck.default_copy_limit as f32 / 3.0,
-            r.field.monster_zones as f32 / 5.0,
-            r.field.spell_trap_zones as f32 / 5.0,
-            r.field.field_spells_on_field as f32 / 2.0,
-            r.hand.opening_size as f32 / 10.0,
-            r.hand.max_size as f32 / 10.0,
-            r.life.starting_lp as f32 / 8000.0,
-            r.summon.normal_or_tribute_per_turn as f32 / 5.0,
-            r.summon.tributes_level_5_6 as f32 / 3.0,
-            r.summon.tributes_level_7_plus as f32 / 3.0,
-            r.summon.max_monsters_entering_per_turn as f32 / 5.0,
-        ]);
-        flag(out, r.hand.hand_limit_check == HandLimitCheck::AfterDraw);
-        for on in [
-            r.turn.first_player_skips_draw,
-            r.turn.second_player_skips_draw,
-            r.turn.first_player_can_attack,
-            r.turn.trap_activation_turn_set,
-            r.turn.spell_target_monster_set_this_turn,
-            r.summon.summon_in_main_phase_2,
-            r.summon.flip_summon_counts_toward_limit,
-            r.summon.special_summon_counts_toward_limit,
-            r.summon.fusion_summons,
-            r.summon.ritual_summons,
-        ] {
-            flag(out, on);
-        }
+        self.cards.rules(out);
     }
 
     /// One lingering effect: its kind, the player and card it names, its

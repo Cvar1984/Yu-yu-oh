@@ -5,12 +5,17 @@
 
 use std::path::PathBuf;
 
-use ygo_ai::neural::{Net, cpu};
+use std::path::Path;
+
+use ygo_ai::neural::{Device, Judge, Net, cpu};
 use ygo_cli::bots::Bots;
 use ygo_cli::decks;
 use ygo_cli::sim::{self, SimOptions};
+use ygo_cli::train::{self, Building, Gate, TrainOptions, Verdict, adopted, gate_pairs, schedule};
 use ygo_data::Deck;
-use ygo_engine::testing::{bundle, pool_deck, root};
+use ygo_deckbuilder::picks::pool::Pool;
+use ygo_engine::PlayerId;
+use ygo_engine::testing::{bundle, pool_deck, root, three_copies};
 
 fn bots() -> Bots {
     Bots::new(&bundle())
@@ -91,29 +96,34 @@ fn the_shipped_network_plays_by_the_name_network() {
     let err = sim::run(&bots(), &opts).unwrap_err().to_string();
     assert!(err.contains("no network is loaded"), "{err}");
     let mut bots = bots();
-    bots.network = Some(Net::load(&root().join("data/networks/best.bpk"), &cpu()).unwrap());
+    let net = Net::load(&root().join("data/networks/best.bpk"), &cpu()).unwrap();
+    bots.network = Some(Judge::from(&net));
     let tally = sim::run(&bots, &opts).unwrap();
     assert_eq!(tally.by_first.iter().flatten().sum::<u32>(), 2);
 }
 
 #[test]
 fn a_training_generation_saves_a_candidate_and_gates_it() {
-    use ygo_cli::train::{self, Gate, TrainOptions};
-    let b = bundle();
-    let deck = pool_deck(0);
-    // Paired against the Exodia deck under the bootstrap rule.
-    let exodia = decks::load_legal(&root().join("data/decks/owner_exodia_40.json"), &b).unwrap();
-    let out = std::env::temp_dir().join(format!("ygo-cli-train-{}", std::process::id()));
-    let search = ygo_ai::mcts::MctsSettings {
-        iterations: 3,
-        ..Default::default()
-    };
-    let opts = TrainOptions {
-        decks: std::slice::from_ref(&deck),
-        against: std::slice::from_ref(&exodia),
-        keep_pieces: 1,
+    one_generation("cpu", cpu());
+}
+
+/// The same generation trained on the GPU, by hand on a machine with one:
+/// `cargo test -p ygo-cli --features cuda -- --ignored`.
+#[cfg(feature = "cuda")]
+#[test]
+#[ignore = "needs an NVIDIA GPU"]
+fn a_training_generation_runs_on_the_gpu() {
+    one_generation("cuda", ygo_ai::neural::device("cuda").unwrap());
+}
+
+/// One generation on `decks`, small enough for a test.
+fn small_run<'a>(decks: &'a [Deck], out: &'a Path, device: Device) -> TrainOptions<'a> {
+    TrainOptions {
+        decks,
+        against: &[],
+        keep_pieces: 0,
         keep_training: false,
-        out: &out,
+        out,
         generations: 1,
         games: 2,
         buffer: 1,
@@ -122,18 +132,36 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
         gate_games: 4,
         patience: 0,
         gate_search: None,
-        search: search.clone(),
+        search: ygo_ai::mcts::MctsSettings {
+            iterations: 3,
+            ..Default::default()
+        },
         train: ygo_train::imitation::Options {
             epochs: 1,
             batch: 16,
             holdout: 0,
             pool: 32,
+            pick_batch: 4,
+            device,
             ..Default::default()
         },
         seed: 1,
         threads: 2,
-    };
-    train::run(&bots(), Net::new(&cpu()), &opts).unwrap();
+        building: None,
+    }
+}
+
+fn one_generation(name: &str, device: Device) {
+    let b = bundle();
+    let deck = pool_deck(0);
+    // Paired against the Exodia deck under the bootstrap rule.
+    let exodia = decks::load_legal(&root().join("data/decks/owner_exodia_40.json"), &b).unwrap();
+    let out = std::env::temp_dir().join(format!("ygo-cli-train-{name}-{}", std::process::id()));
+    let mut opts = small_run(std::slice::from_ref(&deck), &out, device);
+    opts.against = std::slice::from_ref(&exodia);
+    opts.keep_pieces = 1;
+    let net = Net::new(&cpu());
+    train::run(&bots(), net.clone(), net, false, &opts).unwrap();
     assert!(out.join("best.bpk").exists() && out.join("gen-1.bpk").exists());
     // In a pair of two decks the gate gives each network each deck.
     let best = out.join("best.bpk");
@@ -148,21 +176,84 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
         4,
         9,
         2,
-        Some(&search),
+        Some(&opts.search),
     )
     .unwrap();
     assert_eq!(g.games, 4);
     std::fs::remove_dir_all(&out).ok();
-    // The gate passes only when the whole interval lies above 50%.
+}
+
+/// One generation of playing and building together, and a second that goes
+/// on from its files.
+#[test]
+fn a_joint_generation_saves_its_decks_and_can_be_resumed() {
+    let b = bundle();
+    let start = [pool_deck(0), pool_deck(1)];
+    let out = std::env::temp_dir().join(format!("ygo-cli-joint-{}", std::process::id()));
+    // The cards of the two decks only, so the test is quick.
+    let few = three_copies(|c| start.iter().any(|d| d.in_main(c)));
+    let bots = bots();
+    let mut opts = small_run(&start, &out, cpu());
+    opts.gate_games = 2;
+    opts.search.iterations = 2;
+    opts.building = Some(Building {
+        proposals: 1,
+        games: 1,
+        teach: 2,
+        parts: 2,
+        gate_decks: 1,
+        ..Building::new(
+            Pool::new(&b, bots.shared.clone(), Some(&few)),
+            &start[..1],
+            &start,
+        )
+    });
+    let net = Net::new(&cpu());
+    let trained = train::run(&bots, net.clone(), net, false, &opts).unwrap();
+    let saved = train::saved_decks(&out);
+    assert_eq!(saved.len(), 2, "the two that teach");
+    for path in &saved {
+        decks::load_legal(path, &b).unwrap();
+    }
+    let player = Net::load(&out.join("player.bpk"), &cpu()).unwrap();
+    // Playing alone this time: it is the files that matter.
+    opts.building = None;
+    opts.games = 1;
+    train::run(&bots, trained, player, true, &opts).unwrap();
+    assert!(out.join("gen-2.bpk").exists(), "generations count on");
+    std::fs::remove_dir_all(&out).ok();
+}
+
+/// A candidate replaces the network when its whole interval lies above
+/// the other's at one job, and not below it at the other.
+#[test]
+fn a_candidate_must_be_better_at_one_job_and_not_worse_at_the_other() {
+    use Verdict::{Better, Same, Worse};
     let gate = |score, half| {
         Gate {
             score,
             half,
             games: 2000,
         }
-        .passed()
+        .verdict()
     };
-    assert!(gate(0.53, 0.022) && !gate(0.52, 0.022) && !gate(0.45, 0.022));
+    assert_eq!(gate(0.53, 0.022), Better);
+    assert_eq!(gate(0.52, 0.022), Same);
+    assert_eq!(gate(0.45, 0.022), Worse);
+    for (playing, building, expected) in [
+        (Better, Same, true),
+        (Same, Better, true),
+        (Better, Better, true),
+        (Same, Same, false),
+        (Better, Worse, false),
+        (Worse, Better, false),
+    ] {
+        assert_eq!(
+            adopted(playing, building),
+            expected,
+            "{playing:?} {building:?}"
+        );
+    }
 }
 
 // `keep_training`: with a gate that never promotes (no games), generation 2
@@ -170,44 +261,19 @@ fn a_training_generation_saves_a_candidate_and_gates_it() {
 // differs between the two runs; generation 1 and the best are the same.
 #[test]
 fn keep_training_builds_on_the_latest_candidate() {
-    use ygo_cli::train::{self, TrainOptions};
     let deck = pool_deck(0);
-    let search = ygo_ai::mcts::MctsSettings {
-        iterations: 3,
-        ..Default::default()
-    };
     let start = Net::new(&cpu());
     let run = |keep_training: bool| {
         let out = std::env::temp_dir().join(format!(
             "ygo-cli-keep-{keep_training}-{}",
             std::process::id()
         ));
-        let opts = TrainOptions {
-            decks: std::slice::from_ref(&deck),
-            against: &[],
-            keep_pieces: 0,
-            keep_training,
-            out: &out,
-            generations: 2,
-            games: 2,
-            buffer: 1,
-            explore_turns: 2,
-            hard_targets: false,
-            gate_games: 0,
-            patience: 0,
-            gate_search: None,
-            search: search.clone(),
-            train: ygo_train::imitation::Options {
-                epochs: 1,
-                batch: 16,
-                holdout: 0,
-                pool: 32,
-                ..Default::default()
-            },
-            seed: 3,
-            threads: 2,
-        };
-        train::run(&bots(), start.clone(), &opts).unwrap();
+        let mut opts = small_run(std::slice::from_ref(&deck), &out, cpu());
+        opts.keep_training = keep_training;
+        opts.generations = 2;
+        opts.gate_games = 0;
+        opts.seed = 3;
+        train::run(&bots(), start.clone(), start.clone(), false, &opts).unwrap();
         let read = |f: &str| std::fs::read(out.join(f)).unwrap();
         let files = (read("best.bpk"), read("gen-1.bpk"), read("gen-2.bpk"));
         std::fs::remove_dir_all(&out).ok();
@@ -222,8 +288,6 @@ fn keep_training_builds_on_the_latest_candidate() {
 
 #[test]
 fn the_schedule_covers_every_pair_evenly_and_alternates_who_goes_first() {
-    use ygo_cli::train::schedule;
-    use ygo_engine::PlayerId;
     // More pairs than games a generation: five generations cover each of
     // ten pairs twice, once with each player first.
     let mut seen = vec![[0u32; 2]; 10];
@@ -249,7 +313,6 @@ fn the_schedule_covers_every_pair_evenly_and_alternates_who_goes_first() {
 
 #[test]
 fn the_gate_plays_a_fixed_spread_of_pairs_when_there_are_too_many() {
-    use ygo_cli::train::gate_pairs;
     let decks: Vec<Deck> = (0..40).map(pool_deck).collect();
     let pairs: Vec<(&Deck, &Deck)> = decks
         .iter()
@@ -282,38 +345,15 @@ fn the_gate_plays_a_fixed_spread_of_pairs_when_there_are_too_many() {
 // run stops after its first generation.
 #[test]
 fn patience_stops_after_that_many_failed_gates() {
-    use ygo_cli::train::{self, TrainOptions};
     let deck = pool_deck(0);
     let out = std::env::temp_dir().join(format!("ygo-cli-patience-{}", std::process::id()));
-    let opts = TrainOptions {
-        decks: std::slice::from_ref(&deck),
-        against: &[],
-        keep_pieces: 0,
-        keep_training: false,
-        out: &out,
-        generations: 3,
-        games: 2,
-        buffer: 1,
-        explore_turns: 2,
-        hard_targets: false,
-        gate_games: 0,
-        patience: 1,
-        gate_search: None,
-        search: ygo_ai::mcts::MctsSettings {
-            iterations: 3,
-            ..Default::default()
-        },
-        train: ygo_train::imitation::Options {
-            epochs: 1,
-            batch: 16,
-            holdout: 0,
-            pool: 32,
-            ..Default::default()
-        },
-        seed: 5,
-        threads: 2,
-    };
-    train::run(&bots(), Net::new(&cpu()), &opts).unwrap();
+    let mut opts = small_run(std::slice::from_ref(&deck), &out, cpu());
+    opts.generations = 3;
+    opts.gate_games = 0;
+    opts.patience = 1;
+    opts.seed = 5;
+    let net = Net::new(&cpu());
+    train::run(&bots(), net.clone(), net, false, &opts).unwrap();
     assert!(out.join("gen-1.bpk").exists());
     assert!(
         !out.join("gen-2.bpk").exists(),

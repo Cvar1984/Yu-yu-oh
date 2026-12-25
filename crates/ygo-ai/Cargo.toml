@@ -17,6 +17,9 @@ burn = { workspace = true, optional = true }
 # The neural policy and value (`neural.rs`), with burn. Off for the
 # browser build; the CLI turns it on.
 neural = ["dep:burn"]
+# Training on an NVIDIA GPU (`neural::device("cuda")`). It builds without
+# the CUDA toolkit, which is loaded when a GPU is used.
+cuda = ["neural", "burn/cuda"]
 
 [dev-dependencies]
 burn = { workspace = true, features = ["autodiff", "optim"] }

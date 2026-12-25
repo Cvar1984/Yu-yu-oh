@@ -4,7 +4,9 @@
 //! reaches the network. Card rows (Network v2): a card's row is set exactly
 //! when the viewer knows the card, and the pool's order is pinned.
 
-use ygo_ai::encode::{ACTION_F, ACTION_ROWS, CARD_F, GLOBAL_F, LINGER_F, encode};
+use ygo_ai::encode::{
+    ACTION_F, ACTION_ROWS, CARD_F, GLOBAL_F, LINGER_F, TEXT_F, TEXT_START, encode,
+};
 use ygo_ai::{Player, RandomPlayer};
 use ygo_engine::testing::shared_from;
 use ygo_engine::{CardIndex, DeckList, Game, GameSetup, PlayerView, Shared};
@@ -190,10 +192,10 @@ fn a_changed_type_is_encoded() {
     assert_eq!(monster_race(&g), DRAGON);
 }
 
-// Pot of Greed and Raigeki have the same features (both Normal Spells with
-// one plain activation); their rows tell them apart.
+// Pot of Greed and Raigeki are both Normal Spells with one plain
+// activation: only what their text says and their rows tell them apart.
 #[test]
-fn cards_with_the_same_features_get_different_rows() {
+fn cards_of_the_same_kind_differ_by_text_and_row() {
     use ygo_cards::spells::{POT_OF_GREED, RAIGEKI};
     use ygo_engine::testing::{CELTIC_GUARDIAN, in_hand, stacked};
     let shared = shared();
@@ -209,7 +211,11 @@ fn cards_with_the_same_features_get_different_rows() {
         let i = e.card_rows.iter().position(|&r| r == row(id)).unwrap();
         &e.cards[i * CARD_F..(i + 1) * CARD_F]
     };
-    assert_eq!(vector(POT_OF_GREED), vector(RAIGEKI), "the same features");
+    let (pot, raigeki) = (vector(POT_OF_GREED), vector(RAIGEKI));
+    let text = TEXT_START..TEXT_START + TEXT_F;
+    assert_eq!(pot[..text.start], raigeki[..text.start], "the same kind");
+    assert_eq!(pot[text.end..], raigeki[text.end..], "the same place");
+    assert_ne!(pot[text.clone()], raigeki[text], "another text");
     assert_ne!(row(POT_OF_GREED), row(RAIGEKI));
     // Each activation names its card's row first.
     for (k, a) in view.actions().iter().enumerate() {

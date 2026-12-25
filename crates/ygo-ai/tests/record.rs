@@ -109,3 +109,12 @@ fn malformed_files_are_rejected_with_their_line() {
         Err(RecordError::Layout { line: 1, .. })
     ));
 }
+
+#[test]
+fn games_on_many_threads_come_back_in_order() {
+    for threads in [1, 3, 50] {
+        let got = ygo_ai::in_parallel(20, threads, |i| i * i);
+        assert_eq!(got, (0..20).map(|i| i * i).collect::<Vec<_>>());
+    }
+    assert!(ygo_ai::in_parallel(0, 4, |i| i).is_empty());
+}

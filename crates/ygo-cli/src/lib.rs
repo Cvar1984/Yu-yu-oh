@@ -6,6 +6,7 @@ pub use ygo_play::{bots, decks, describe, session};
 
 pub mod build;
 pub mod league;
+pub mod pick_deck;
 pub mod play;
 pub mod replay;
 pub mod sim;

@@ -18,7 +18,7 @@ use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
 use ygo_ai::encode::encode;
 use ygo_ai::mcts::{MctsPlayer, MctsSettings};
-use ygo_ai::neural::{Net, NeuralPlayer};
+use ygo_ai::neural::{Judge, NeuralPlayer};
 use ygo_engine::{
     Action, Game, GameRecord, GameResult, GameSetup, InstanceId, Location, PlayerView, RecordError,
     SetupError, Shared, Tag,
@@ -99,21 +99,20 @@ fn keep_exodia(game: &Game, analysis: &[(Action, u32, f64)]) -> Vec<u32> {
     visits
 }
 
-/// Plays one game of `net`'s search against itself; with `keep_pieces`,
+/// Plays one game of `judge`'s search against itself; with `keep_pieces`,
 /// under the Exodia bootstrap rule.
 pub fn play(
     shared: Arc<Shared>,
     setup: &GameSetup,
-    net: &Net,
+    judge: &Judge,
     settings: &MctsSettings,
     explore_turns: u32,
     keep_pieces: bool,
 ) -> Result<SelfPlayGame, SetupError> {
-    let device = ygo_ai::neural::cpu();
     let mut rng = ChaCha8Rng::seed_from_u64(setup.seed ^ 0x5E1F);
     let mut players = [0x5A, 0x5B].map(|salt| {
-        let judge = NeuralPlayer::new(net.clone(), device.clone(), 0.0, setup.seed ^ salt);
-        MctsPlayer::new(judge, settings.clone(), setup.seed ^ salt)
+        let player = NeuralPlayer::new(judge.clone(), 0.0, setup.seed ^ salt);
+        MctsPlayer::new(player, settings.clone(), setup.seed ^ salt)
     });
     let labels = ["self-play".to_string(), "self-play".to_string()];
     let mut record = GameRecord::new(&shared.rules, setup, labels);

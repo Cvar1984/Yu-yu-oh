@@ -127,6 +127,7 @@ impl Game {
             for card in cards {
                 let inst = &self.instances[card.index()];
                 if inst.position.is_face_up()
+                    && !self.is_absorbed(card)
                     && !self.negated_with(&negators, card)
                     && let Some(script) = self.shared.script(inst.card)
                 {
@@ -723,7 +724,10 @@ impl Game {
                 .chain(state.field_zone);
             for card in cards {
                 let inst = &self.instances[card.index()];
-                if !inst.position.is_face_up() || self.negated_with(&negators, card) {
+                if !inst.position.is_face_up()
+                    || self.is_absorbed(card)
+                    || self.negated_with(&negators, card)
+                {
                     continue;
                 }
                 let Some(script) = self.shared.script(inst.card) else {
@@ -760,7 +764,7 @@ impl Game {
                 .chain(state.field_zone);
             for card in cards {
                 let inst = &self.instances[card.index()];
-                if !inst.position.is_face_up() {
+                if !inst.position.is_face_up() || self.is_absorbed(card) {
                     continue;
                 }
                 let Some(script) = self.shared.script(inst.card) else {
@@ -928,6 +932,7 @@ impl Game {
         if self.hooks & crate::pool::HOOK_SELF == 0
             || !inst.location.on_field()
             || !inst.position.is_face_up()
+            || self.is_absorbed(card)
         {
             return false;
         }
@@ -1125,17 +1130,43 @@ impl Game {
         replacement
     }
 
-    /// Moves a monster from the field into `holder`'s Spell/Trap zone as
-    /// an Equip Card attached to `to` (Relinquished). Returns `false`
-    /// without a free zone.
+    /// Another card's effect moves a monster into `holder`'s Spell/Trap
+    /// zone as an Equip Card attached to `to` (Relinquished): there its own
+    /// effects are off. Returns `false` without a free zone.
     pub fn absorb_as_equip(&mut self, card: InstanceId, holder: PlayerId, to: InstanceId) -> bool {
+        let equipped = self.equip_itself(card, holder, to);
+        if equipped {
+            self.instances[card.index()].absorbed = true;
+        }
+        equipped
+    }
+
+    /// A monster becomes an Equip Card attached to `to` by its own effect,
+    /// which goes on there (Kiseitai, Cocoon of Evolution). Returns `false`
+    /// without a free zone.
+    pub fn equip_itself(&mut self, card: InstanceId, holder: PlayerId, to: InstanceId) -> bool {
         let Some(zone) = self.free_spell_trap_zone(holder) else {
             return false;
         };
+        let was_monster = matches!(
+            self.instances[card.index()].location,
+            Location::MonsterZone(_)
+        );
         self.place_spell_trap(holder, card, zone, Position::FaceUp);
+        if was_monster {
+            // It is no monster on the field any more: its own Equips go.
+            self.send_equips_to_graveyard(card);
+        }
         self.instances[card.index()].equipped_to = Some(to);
         self.emit(Event::Equipped { card, to });
         true
+    }
+
+    /// Whether `card` is a monster another card holds as an Equip Card: its
+    /// own effects are off.
+    pub(crate) fn is_absorbed(&self, card: InstanceId) -> bool {
+        let inst = &self.instances[card.index()];
+        inst.absorbed && matches!(inst.location, Location::SpellTrapZone(_))
     }
 
     /// The only monster `attacker` may attack, if a continuous effect
@@ -2129,6 +2160,7 @@ impl Game {
         inst.turn_set = (position == Position::FaceDown).then_some(turn);
         inst.turn_entered_field = Some(turn);
         inst.counter = 0;
+        inst.absorbed = false;
     }
 
     /// Detaches a card from whatever list or zone holds it.

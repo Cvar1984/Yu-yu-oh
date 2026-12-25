@@ -1,6 +1,6 @@
 //! `ygo`: quick access to everything.
 
-use ygo_cli::{bots, build, decks, league, play, replay, sim, train, tui};
+use ygo_cli::{bots, build, decks, league, pick_deck, play, replay, sim, train, tui};
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use ygo_data::{Bundle, Collection, DataError, Deck, check_deck};
 use ygo_deckbuilder::build::Settings;
+use ygo_deckbuilder::picks::pool::Pool;
 
 #[derive(Parser)]
 #[command(
@@ -109,6 +110,10 @@ enum Command {
         holdout: usize,
         #[arg(long, default_value_t = 1)]
         seed: u64,
+        /// Where the network trains: `cpu`, or `cuda` or `cuda:<n>` in a
+        /// build with `--features cuda`.
+        #[arg(long, default_value = "cpu", value_parser = ygo_ai::neural::device)]
+        device: ygo_ai::neural::Device,
     },
     /// Self-play training (AlphaZero): the best network's search plays
     /// itself, a candidate learns from the games, and it replaces the best
@@ -175,8 +180,26 @@ enum Command {
         holdout: usize,
         #[arg(long, default_value_t = 1)]
         seed: u64,
-        #[arg(long, default_value_t = 4)]
+        #[arg(long, default_value_t = all_cores())]
         threads: usize,
+        /// Where the candidate trains: `cpu`, or `cuda` or `cuda:<n>` in a
+        /// build with `--features cuda`. Self-play and the gate stay on the
+        /// CPU (--threads).
+        #[arg(long, default_value = "cpu", value_parser = ygo_ai::neural::device)]
+        device: ygo_ai::neural::Device,
+        /// Also learn to build decks: this many new ones are tried per
+        /// generation (20 is a good start), from every card within the ban
+        /// list, scored against the --against decks, else data/decks.
+        #[arg(long, default_value_t = 0)]
+        build: usize,
+        /// Games against each of those decks, per deck tried.
+        #[arg(long, default_value_t = 20)]
+        build_games: u32,
+        /// Go on with the run in --out: its best.bpk, player.bpk and decks.
+        /// Self-play games are not kept, so the first generations train on
+        /// fewer.
+        #[arg(long, conflicts_with = "from")]
+        resume: bool,
         #[command(flatten)]
         search: SearchArgs,
     },
@@ -293,6 +316,45 @@ enum Command {
         /// The bound of each look.
         #[arg(long, default_value_t = Settings::default().z)]
         z: f64,
+    },
+    /// Build a deck with the network: it fills several one card
+    /// at a time, forecasts each, and the one that does best in matches is
+    /// measured again on new games and saved.
+    PickDeck {
+        /// The network that picks the cards; the --network one plays the
+        /// matches. Playing and picking are learned apart until one
+        /// network does both best (`docs/one-model-plan.md`).
+        #[arg(long, default_value = "data/networks/builder.bpk")]
+        picker: PathBuf,
+        /// Use only the cards and copies of this collection file [default:
+        /// every card, within the ban list].
+        #[arg(long)]
+        collection: Option<PathBuf>,
+        /// Whose deck it is, for the deck file.
+        #[arg(long = "for", default_value = "owner")]
+        played_by: String,
+        /// Where to save the deck.
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "Built by the network")]
+        name: String,
+        /// Decks to measure it against [default: every deck in data/decks].
+        #[arg(long, num_args = 1..)]
+        against: Vec<PathBuf>,
+        /// Decks built: the network's own choice, then varied ones.
+        #[arg(long, default_value_t = 8)]
+        tries: usize,
+        /// How much the varied decks vary; 0 repeats the first.
+        #[arg(long, default_value_t = 1.0)]
+        temperature: f32,
+        /// Games against each opponent, per deck built; the saved deck is
+        /// measured on five times as many new ones.
+        #[arg(long, default_value_t = 100)]
+        games: u32,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value_t = all_cores())]
+        threads: usize,
     },
     /// Play against a bot in a full-screen terminal UI.
     Play {
@@ -692,6 +754,53 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             )?;
             Ok(true)
         }
+        Command::PickDeck {
+            picker,
+            collection,
+            played_by,
+            out,
+            name,
+            against,
+            tries,
+            temperature,
+            games,
+            seed,
+            threads,
+        } => {
+            let bots = bots::Bots::new(&bundle);
+            let load = |path: &Path| ygo_ai::neural::Net::load(path, &ygo_ai::neural::cpu());
+            let (picker, player) = (load(&picker)?, load(&cli.network)?);
+            let owned = collection
+                .map(|path| load_collection(&path, &bundle))
+                .transpose()?;
+            let opponents = if against.is_empty() {
+                pick_deck::opponents(&cli.data_root.join("data/decks"), &bundle)?
+            } else {
+                against
+                    .iter()
+                    .map(|d| decks::load_legal(d, &bundle))
+                    .collect::<Result<Vec<_>, _>>()?
+            };
+            pick_deck::run(
+                &bundle,
+                bots.shared.clone(),
+                &picker,
+                &ygo_ai::neural::Judge::from(&player),
+                &pick_deck::BuildOptions {
+                    collection: owned.as_ref(),
+                    played_by: &played_by,
+                    out: &out,
+                    name: &name,
+                    opponents: &opponents,
+                    tries,
+                    temperature,
+                    games,
+                    seed,
+                    threads,
+                },
+            )?;
+            Ok(true)
+        }
         Command::Imitate {
             records,
             out,
@@ -704,6 +813,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             learning_rate,
             holdout,
             seed,
+            device,
         } => {
             imitate(
                 &bundle,
@@ -722,6 +832,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     learning_rate,
                     holdout,
                     seed,
+                    device,
                     ..Default::default()
                 },
             )?;
@@ -749,6 +860,10 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             holdout,
             seed,
             threads,
+            device,
+            build,
+            build_games,
+            resume,
             search,
         } => {
             let mut bots = bots::Bots::new(&bundle);
@@ -760,15 +875,42 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     .collect::<Result<Vec<_>, _>>()
             };
             let (decks, against) = (load(&deck_files)?, load(&against)?);
-            let from = from.unwrap_or_else(|| cli.network.clone());
-            let mut start = ygo_ai::neural::Net::load(&from, &ygo_ai::neural::cpu())?;
+            let from = match resume {
+                true => out.join("best.bpk"),
+                false => from.unwrap_or_else(|| cli.network.clone()),
+            };
+            let cpu = ygo_ai::neural::cpu();
+            let mut start = ygo_ai::neural::Net::load(&from, &cpu)?;
             if add_cards {
-                start = start
-                    .with_card_table(&ygo_ai::neural::cpu(), ygo_ai::neural::Widths::CARDS.cards);
+                start = start.with_card_table(&cpu, ygo_ai::neural::Widths::CARDS.cards);
             }
+            let player = match resume {
+                true => ygo_ai::neural::Net::load(&out.join("player.bpk"), &cpu)?,
+                false => start.clone(),
+            };
+            let opponents = match against.is_empty() {
+                true => pick_deck::opponents(&cli.data_root.join("data/decks"), &bundle)?,
+                false => against.clone(),
+            };
+            let mut first = decks.clone();
+            if resume {
+                for path in train::saved_decks(&out) {
+                    first.push(decks::load_legal(&path, &bundle)?);
+                }
+            }
+            let building = (build > 0).then(|| {
+                let pool = Pool::new(&bundle, bots.shared.clone(), None);
+                train::Building {
+                    proposals: build,
+                    games: build_games,
+                    ..train::Building::new(pool, &opponents, &first)
+                }
+            });
             train::run(
                 &bots,
                 start,
+                player,
+                resume,
                 &train::TrainOptions {
                     decks: &decks,
                     against: &against,
@@ -793,10 +935,12 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                         learning_rate,
                         holdout,
                         seed,
+                        device,
                         ..Default::default()
                     },
                     seed,
                     threads,
+                    building,
                 },
             )?;
             Ok(true)
@@ -860,14 +1004,20 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     }
 }
 
+/// The processor's cores: as many threads as can run at once.
+fn all_cores() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from)
+}
+
 /// The shipped networks, when their files exist; the `network` bots refuse
 /// to play without the first, and `network-search` falls back to it
 /// without the second.
 fn load_network(bots: &mut bots::Bots, path: &Path, search: &Path) -> Result<(), String> {
     let load = |p: &Path| -> Result<_, String> {
-        p.exists()
+        Ok(p.exists()
             .then(|| ygo_ai::neural::Net::load(p, &ygo_ai::neural::cpu()))
-            .transpose()
+            .transpose()?
+            .map(|net| ygo_ai::neural::Judge::from(&net)))
     };
     bots.network = load(path)?;
     bots.search_network = load(search)?;
@@ -976,7 +1126,12 @@ fn imitate(
         Some(path) => Net::load(path, &cpu())?,
         None => Net::with_widths(&cpu(), widths),
     };
-    println!("{} records from {} directories", records.len(), dirs.len());
+    println!(
+        "{} records from {} directories, training on {:?}",
+        records.len(),
+        dirs.len(),
+        opts.device
+    );
     let net = ygo_train::imitation::train(net, &records, &shared, &teacher, opts, &mut |e| {
         println!(
             "epoch {}: {} samples, loss {:.3}, held-out agreement {:.1}% and value error {:.3} ({} decisions), {:.0}s",

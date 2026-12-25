@@ -5,7 +5,7 @@
 //! self-play never makes such a move while it has another.
 
 use ygo_ai::mcts::MctsSettings;
-use ygo_ai::neural::{Net, cpu};
+use ygo_ai::neural::{Judge, Net, cpu};
 use ygo_cards::extra_spells::GRACEFUL_CHARITY;
 use ygo_cards::monsters::{EXODIA_LIMBS, EXODIA_THE_FORBIDDEN_ONE, SANGAN};
 use ygo_cards::spells::DARK_HOLE;
@@ -109,7 +109,15 @@ fn under_the_rule_self_play_loses_a_piece_only_when_nothing_else_is_left() {
     let (mut offered, mut games) = (0, 0);
     for seed in 0..4 {
         let setup = GameSetup::new([sample_deck("owner_exodia_40.json"), pool_list(0)], seed);
-        let g = selfplay::play(shared.clone(), &setup, &net, &settings, 2, true).unwrap();
+        let g = selfplay::play(
+            shared.clone(),
+            &setup,
+            &Judge::from(&net),
+            &settings,
+            2,
+            true,
+        )
+        .unwrap();
         let mut state = g.record.start(&shared).unwrap();
         for (i, a) in g.record.actions.iter().enumerate() {
             let actions = state.legal_actions();

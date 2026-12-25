@@ -616,7 +616,7 @@ pub fn register(r: &mut Registry) {
                         if target == ctx.source
                             && g.on_field(attacker)
                             && g.instance(ctx.source).position == Position::FaceDownDefense
-                            && g.absorb_as_equip(ctx.source, ctx.controller, attacker)
+                            && g.equip_itself(ctx.source, ctx.controller, attacker)
                         {
                             g.cancel_attack(attacker);
                         }

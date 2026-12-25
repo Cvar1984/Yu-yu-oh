@@ -114,7 +114,6 @@ fn every_deck_is_legal() {
 fn every_built_deck_is_legal_and_keeps_its_style() {
     let b = bundle();
     let styles = ygo_data::Styles::load(&root().join("data/styles.json")).unwrap();
-    // None ships now (2026-12-18): the built Toon deck broke the limits.
     let Ok(entries) = std::fs::read_dir(root().join("data/built")) else {
         return;
     };
@@ -126,11 +125,11 @@ fn every_built_deck_is_legal_and_keeps_its_style() {
         let d = Deck::load(&path).unwrap();
         let problems = check_deck(&d, &b.cards, &b.banlist, &b.rules, None);
         assert!(problems.is_empty(), "{}: {problems:#?}", path.display());
-        // "<style> (built)", by `ygo build-deck --report`.
-        let style = d
-            .name
-            .strip_suffix(" (built)")
-            .expect("a built deck's name");
+        // "<style> (built)", by `ygo build-deck --report`; a deck the
+        // network picked (`ygo pick-deck`) has no style.
+        let Some(style) = d.name.strip_suffix(" (built)") else {
+            continue;
+        };
         let s = styles.styles.iter().find(|s| s.name == style).unwrap();
         assert_eq!(s.broken(&d, &b.cards), None, "{}", path.display());
     }

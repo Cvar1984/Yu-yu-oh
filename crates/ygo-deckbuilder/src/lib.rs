@@ -7,10 +7,13 @@
 //! itself: games come from an [`arena::Arena`], so tests use the random bot
 //! and the CLI the shipped network. The league (`ygo-train`) shares the
 //! arena and the mutations.
+//!
+//! `picks` is the other way to a deck: the network picks it card by card.
 
 pub mod arena;
 pub mod build;
 pub mod odds;
+pub mod picks;
 pub mod race;
 pub mod slots;
 pub mod test;

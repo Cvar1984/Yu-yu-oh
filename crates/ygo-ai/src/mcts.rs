@@ -195,7 +195,7 @@ impl MctsPlayer {
     }
 
     /// The network's priors (softmax) and value for the decider of `view`.
-    fn judge(&self, view: &PlayerView) -> (Vec<f64>, f32) {
+    fn judge(&mut self, view: &PlayerView) -> (Vec<f64>, f32) {
         let (logits, value) = self.net.evaluate(view);
         let top = logits.iter().copied().fold(f32::MIN, f32::max);
         let weights: Vec<f64> = logits.iter().map(|x| f64::from(x - top).exp()).collect();

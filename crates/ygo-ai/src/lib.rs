@@ -6,13 +6,17 @@
 
 pub mod encode;
 #[cfg(feature = "neural")]
+mod judge;
+#[cfg(feature = "neural")]
 pub mod mcts;
+pub mod meaning;
 #[cfg(feature = "neural")]
 pub mod neural;
 
 use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use ygo_engine::{Action, Game, GameRecord, GameResult, GameSetup, PlayerView, SetupError, Shared};
 
@@ -21,6 +25,34 @@ pub trait Player {
     /// Returns one of `view.actions()`. The view holds this player's
     /// observation; search bots also play forward in its samples.
     fn choose(&mut self, view: &PlayerView) -> Action;
+}
+
+/// `play` of 0 to `n` - 1 on `threads` threads, in that order. A thread
+/// takes the next game when it has finished one, so a slow core or a long
+/// game holds up no other.
+pub fn in_parallel<T: Send>(n: u32, threads: usize, play: impl Fn(u32) -> T + Sync) -> Vec<T> {
+    let next = AtomicU32::new(0);
+    let worker = || {
+        let mut done = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            if i >= n {
+                return done;
+            }
+            done.push((i, play(i)));
+        }
+    };
+    let mut all: Vec<(u32, T)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads.clamp(1, n.max(1) as usize))
+            .map(|_| scope.spawn(worker))
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().expect("a game panicked"))
+            .collect()
+    });
+    all.sort_unstable_by_key(|(i, _)| *i);
+    all.into_iter().map(|(_, played)| played).collect()
 }
 
 /// Picks uniformly among the legal actions.

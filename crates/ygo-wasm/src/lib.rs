@@ -100,9 +100,9 @@ struct Loaded {
 pub struct Host {
     /// The trained network the bots play with (`set_network`, before
     /// `init`).
-    network: Option<ygo_ai::neural::Net>,
+    network: Option<ygo_ai::neural::Judge>,
     /// The search bot's own network (`set_search_network`, before `init`).
-    search_network: Option<ygo_ai::neural::Net>,
+    search_network: Option<ygo_ai::neural::Judge>,
     loaded: Option<Loaded>,
     session: Option<PlaySession>,
     /// The human's choices so far, so the page can resume the game.
@@ -138,7 +138,7 @@ impl Host {
     /// `init` offers the `network` and `network-search` bots.
     pub fn set_network(&mut self, bytes: Vec<u8>) -> Result<(), String> {
         let net = ygo_ai::neural::Net::from_bytes(bytes, &ygo_ai::neural::cpu())?;
-        self.network = Some(net);
+        self.network = Some(ygo_ai::neural::Judge::from(&net));
         Ok(())
     }
 
@@ -146,7 +146,7 @@ impl Host {
     /// it `network-search` plays with the `set_network` one.
     pub fn set_search_network(&mut self, bytes: Vec<u8>) -> Result<(), String> {
         let net = ygo_ai::neural::Net::from_bytes(bytes, &ygo_ai::neural::cpu())?;
-        self.search_network = Some(net);
+        self.search_network = Some(ygo_ai::neural::Judge::from(&net));
         Ok(())
     }
 

@@ -58,6 +58,11 @@ impl SpellTrapType {
 pub struct CardStats {
     pub id: CardId,
     pub name: String,
+    /// The card text; empty for a Token.
+    pub text: String,
+    /// The other cards the text of a non-Normal card names, in quotation
+    /// marks (a Ritual Spell's monster, Fusion Materials, "Umi").
+    pub names: Vec<CardIndex>,
     pub kind: CardKind,
     pub subtype: SpellTrapType,
     pub level: u8,
@@ -109,6 +114,8 @@ impl CardPool {
             .map(|c| CardStats {
                 id: c.id,
                 name: c.name.clone(),
+                text: c.text.clone(),
+                names: Vec::new(),
                 kind: c.kind(),
                 subtype: SpellTrapType::from_race(c.kind(), &c.race),
                 level: c.level.unwrap_or(0),
@@ -127,6 +134,8 @@ impl CardPool {
             .chain(db.tokens().map(|t| CardStats {
                 id: t.id,
                 name: t.name.clone(),
+                text: String::new(),
+                names: Vec::new(),
                 kind: CardKind::Normal,
                 subtype: SpellTrapType::None,
                 level: t.level,
@@ -144,6 +153,25 @@ impl CardPool {
             .enumerate()
             .map(|(i, c)| (c.id, CardIndex(i as u16)))
             .collect();
+        let by_name: HashMap<String, CardIndex> = cards
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (c.name.clone(), CardIndex(i as u16)))
+            .collect();
+        for (i, c) in cards.iter_mut().enumerate() {
+            if c.kind == CardKind::Normal {
+                continue;
+            }
+            // Every second piece between quotation marks is a quoted one.
+            for quoted in c.text.split('"').skip(1).step_by(2) {
+                if let Some(&n) = by_name.get(quoted)
+                    && usize::from(n.0) != i
+                    && !c.names.contains(&n)
+                {
+                    c.names.push(n);
+                }
+            }
+        }
         Self { cards, by_id }
     }
 

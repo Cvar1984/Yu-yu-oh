@@ -4,7 +4,7 @@
 //! plays the same game.
 
 use ygo_ai::mcts::MctsSettings;
-use ygo_ai::neural::{Net, cpu};
+use ygo_ai::neural::{Judge, Net, cpu};
 use ygo_engine::testing::{pool_list, shared_from};
 use ygo_engine::{GameRecord, GameResult, GameSetup, PlayerView};
 use ygo_train::selfplay::{SelfPlayGame, play, samples};
@@ -18,7 +18,7 @@ fn game(net: &Net, seed: u64) -> SelfPlayGame {
     play(
         shared_from(ygo_cards::registry()),
         &GameSetup::new([deck.clone(), deck], seed),
-        net,
+        &Judge::from(net),
         &settings,
         2,
         false,

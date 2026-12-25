@@ -29,7 +29,7 @@ fn bots() -> Bots {
         &root().join("data/networks/best.bpk"),
         &ygo_ai::neural::cpu(),
     );
-    bots.network = Some(net.unwrap());
+    bots.network = Some(ygo_ai::neural::Judge::from(&net.unwrap()));
     bots
 }
 

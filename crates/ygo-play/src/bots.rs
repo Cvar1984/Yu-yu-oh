@@ -13,6 +13,10 @@
 
 use std::sync::Arc;
 
+#[cfg(feature = "neural")]
+use ygo_ai::mcts::{MctsPlayer, MctsSettings};
+#[cfg(feature = "neural")]
+use ygo_ai::neural::{Judge, NeuralPlayer};
 use ygo_ai::{Player, RandomPlayer};
 use ygo_data::{Bundle, CardDb};
 use ygo_engine::Shared;
@@ -28,13 +32,13 @@ pub struct Bots {
     /// The shipped network: what `network` plays with, and
     /// `network-search` when no search network is loaded.
     #[cfg(feature = "neural")]
-    pub network: Option<ygo_ai::neural::Net>,
+    pub network: Option<Judge>,
     /// The shipped search network: what `network-search` plays with.
     #[cfg(feature = "neural")]
-    pub search_network: Option<ygo_ai::neural::Net>,
+    pub search_network: Option<Judge>,
     /// How hard search bots think.
     #[cfg(feature = "neural")]
-    pub mcts: ygo_ai::mcts::MctsSettings,
+    pub mcts: MctsSettings,
 }
 
 impl Bots {
@@ -51,7 +55,7 @@ impl Bots {
             #[cfg(feature = "neural")]
             search_network: None,
             #[cfg(feature = "neural")]
-            mcts: ygo_ai::mcts::MctsSettings::default(),
+            mcts: MctsSettings::default(),
         }
     }
 
@@ -65,52 +69,72 @@ impl Bots {
         names
     }
 
-    pub fn make(&self, name: &str, seed: u64) -> Result<Box<dyn Player>, String> {
+    /// The bot called `name`, its network loaded once for any number of
+    /// players.
+    pub fn load(&self, name: &str) -> Result<Bot, String> {
         if name == "random" {
-            return Ok(Box::new(RandomPlayer::new(seed)));
+            return Ok(Bot::Random);
         }
         #[cfg(feature = "neural")]
         {
-            use std::path::Path;
-            use ygo_ai::mcts::MctsPlayer;
-            use ygo_ai::neural::{Net, NeuralPlayer, cpu};
-            let (net, search) = match name {
-                "network" | "network-search" => {
-                    let search = name == "network-search";
-                    let net = search
-                        .then(|| self.search_network.clone())
-                        .flatten()
-                        .or_else(|| self.network.clone())
-                        .ok_or_else(|| {
-                            format!("`{name}`: no network is loaded (--network <file>)")
-                        })?;
-                    (Some(net), search)
-                }
-                _ => (None, false),
+            let saved = |path: &str| -> Result<Judge, String> {
+                let net = ygo_ai::neural::Net::load(path.as_ref(), &ygo_ai::neural::cpu())?;
+                Ok(Judge::from(&net))
             };
-            if let Some(net) = net {
-                let judge = NeuralPlayer::new(net, cpu(), 0.0, seed);
-                return Ok(if search {
-                    Box::new(MctsPlayer::new(judge, self.mcts.clone(), seed))
-                } else {
-                    Box::new(judge)
+            if name == "network" || name == "network-search" {
+                let own = match name {
+                    "network" => None,
+                    _ => self.search_network.clone(),
+                };
+                let judge = own
+                    .or_else(|| self.network.clone())
+                    .ok_or_else(|| format!("`{name}`: no network is loaded (--network <file>)"))?;
+                return Ok(match name {
+                    "network" => Bot::Network(judge),
+                    _ => Bot::Search(judge, self.mcts.clone()),
                 });
             }
-            // A saved network, playing its most likely action.
             if let Some(path) = name.strip_prefix("neural:") {
-                let net = Net::load(Path::new(path), &cpu())?;
-                return Ok(Box::new(NeuralPlayer::new(net, cpu(), 0.0, seed)));
+                return Ok(Bot::Network(saved(path)?));
             }
-            // A saved network guiding the search.
             if let Some(path) = name.strip_prefix("neural-search:") {
-                let net = Net::load(Path::new(path), &cpu())?;
-                let judge = NeuralPlayer::new(net, cpu(), 0.0, seed);
-                return Ok(Box::new(MctsPlayer::new(judge, self.mcts.clone(), seed)));
+                return Ok(Bot::Search(saved(path)?, self.mcts.clone()));
             }
         }
         Err(format!(
             "unknown bot `{name}`; available: {}, neural:<checkpoint>, neural-search:<checkpoint>",
             self.names().join(", ")
         ))
+    }
+
+    pub fn make(&self, name: &str, seed: u64) -> Result<Box<dyn Player>, String> {
+        Ok(self.load(name)?.player(seed))
+    }
+}
+
+/// A bot by its name, ready to make players.
+pub enum Bot {
+    Random,
+    /// The network's most likely action.
+    #[cfg(feature = "neural")]
+    Network(Judge),
+    /// The network guiding the search.
+    #[cfg(feature = "neural")]
+    Search(Judge, MctsSettings),
+}
+
+impl Bot {
+    pub fn player(&self, seed: u64) -> Box<dyn Player> {
+        match self {
+            Bot::Random => Box::new(RandomPlayer::new(seed)),
+            #[cfg(feature = "neural")]
+            Bot::Network(judge) => Box::new(NeuralPlayer::new(judge.clone(), 0.0, seed)),
+            #[cfg(feature = "neural")]
+            Bot::Search(judge, settings) => Box::new(MctsPlayer::new(
+                NeuralPlayer::new(judge.clone(), 0.0, seed),
+                settings.clone(),
+                seed,
+            )),
+        }
     }
 }

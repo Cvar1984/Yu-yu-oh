@@ -188,6 +188,9 @@ pub struct CardInstance {
     pub destroyed_by_battle: Option<(InstanceId, u32)>,
     /// For an Equip Spell on the field: the monster it is equipped to.
     pub equipped_to: Option<InstanceId>,
+    /// Another card's effect made this monster an Equip Card (Relinquished).
+    /// Means something only in a Spell & Trap zone.
+    pub absorbed: bool,
     /// A script-owned counter (Swords of Revealing Light counts End Phases).
     pub counter: u8,
     /// Bit `i` set: effect `i` was used this turn (once-per-turn effects).
@@ -212,6 +215,7 @@ impl CardInstance {
             attacks_this_turn: 0,
             destroyed_by_battle: None,
             equipped_to: None,
+            absorbed: false,
             counter: 0,
             properly_summoned: false,
             effect_uses: 0,
