@@ -116,7 +116,14 @@ fn a_league_keeps_its_rules_over_generations() {
                 .count(),
             5
         );
-        assert!(league.alive().filter(|a| a.kind == Kind::Exploiter).count() <= 1);
+        // At most one exploiter outside the hall, which nobody leaves.
+        assert!(
+            league
+                .alive()
+                .filter(|a| a.kind == Kind::Exploiter && !league.hall.contains(&a.id))
+                .count()
+                <= 1
+        );
         for a in league.alive() {
             assert!(legal(&a.deck, &b), "{}", a.name());
         }

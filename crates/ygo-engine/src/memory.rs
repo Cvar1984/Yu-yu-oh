@@ -82,6 +82,14 @@ impl Game {
         }
     }
 
+    /// Whether a choice that offers `id` shows the chooser which card it is:
+    /// a card in a Deck, a hand or a pile, but not a face-down card on the
+    /// field (Bombardment Beetle picks one unseen).
+    pub(crate) fn shown_as_option(&self, id: InstanceId) -> bool {
+        let inst = &self.instances[id.index()];
+        !inst.location.on_field() || inst.position.is_face_up()
+    }
+
     /// Whether `viewer` remembers `id` as the card it is now.
     pub fn remembers(&self, viewer: PlayerId, id: InstanceId) -> bool {
         let inst = &self.instances[id.index()];
@@ -141,8 +149,10 @@ impl Game {
             if let Some(pc) = &self.pending_choice
                 && pc.decider() == viewer
             {
-                for c in pc.card_options() {
-                    shown.set(c.index(), true);
+                for &c in pc.card_options() {
+                    if self.shown_as_option(c) {
+                        shown.set(c.index(), true);
+                    }
                 }
             }
             let mut glimpsed = Ids::default();

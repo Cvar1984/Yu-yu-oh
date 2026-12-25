@@ -263,7 +263,7 @@ pub fn register(r: &mut Registry) {
                         * PlayerId::BOTH
                             .into_iter()
                             .flat_map(|p| g.spells_traps_controlled(p))
-                            .filter(|&e| g.equip_target(e) == Some(s.card))
+                            .filter(|&e| g.equipped_as_equip_card(e) == Some(s.card))
                             .count() as i32,
                     def: 0,
                 })

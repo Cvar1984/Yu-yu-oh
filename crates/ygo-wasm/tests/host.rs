@@ -238,7 +238,8 @@ fn the_json_never_names_a_hidden_card() {
         let mut answer = start(&mut host, seed, "network", &[]);
         let mut rng = seed;
         while answer["view"]["result"].is_null() && answer["view"]["turn"].as_u64().unwrap() < 30 {
-            let mut text = answer["view"].to_string();
+            let view = without_declarations(&answer["view"]);
+            let mut text = view.to_string();
             // Log lines were checked when written (describe tests); a card
             // named there may have gone back to a hidden zone since.
             let logged = answer["view"]["log"].to_string();
@@ -256,15 +257,17 @@ fn the_json_never_names_a_hidden_card() {
             assert_eq!(steps.len(), host.step_observations().len());
             for (step, obs) in steps.iter().zip(host.step_observations()) {
                 assert_eq!(step["view"]["log"], json!([]));
-                assert_no_hidden_names(&step.to_string(), obs, &shared);
-                ids_match_the_observation(&step["view"], obs);
+                let view = without_declarations(&step["view"]);
+                let text = format!("{}{view}", step["cues"]);
+                assert_no_hidden_names(&text, obs, &shared);
+                ids_match_the_observation(&view, obs);
                 assert!(!step["cues"].as_array().unwrap().is_empty());
             }
             let obs = host.session().unwrap().observation();
             assert_no_hidden_names(&text, &obs, &shared);
             // A card's id (for its image) only when the human sees it: it
             // must match what the observation shows for that instance.
-            ids_match_the_observation(&answer["view"], &obs);
+            ids_match_the_observation(&view, &obs);
             // A hidden hand card has no text; a face-up summon is public
             // from its declaration, while the card is still in the hand.
             for c in obs
@@ -373,7 +376,10 @@ fn a_choice_names_the_effect_that_asks() {
             let v = &answer["view"];
             let prompt = v["prompt"].as_str().unwrap_or("");
             let choice = &v["choice"];
-            if prompt == "Choose a card" || prompt == "Choose an option" {
+            if prompt == "Declare a card name" {
+                assert_eq!(choice["name"], "Prohibition");
+                assert!(choice["from"].is_null());
+            } else if prompt == "Choose a card" || prompt == "Choose an option" {
                 let name = choice["name"]
                     .as_str()
                     .unwrap_or_else(|| panic!("no choice: {v}"));
@@ -472,6 +478,15 @@ fn bad_commands_are_answered_with_errors() {
     );
 }
 
+/// A view without the names to declare: they are every name in the game.
+fn without_declarations(view: &Value) -> Value {
+    let mut view = view.clone();
+    if let Some(actions) = view["actions"].as_array_mut() {
+        actions.retain(|a| a["kind"] != "declare");
+    }
+    view
+}
+
 /// Every card object in the view (anything with an "instance") carries an
 /// id exactly when the observation shows that card, and the right one.
 fn ids_match_the_observation(v: &Value, obs: &ygo_engine::Observation) {
@@ -495,4 +510,77 @@ fn ids_match_the_observation(v: &Value, obs: &ygo_engine::Observation) {
         Value::Array(a) => a.iter().for_each(|x| ids_match_the_observation(x, obs)),
         _ => {}
     }
+}
+
+/// The file of a deck with three copies of each of these cards.
+fn deck_of(ids: &[(u32, &str)]) -> String {
+    let main: Vec<Value> = ids
+        .iter()
+        .map(|(id, name)| json!({ "id": id, "name": name, "count": 3 }))
+        .collect();
+    json!({ "schema_version": 1, "name": "Test", "main": main, "extra": [] }).to_string()
+}
+
+/// Prohibition lets the player declare any card name in the game, each
+/// shown as its card, and says afterwards which name it holds.
+#[test]
+fn prohibition_offers_every_name_with_its_card() {
+    let mut cards: Vec<(u32, &str)> = vec![(43711255, "Prohibition")];
+    let shared = shared_from(ygo_cards::registry());
+    let vanilla: Vec<(u32, String)> = shared
+        .pool
+        .iter()
+        .filter(|c| c.kind == ygo_data::CardKind::Normal && !c.token && c.level <= 4)
+        .take(13)
+        .map(|c| (c.id.0, c.name.clone()))
+        .collect();
+    cards.extend(vanilla.iter().map(|(id, n)| (*id, n.as_str())));
+    let mut host = ready_host();
+    ok(
+        &mut host,
+        init_command(&[("prohibition.json", deck_of(&cards))]),
+    );
+    // The first game that opens with a Prohibition in hand.
+    let activate = (0..50u64)
+        .find_map(|seed| {
+            let answer = ok(
+                &mut host,
+                json!({
+                    "cmd": "start", "deck": "prohibition.json", "bot_deck": DECKS[1],
+                    "bot": "random", "seed": seed, "first": "me", "choices": [],
+                }),
+            );
+            let actions = answer["view"]["actions"].as_array().unwrap();
+            actions
+                .iter()
+                .find(|a| a["kind"] == "activate" && a["subject"]["name"] == "Prohibition")
+                .cloned()
+        })
+        .expect("a Prohibition in an opening hand");
+    let answer = ok(
+        &mut host,
+        json!({ "cmd": "play", "index": activate["index"] }),
+    );
+    assert_eq!(answer["view"]["prompt"], "Declare a card name");
+    let offers = answer["view"]["actions"].as_array().unwrap().clone();
+    assert_eq!(offers.len(), 536);
+    for a in &offers {
+        assert_eq!(a["kind"], "declare");
+        let name = a["subject"]["name"].as_str().unwrap();
+        assert_eq!(a["text"], format!("Declare {name}"));
+        assert!(a["subject"]["id"].is_u64());
+    }
+    let pot = offers
+        .iter()
+        .find(|a| a["subject"]["name"] == "Pot of Greed")
+        .unwrap();
+    ok(&mut host, json!({ "cmd": "play", "index": pot["index"] }));
+    let card = ok(
+        &mut host,
+        json!({ "cmd": "card", "instance": activate["card"] }),
+    );
+    assert!(
+        card.to_string().contains("Declared: Pot of Greed"),
+        "{card}"
+    );
 }

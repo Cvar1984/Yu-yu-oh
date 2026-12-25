@@ -171,6 +171,7 @@ pub fn action(obs: &Observation, pool: &CardPool, a: &Action) -> String {
             s
         }
         Action::Choose { card } => format!("Choose {}", c(*card)),
+        Action::Declare { card } => format!("Declare {}", card_name(pool, *card)),
         Action::Answer { option } => obs
             .question
             .get(usize::from(*option))

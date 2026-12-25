@@ -245,7 +245,9 @@ pub fn register(r: &mut Registry) {
                 )
             }),
             ..Effect::flip(|g, ctx| {
-                g.add_to_hand(ctx.targets[0]);
+                if g.instance(ctx.targets[0]).location == Location::Graveyard {
+                    g.add_to_hand(ctx.targets[0]);
+                }
                 Flow::Done
             })
         }]),

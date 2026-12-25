@@ -193,6 +193,9 @@ pub struct CardInstance {
     pub absorbed: bool,
     /// A script-owned counter (Swords of Revealing Light counts End Phases).
     pub counter: u8,
+    /// The card whose name this one declared (Prohibition); reset with the
+    /// counter.
+    pub declared: Option<CardIndex>,
     /// Bit `i` set: effect `i` was used this turn (once-per-turn effects).
     pub effect_uses: u8,
     /// Summoned the way its text requires (Fusion, Ritual, a summon
@@ -217,6 +220,7 @@ impl CardInstance {
             equipped_to: None,
             absorbed: false,
             counter: 0,
+            declared: None,
             properly_summoned: false,
             effect_uses: 0,
         }
@@ -258,6 +262,8 @@ pub enum WinReason {
 pub enum DrawReason {
     BothLifePointsZero,
     TurnLimit,
+    /// One effect made both players draw from an empty Deck.
+    BothDeckOut,
 }
 
 /// One player's side of the table. Cards are referred to by [`InstanceId`];

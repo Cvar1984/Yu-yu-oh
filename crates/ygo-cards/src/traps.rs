@@ -30,7 +30,8 @@ fn trap_hole_target(g: &Game, s: Source, w: &Window) -> Option<InstanceId> {
         Event::Summoned {
             player,
             card,
-            position: Position::FaceUpAttack,
+            // Face-up Defense Position under Light of Intervention.
+            position: Position::FaceUpAttack | Position::FaceUpDefense,
         }
         | Event::FlipSummoned { player, card }
             if *player != s.controller && g.on_field(*card) && g.atk(*card) >= 1000 =>

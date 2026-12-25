@@ -250,3 +250,31 @@ fn the_pool_order_behind_the_card_rows_is_pinned() {
 /// the shipped network's rows were moved with `ygo remap-network`).
 const POOL_LEN: usize = 537;
 const POOL_HASH: u64 = 0x8e6c_33ba_c94e_275e;
+
+/// Prohibition: 536 names to declare, each a move the network tells apart.
+#[test]
+fn a_name_to_declare_is_encoded_as_its_card() {
+    let base = shared();
+    let prohibition = ygo_data::CardId(43711255);
+    let setup =
+        ygo_engine::testing::stacked([&[prohibition], &[]], ygo_engine::testing::MYSTICAL_ELF);
+    let mut g = Game::new(base.clone(), &setup).unwrap();
+    let a = g
+        .legal_actions()
+        .into_iter()
+        .find(|a| matches!(a, ygo_engine::Action::Activate { card, .. } if g.stats(*card).id == prohibition))
+        .unwrap();
+    g.apply(&a).unwrap();
+    ygo_engine::testing::pass_all(&mut g);
+    let view = PlayerView::new(&g).unwrap();
+    let e = encode(&view);
+    assert_eq!(e.action_count(), 536);
+    let mut rows: Vec<_> = e
+        .action_rows
+        .chunks(ACTION_ROWS)
+        .map(<[_]>::to_vec)
+        .collect();
+    rows.sort();
+    rows.dedup();
+    assert_eq!(rows.len(), 536, "each move names its own card");
+}

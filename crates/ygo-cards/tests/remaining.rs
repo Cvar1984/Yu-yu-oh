@@ -350,20 +350,22 @@ fn chain_energy_charges_500_for_every_card_played_from_the_hand() {
     put(&mut g, P1, MYSTICAL_ELF);
     assert_eq!(g.player(P1).lp, 7500);
 
-    let base = shared();
-    let poor = with_rules(&base, |r| r.life.starting_lp = 500);
-    let mut g = Game::new(
-        poor,
-        &stacked([&[CHAIN_ENERGY, CELTIC_GUARDIAN], &[]], MYSTICAL_ELF),
-    )
-    .unwrap();
-    activate(&mut g, CHAIN_ENERGY);
-    assert!(
-        !g.legal_actions()
+    // Paying your last LP is legal (and loses); paying more is not.
+    for (lp, can_pay) in [(500, true), (499, false)] {
+        let base = shared();
+        let poor = with_rules(&base, |r| r.life.starting_lp = lp);
+        let mut g = Game::new(
+            poor,
+            &stacked([&[CHAIN_ENERGY, CELTIC_GUARDIAN], &[]], MYSTICAL_ELF),
+        )
+        .unwrap();
+        activate(&mut g, CHAIN_ENERGY);
+        let summons = g
+            .legal_actions()
             .iter()
-            .any(|a| matches!(a, Action::Summon { .. })),
-        "500 LP cannot pay 500"
-    );
+            .any(|a| matches!(a, Action::Summon { .. }));
+        assert_eq!(summons, can_pay, "{lp} LP");
+    }
 }
 
 #[test]

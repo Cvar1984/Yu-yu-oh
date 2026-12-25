@@ -92,7 +92,8 @@ Batch 1:
   each owner once for them.
 - Solemn Wishes and Appropriate see a Draw Phase draw in the Standby
   Phase window that follows it.
-- Type Zero Magic Crusher's effect is a Main Phase action.
+- Type Zero Magic Crusher's effect was a Main Phase action; a fast effect
+  since 2026-12-25 (`docs/web-and-card-audit.md`).
 - Chain Destruction sends the cards from the hand and Deck to the
   Graveyard without a "destroyed" event.
 - Call of the Haunted remembers its monster in its counter; it destroys
@@ -103,8 +104,8 @@ Batch 2:
 
 - Time Seal skips the draw of the Draw Phase; the phase itself still
   happens.
-- Cold Wave's "at the start of Main Phase 1" is read as "in your Main
-  Phase 1"; the lock ends in the End Phase of your opponent's turn.
+- Cold Wave's "at the start of Main Phase 1" is read as "before you do
+  anything else in your Main Phase 1" (2026-12-25); the lock ends in the End Phase of your opponent's turn.
 - Morphing Jar #2 reveals the excavated cards; a Level 4 or lower monster
   that cannot be Special Summoned (no zone, or it needs its proper summon)
   goes to the Graveyard with the rest.
@@ -126,9 +127,8 @@ Batch 3:
   still stops Trap activations, as its text says.
 - Armored Glass, World Suppression, Mystic Probe and Metal Detector
   negate the cards on the field when they resolve, until the End Phase.
-- Prohibition declares the name on resolution, among the names its
-  player can see (face-up cards, Graveyards, banished cards, their own
-  hand), so a declaration never names a hidden card. Cards with that name
+- Prohibition declares the name on resolution, any name in the game
+  (since 2026-12-25; before, only names its player could see). Cards with that name
   cannot be summoned, Set or activated unless already on the field.
 - Parasite Paracide's Insect effect holds while it is face-up on the
   field of the player who drew it; a Draw Phase draw summons it in the

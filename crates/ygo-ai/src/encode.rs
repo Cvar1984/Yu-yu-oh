@@ -882,7 +882,7 @@ impl Encoder<'_> {
             Action::SetSpellTrap { .. } => 4,
             Action::Activate { .. } => 5,
             Action::ProcedureSummon { .. } => 6,
-            Action::Choose { .. } => 7,
+            Action::Choose { .. } | Action::Declare { .. } => 7,
             Action::Answer { .. } => 8,
             Action::Pass => 9,
             Action::EnterBattlePhase => 10,
@@ -953,9 +953,12 @@ impl Encoder<'_> {
                 None,
                 target.is_none(),
             ),
-            Action::Pass | Action::EnterBattlePhase | Action::EndBattlePhase | Action::EndTurn => {
-                (None, none, none, false, None, 0, None, false)
-            }
+            // A declared card has no instance: its vector is written below.
+            Action::Declare { .. }
+            | Action::Pass
+            | Action::EnterBattlePhase
+            | Action::EndBattlePhase
+            | Action::EndTurn => (None, none, none, false, None, 0, None, false),
         };
         flag(out, face_down);
         let pos = position.map(|p| match p {
@@ -982,15 +985,22 @@ impl Encoder<'_> {
             },
         ]);
         flag(out, direct);
-        match card {
-            Some(c) => self.instance(c, out),
-            None => out.resize(out.len() + CARD_F, 0.0),
+        match (card, a) {
+            (Some(c), _) => self.instance(c, out),
+            // As a card to pick for a deck: known by name only.
+            (None, Action::Declare { card }) => {
+                self.known(*card, None, None, At::Deck, None, Position::FaceDown, out);
+            }
+            (None, _) => out.resize(out.len() + CARD_F, 0.0),
         }
         self.mean(targets, out);
         self.mean(costs, out);
         let first = |ids: &[InstanceId]| ids.first().map_or(0, |&i| self.instance_row(i));
         rows.extend([
-            card.map_or(0, |c| self.instance_row(c)),
+            match a {
+                Action::Declare { card } => self.cards.row(*card),
+                _ => card.map_or(0, |c| self.instance_row(c)),
+            },
             first(targets),
             first(costs),
         ]);

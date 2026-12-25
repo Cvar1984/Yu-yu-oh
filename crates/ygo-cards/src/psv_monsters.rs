@@ -286,7 +286,8 @@ pub fn register(r: &mut Registry) {
             let mut counts = [0usize; 2];
             for m in all_monsters(g) {
                 let owner = g.instance(m).owner;
-                if !g.stats(m).is_extra_deck() {
+                // Fusion Monsters and Tokens do not go to the Main Deck.
+                if !g.stats(m).is_extra_deck() && !g.stats(m).token {
                     counts[owner.index()] += 1;
                 }
                 g.return_to_deck(m);
@@ -503,8 +504,9 @@ pub fn register(r: &mut Registry) {
         single(Effect {
             timing: |g, s, w| {
                 w.events.iter().any(|e| {
-                    matches!(e, Event::BattleDamageDealt { attacker, damaged, .. }
-                        if *attacker == s.card && *damaged != s.controller)
+                    matches!(e, Event::BattleDamageDealt { attacker, target, damaged, .. }
+                        if (*attacker == s.card || *target == Some(s.card))
+                            && *damaged != s.controller)
                 }) && g
                     .deck(s.controller)
                     .iter()
@@ -602,6 +604,7 @@ pub fn register(r: &mut Registry) {
             tags: Vec::new(),
             effects: vec![
                 Effect {
+                    while_face_down: true,
                     timing: |g, s, w| {
                         w.kind == WindowKind::AttackDeclared
                             && g.instance(s.card).position == Position::FaceDownDefense

@@ -144,7 +144,7 @@ fn equipped_monsters(g: &Game) -> Vec<InstanceId> {
         .filter(|&m| {
             all_spells_traps(g)
                 .iter()
-                .any(|&e| g.equip_target(e) == Some(m))
+                .any(|&e| g.equipped_as_equip_card(e) == Some(m))
         })
         .collect()
 }
@@ -311,7 +311,7 @@ fn opponent_monsters_in_graveyard(g: &Game, controller: PlayerId) -> Vec<Instanc
 fn tailor_targets(g: &Game, _s: Source) -> TargetSets {
     let mut sets = Vec::new();
     for e in all_spells_traps(g) {
-        let Some(current) = g.equip_target(e) else {
+        let Some(current) = g.equipped_as_equip_card(e) else {
             continue;
         };
         let Some(targets) = g
@@ -326,7 +326,8 @@ fn tailor_targets(g: &Game, _s: Source) -> TargetSets {
             controller: g.instance(e).controller,
         };
         for set in targets(g, source) {
-            if set.len() == 1 && set[0] != current {
+            // Premature Burial's targets are in the Graveyard: it cannot move.
+            if set.len() == 1 && set[0] != current && g.on_field(set[0]) {
                 sets.push(vec![e, set[0]]);
             }
         }
@@ -432,6 +433,7 @@ pub fn register(r: &mut Registry) {
         single(Effect {
             timing: |g, _, _| !face_up_monsters(g).is_empty(),
             targets: Some(|g, _| singles(face_up_monsters(g))),
+            damage_step: true,
             ..Effect::activate(2, |g, ctx| {
                 if g.on_field(ctx.targets[0]) {
                     g.modify_until_end_phase(ctx.source, ctx.targets[0], 0, -500);
@@ -616,7 +618,7 @@ pub fn register(r: &mut Registry) {
             ..Effect::activate(2, |g, ctx| {
                 let (equip, to) = (ctx.targets[0], ctx.targets[1]);
                 if g.instance(equip).location.on_field() {
-                    g.equip(equip, to);
+                    g.move_equip(equip, to);
                 }
                 Flow::Done
             })

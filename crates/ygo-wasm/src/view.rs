@@ -2,10 +2,10 @@
 //! from the human's observation and the public card pool.
 
 use serde::Serialize;
-use ygo_data::CardKind;
+use ygo_data::{CardId, CardKind};
 use ygo_engine::{
     Action, BattleStep, CardPool, DecisionKind, Event, InstanceId, Location, Observation, Phase,
-    PlayerId, Position, Side, SpellTrapType, VisibleCard, WindowKind,
+    Place, PlayerId, Position, Side, SpellTrapType, VisibleCard, WindowKind,
 };
 use ygo_play::describe;
 use ygo_play::session::PlaySession;
@@ -132,10 +132,14 @@ struct ActionView {
     /// The cards it aims at: an attack's target, an activation's targets.
     /// Empty for a direct attack.
     targets: Vec<u8>,
+    /// The cards that pay for it: Tributes, a discard.
+    costs: Vec<u8>,
     kind: &'static str,
     /// `card` as the human sees it, wherever it is (a Deck search's
     /// options too); hidden cards stay hidden.
     subject: Option<CardView>,
+    /// Where a card to choose is ("your Deck", "the field").
+    place: Option<&'static str>,
     /// Which of the card's effects an activation uses.
     effect: Option<u8>,
 }
@@ -266,8 +270,11 @@ pub fn cues(events: &[Event], viewer: PlayerId) -> Vec<Cue> {
         .collect()
 }
 
-fn card_view(pool: &CardPool, c: &VisibleCard) -> CardView {
+/// `c` as the page draws it. Off the field a card has no position: however
+/// it lay before, it is shown upright.
+fn card_view(obs: &Observation, pool: &CardPool, c: &VisibleCard, on_field: bool) -> CardView {
     let position = match c.position() {
+        _ if !on_field => "up",
         Position::FaceUpAttack => "attack",
         Position::FaceUpDefense => "defense",
         Position::FaceDownDefense | Position::FaceDown => "set",
@@ -301,6 +308,12 @@ fn card_view(pool: &CardPool, c: &VisibleCard) -> CardView {
         };
     };
     let monster = s.is_monster();
+    // Its Type now, when an effect changed it (DNA Surgery).
+    let race = obs
+        .types
+        .iter()
+        .find(|t| t.0.0 == instance)
+        .map_or(&s.race, |t| &t.1);
     let (atk, def) = match stats {
         Some((a, d)) => (Some(*a), Some(*d)),
         None if monster => (Some(s.atk), Some(s.def)),
@@ -316,7 +329,7 @@ fn card_view(pool: &CardPool, c: &VisibleCard) -> CardView {
     };
     let detail = if monster {
         Some(
-            format!("{} {}", s.attribute.as_deref().unwrap_or(""), s.race)
+            format!("{} {race}", s.attribute.as_deref().unwrap_or(""))
                 .trim()
                 .to_string(),
         )
@@ -347,8 +360,9 @@ fn card_view(pool: &CardPool, c: &VisibleCard) -> CardView {
     }
 }
 
-fn side_view(pool: &CardPool, side: &Side) -> SideView {
-    let zone = |z: &Option<VisibleCard>| z.as_ref().map(|c| card_view(pool, c));
+fn side_view(obs: &Observation, pool: &CardPool, side: &Side) -> SideView {
+    let zone = |z: &Option<VisibleCard>| z.as_ref().map(|c| card_view(obs, pool, c, true));
+    let pile = |p: &[VisibleCard]| p.iter().map(|c| card_view(obs, pool, c, false)).collect();
     SideView {
         lp: side.lp,
         hand: side.hand.len(),
@@ -357,8 +371,8 @@ fn side_view(pool: &CardPool, side: &Side) -> SideView {
         monsters: side.monster_zones.iter().map(zone).collect(),
         spells: side.spell_trap_zones.iter().map(zone).collect(),
         field: zone(&side.field_zone),
-        graveyard: side.graveyard.iter().map(|c| card_view(pool, c)).collect(),
-        banished: side.banished.iter().map(|c| card_view(pool, c)).collect(),
+        graveyard: pile(&side.graveyard),
+        banished: pile(&side.banished),
     }
 }
 
@@ -375,6 +389,7 @@ fn action_kind(a: &Action) -> &'static str {
         Action::SetSpellTrap { .. } => "set",
         Action::Activate { .. } => "activate",
         Action::Choose { .. } => "choose",
+        Action::Declare { .. } => "declare",
         Action::Answer { .. } => "answer",
         Action::Pass => "pass",
         Action::EnterBattlePhase => "battle",
@@ -384,13 +399,14 @@ fn action_kind(a: &Action) -> &'static str {
     }
 }
 
-fn prompt(obs: &Observation) -> Option<&'static str> {
+fn prompt(obs: &Observation, declares: bool) -> Option<&'static str> {
     let d = obs.decision.filter(|d| d.player == obs.viewer)?;
     Some(match d.kind {
         DecisionKind::HandLimit => "Too many cards: choose one to send to the Graveyard",
         DecisionKind::MainPhase => "Your move",
         DecisionKind::BattlePhase => "Battle: attack or end the Battle Phase",
         DecisionKind::Choose if !obs.question.is_empty() => "Choose an option",
+        DecisionKind::Choose if declares => "Declare a card name",
         DecisionKind::Choose => "Choose a card",
         DecisionKind::Respond => "Respond, or pass",
         DecisionKind::Triggers => "Choose which effect goes on the chain first",
@@ -398,37 +414,53 @@ fn prompt(obs: &Observation) -> Option<&'static str> {
     })
 }
 
-/// The screen now; `with_log: false` leaves the log lines out (an
-/// animation step: the page takes them from the final view).
-/// Where the cards a choice offers are, said from the human's side: the
-/// decider knows where they choose from (the card text says so), even for
-/// cards revealed only to them.
+/// Where a card is, said from the human's side: the decider knows where
+/// they choose from (the card text says so), even for cards revealed only
+/// to them.
+fn place_of(session: &PlaySession, obs: &Observation, card: InstanceId) -> Option<&'static str> {
+    let inst = session.game().instance(card);
+    let mine = inst.owner == obs.viewer;
+    Some(match inst.location {
+        Location::Deck if mine => "your Deck",
+        Location::Deck => "your opponent's Deck",
+        Location::Hand if mine => "your hand",
+        Location::Hand => "your opponent's hand",
+        Location::Graveyard if mine => "your Graveyard",
+        Location::Graveyard => "your opponent's Graveyard",
+        Location::Banished => "the banished cards",
+        Location::Extra if mine => "your Extra Deck",
+        Location::Extra => "your opponent's Extra Deck",
+        Location::MonsterZone(_) | Location::SpellTrapZone(_) | Location::FieldZone => "the field",
+        Location::Gone => return None,
+    })
+}
+
+/// The one place all the cards a choice offers are in, if there is one.
 fn choice_from(session: &PlaySession, obs: &Observation) -> Option<&'static str> {
-    let g = session.game();
     let mut places = session.actions().iter().filter_map(|a| match a {
-        Action::Choose { card } => {
-            let inst = g.instance(*card);
-            let mine = inst.owner == obs.viewer;
-            Some(match inst.location {
-                Location::Deck if mine => "your Deck",
-                Location::Deck => "your opponent's Deck",
-                Location::Hand if mine => "your hand",
-                Location::Hand => "your opponent's hand",
-                Location::Graveyard if mine => "your Graveyard",
-                Location::Graveyard => "your opponent's Graveyard",
-                Location::Banished => "the banished cards",
-                Location::Extra if mine => "your Extra Deck",
-                Location::Extra => "your opponent's Extra Deck",
-                Location::MonsterZone(_) | Location::SpellTrapZone(_) | Location::FieldZone => {
-                    "the field"
-                }
-                Location::Gone => return None,
-            })
-        }
+        Action::Choose { card } => place_of(session, obs, *card),
         _ => None,
     });
     let first = places.next()?;
     places.all(|p| p == first).then_some(first)
+}
+
+fn on_field(place: Place) -> bool {
+    matches!(
+        place,
+        Place::Monster(_) | Place::SpellTrap(_) | Place::Field
+    )
+}
+
+/// A card known by name alone (one to declare); it is no card of the game.
+fn named(obs: &Observation, pool: &CardPool, card: CardId) -> CardView {
+    let known = VisibleCard::Known {
+        instance: InstanceId(u8::MAX),
+        card,
+        position: Position::FaceUp,
+        stats: None,
+    };
+    card_view(obs, pool, &known, false)
 }
 
 /// Whether the human is asked to respond at a bare phase step: an open
@@ -475,10 +507,15 @@ fn choice(session: &PlaySession, obs: &Observation) -> Option<ChoiceView> {
         yours: link.controller == obs.viewer,
         targets: link.targets.iter().map(|&t| name_of(t)).collect(),
         from: choice_from(session, obs),
-        about: obs.asked_about.as_ref().map(|c| card_view(pool, c)),
+        about: obs
+            .asked_about
+            .as_ref()
+            .map(|c| card_view(obs, pool, c, false)),
     })
 }
 
+/// The screen now; `with_log: false` leaves the log lines out (an
+/// animation step: the page takes them from the final view).
 pub fn build(session: &PlaySession, with_log: bool) -> View {
     let obs = session.observation();
     let pool = &session.game().shared().pool;
@@ -502,7 +539,22 @@ pub fn build(session: &PlaySession, with_log: bool) -> View {
             kind: action_kind(a),
             subject: PlaySession::subject(a)
                 .and_then(|i| obs.find(i))
-                .map(|f| card_view(pool, f.card)),
+                .map(|f| card_view(&obs, pool, f.card, on_field(f.place)))
+                .or_else(|| match a {
+                    Action::Declare { card } => Some(named(&obs, pool, *card)),
+                    _ => None,
+                }),
+            costs: match a {
+                Action::Activate { cost, .. } | Action::ProcedureSummon { cost, .. } => {
+                    cost.iter().map(|c| c.0).collect()
+                }
+                Action::Summon { tributes, .. } => tributes.iter().map(|c| c.0).collect(),
+                _ => Vec::new(),
+            },
+            place: match a {
+                Action::Choose { card } => place_of(session, &obs, *card),
+                _ => None,
+            },
             effect: match a {
                 Action::Activate { effect, .. } => Some(*effect),
                 _ => None,
@@ -514,10 +566,18 @@ pub fn build(session: &PlaySession, with_log: bool) -> View {
         turn: obs.turn,
         phase: describe::phase_name(obs.phase),
         your_turn: obs.turn_player == obs.viewer,
-        prompt: prompt(&obs),
-        you: side_view(pool, obs.me()),
-        opponent: side_view(pool, obs.opponent()),
-        hand: obs.me().hand.iter().map(|c| card_view(pool, c)).collect(),
+        prompt: prompt(
+            &obs,
+            matches!(session.actions().first(), Some(Action::Declare { .. })),
+        ),
+        you: side_view(&obs, pool, obs.me()),
+        opponent: side_view(&obs, pool, obs.opponent()),
+        hand: obs
+            .me()
+            .hand
+            .iter()
+            .map(|c| card_view(&obs, pool, c, false))
+            .collect(),
         chain: obs
             .chain
             .iter()
@@ -541,7 +601,7 @@ pub fn build(session: &PlaySession, with_log: bool) -> View {
         }),
         summon: obs.pending_summon.and_then(|ps| {
             obs.find(ps.card).map(|f| SummonView {
-                card: card_view(pool, f.card),
+                card: card_view(&obs, pool, f.card, on_field(f.place)),
                 yours: ps.player == obs.viewer,
             })
         }),

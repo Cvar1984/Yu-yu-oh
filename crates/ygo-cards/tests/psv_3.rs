@@ -167,6 +167,27 @@ fn metal_detector_negates_continuous_traps_for_the_turn() {
     assert!(g.attack_restricted(celtic));
 }
 
+fn declare(g: &mut ygo_engine::Game, card: CardId) {
+    play(g, Action::Declare { card });
+    pass_all(g);
+}
+
+/// Any name in the game may be declared, seen or not (owner, 2026-12-25).
+#[test]
+fn prohibition_offers_every_card_name() {
+    let mut g = game(&[PROHIBITION], &[DARK_HOLE]);
+    let card = in_hand(&g, P0, PROHIBITION);
+    activate(&mut g, PROHIBITION);
+    let names = g.legal_actions();
+    assert_eq!(names.len(), 536);
+    assert!(names.iter().all(|a| matches!(a, Action::Declare { .. })));
+    declare(&mut g, DARK_HOLE);
+    let named = g.declared(card).unwrap();
+    assert_eq!(g.shared().pool.get(named).id, DARK_HOLE);
+    next_turn(&mut g);
+    assert!(activations(&g, DARK_HOLE).is_empty());
+}
+
 #[test]
 fn prohibition_stops_a_seen_name_from_being_played_from_the_hand() {
     let mut g = game(&[PROHIBITION], &[CELTIC_GUARDIAN, CELTIC_GUARDIAN]);
@@ -175,7 +196,7 @@ fn prohibition_stops_a_seen_name_from_being_played_from_the_hand() {
     next_turn(&mut g);
     activate(&mut g, PROHIBITION);
     assert_eq!(g.pending_decision().unwrap().kind, DecisionKind::Choose);
-    choose(&mut g, celtic);
+    declare(&mut g, CELTIC_GUARDIAN);
     next_turn(&mut g);
     let other = in_hand(&g, P1, CELTIC_GUARDIAN);
     assert!(
@@ -204,7 +225,7 @@ fn prohibition_stops_a_named_mandatory_trigger() {
     let other = summon_now(&mut g, P1, WITCH_OF_THE_BLACK_FOREST);
     next_turn(&mut g);
     activate(&mut g, PROHIBITION);
-    choose(&mut g, witch);
+    declare(&mut g, WITCH_OF_THE_BLACK_FOREST);
     let hand = g.hand(P1).len();
     activate(&mut g, DARK_HOLE);
     for w in [witch, other] {

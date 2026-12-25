@@ -9,6 +9,7 @@
 // text). IMAGE_DIR=<dir> answers YGOPRODeck image URLs with <dir>/small or
 // <dir>/full/<id>.jpg, to test the online images without the network.
 const { chromium } = require('playwright');
+const { TAPS } = require('./web_taps.js');
 const games = Number(process.argv[2] || 2);
 const url = process.argv[4] || 'http://127.0.0.1:8765/';
 (async () => {
@@ -65,39 +66,8 @@ const url = process.argv[4] || 'http://127.0.0.1:8765/';
       const a = v.actions[rand(v.actions.length)];
       kinds[a.kind] = (kinds[a.kind] || 0) + 1;
       const before = await page.evaluate(() => window.__played.length);
-      const tapMove = (a) => page.evaluate(async (a) => {
-        const click = (sel) => { const el = document.querySelector(sel); if (!el) return false; el.click(); return true; };
-        const showCard = (inst) => {
-          // Open the pile that holds it, if it is in a Graveyard.
-          if (!document.querySelector(`[data-inst="${inst}"]`)) {
-            for (const [side, key] of [[state.view.you, 'you'], [state.view.opponent, 'opponent']]) {
-              if (side.graveyard.concat(side.banished).some((c) => c.instance === inst)) click(`[data-pile="${key}"]`);
-            }
-          }
-          return document.querySelector(`[data-inst="${inst}"]`);
-        };
-        if (a.kind === 'answer') return click(`.dialog [data-move="${a.index}"]`) ? 'dialog' : 'no answer button';
-        if (a.card === null) return click(`.bar [data-move="${a.index}"]`) ? 'bar' : 'no bar button';
-        if (a.kind === 'choose' && !cardOnTable(a.card)) return click(`.dialog [data-move="${a.index}"]`) ? 'dialog tile' : 'no tile';
-        const el = showCard(a.card);
-        if (!el) return 'card not shown: ' + a.card;
-        if (!el.classList.contains('can')) return 'card does not glow: ' + a.text;
-        el.click();
-        if (click(`#menu [data-move="${a.index}"]`)) return 'menu';
-        const items = menuItems(a.card);
-        const i = items.findIndex((it) => it.aim && it.aim.includes(state.view.actions[a.index]) || it.aim?.some((m) => m.index === a.index));
-        if (i < 0) return 'not in the menu: ' + a.text;
-        if (!click(`#menu [data-aim="${i}"]`)) return 'no aim item';
-        for (const t of a.targets) {
-          if (click(`.dialog [data-target="${t}"]`)) continue;
-          const te = showCard(t);
-          if (!te) return 'target not shown: ' + t;
-          if (!te.classList.contains('target')) return 'target does not glow: ' + t;
-          te.click();
-        }
-        if (click(`#menu [data-move="${a.index}"]`)) return 'variant';
-        return 'aimed';
-      }, a);
+      // Throws when a step on the way to the move is missing.
+      const tapMove = (a) => page.evaluate(([taps, a]) => { window.eval('(' + taps + ')')(a); return 'tapped'; }, [TAPS, a]);
       let did = await tapMove(a);
       // Cancel works: the first activations are cancelled on their sheet
       // (nothing is played, the sheet closes), then made again.

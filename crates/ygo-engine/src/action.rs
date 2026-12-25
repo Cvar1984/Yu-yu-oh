@@ -40,6 +40,8 @@ pub enum Action {
     },
     /// Answer a `Choose` decision during an effect's resolution.
     Choose { card: InstanceId },
+    /// Declare a card's name during an effect's resolution (Prohibition).
+    Declare { card: CardId },
     /// Answer an `Ask` question during an effect's resolution.
     Answer { option: u8 },
     /// Decline to respond in a window.

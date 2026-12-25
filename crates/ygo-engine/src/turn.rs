@@ -75,7 +75,7 @@ impl Game {
     /// borrowed Spell.
     fn retain_allowed(&self, player: PlayerId, actions: &mut Vec<Action>) {
         let toll = self.hand_play_toll();
-        if toll > 0 && self.players[player.index()].lp <= toll {
+        if toll > 0 && !self.can_pay_lp(player, toll) {
             actions.retain(|a| !self.plays_from_hand(a));
         }
         if self.spells_and_traps_forbidden() {
@@ -122,6 +122,7 @@ impl Game {
             });
             self.take_damage(player, 2000);
         }
+        self.acted_this_phase = true;
         match action {
             Action::Discard { card } => self.discard(*card),
             Action::Summon {
@@ -151,6 +152,7 @@ impl Game {
                 position,
             } => self.declare_procedure_summon(player, *card, *effect, cost.clone(), *position),
             Action::Choose { card } => self.choose(*card),
+            Action::Declare { card } => self.declare_name(*card),
             Action::Answer { option } => self.answer(usize::from(*option)),
             Action::Pass => match decision.kind {
                 DecisionKind::Triggers => self.drop_trigger_group(),
@@ -183,6 +185,7 @@ impl Game {
     /// and after every action. Every enumeration happens once per state.
     pub(crate) fn advance(&mut self) {
         loop {
+            self.check_decked_out();
             if self.result.is_some() {
                 self.decision = None;
                 self.actions.clear();
@@ -321,6 +324,7 @@ impl Game {
     /// Phase and the End Phase open a response window.
     pub(crate) fn enter_phase(&mut self, phase: Phase) {
         self.phase = phase;
+        self.acted_this_phase = false;
         self.emit(Event::PhaseEntered { phase });
         if phase == Phase::End {
             self.expire_lingering();
@@ -394,6 +398,30 @@ impl Game {
                 });
             }
         }
+    }
+
+    /// A player an effect made draw from an empty Deck loses; both at once
+    /// is a draw.
+    fn check_decked_out(&mut self) {
+        let out = std::mem::take(&mut self.decked_out);
+        if !self.shared.rules.win.deck_out_loses {
+            return;
+        }
+        match out {
+            [false, false] => {}
+            [true, true] => self.finish(GameResult::Draw {
+                reason: DrawReason::BothDeckOut,
+            }),
+            [first, _] => self.finish(GameResult::Win {
+                winner: PlayerId(u8::from(first)),
+                reason: WinReason::DeckOut,
+            }),
+        }
+    }
+
+    /// The start of a phase: its player has done nothing in it yet.
+    pub fn at_phase_start(&self) -> bool {
+        !self.acted_this_phase
     }
 
     fn hand_over_limit(&self, player: PlayerId, mode: HandLimitCheck) -> bool {

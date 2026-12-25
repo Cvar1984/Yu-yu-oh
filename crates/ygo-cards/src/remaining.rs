@@ -235,7 +235,8 @@ fn weak_summon(
         Event::Summoned {
             player,
             card,
-            position: Position::FaceUpAttack,
+            // Face-up Defense Position under Light of Intervention.
+            position: Position::FaceUpAttack | Position::FaceUpDefense,
         }
         | Event::FlipSummoned { player, card }
             if *player != s.controller && g.on_field(*card) && weak(g, *card) =>

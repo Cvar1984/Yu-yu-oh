@@ -3,8 +3,9 @@
 
 use ygo_data::{CardId, CardKind};
 use ygo_engine::{
-    CardScript, Effect, EffectCtx, Event, Flow, Game, InstanceId, Lingering, LingeringKind,
-    Location, Phase, PlayerId, Position, Registry, Source, StatMod, Tag, TargetSets, Window,
+    CardScript, Effect, EffectCtx, EffectKind, Event, Flow, Game, InstanceId, Lingering,
+    LingeringKind, Location, Phase, PlayerId, Position, Registry, Source, StatMod, Tag, TargetSets,
+    Window,
 };
 
 use crate::psv_monsters::is_effect_monster;
@@ -418,7 +419,7 @@ pub fn register(r: &mut Registry) {
                 let equips: Vec<_> = PlayerId::BOTH
                     .into_iter()
                     .flat_map(|p| g.spells_traps_controlled(p))
-                    .filter(|&c| g.equip_target(c).is_some())
+                    .filter(|&c| g.equipped_as_equip_card(c).is_some())
                     .collect();
                 for e in equips {
                     g.negate_until_end_of_turn(ctx.source, e);
@@ -686,6 +687,7 @@ pub fn register(r: &mut Registry) {
                 for c in cards {
                     g.mill(c);
                 }
+                g.shuffle_deck(player);
                 Flow::Done
             })
         }),
@@ -1149,11 +1151,13 @@ pub fn register(r: &mut Registry) {
             })
         }]),
     );
-    // Discard 1 Spell to inflict 500 damage to your opponent. Used as a
-    // Main Phase action of the face-up card.
+    // Discard 1 Spell to inflict 500 damage to your opponent: a fast effect
+    // of the face-up card, in either player's turn.
     r.register(
         TYPE_ZERO_MAGIC_CRUSHER,
         continuous_trap(vec![Effect {
+            kind: EffectKind::Quick,
+            speed: 2,
             timing: |g, s, _| face_up_on_field(g, s.card),
             cost_choices: Some(|g, s| singles(spells_in_hand(g, s.controller))),
             cost: Some(|g, ctx| g.discard(ctx.cost[0])),

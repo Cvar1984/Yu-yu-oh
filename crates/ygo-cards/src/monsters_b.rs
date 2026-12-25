@@ -153,7 +153,26 @@ fn thunder_search(g: &mut Game, ctx: &mut EffectCtx) -> Flow {
         then: |g, ctx, picked| {
             g.add_to_hand(picked);
             ctx.targets.push(picked);
-            thunder_search(g, ctx)
+            let more = g
+                .deck(ctx.controller)
+                .iter()
+                .any(|&c| g.stats(c).id == THUNDER_DRAGON);
+            if ctx.targets.len() >= 2 || !more {
+                g.shuffle_deck(ctx.controller);
+                return Flow::Done;
+            }
+            // "Up to 2".
+            Flow::Ask {
+                about: None,
+                options: vec!["Add a second Thunder Dragon", "Stop at one"],
+                then: |g, ctx, option| {
+                    if option == 0 {
+                        return thunder_search(g, ctx);
+                    }
+                    g.shuffle_deck(ctx.controller);
+                    Flow::Done
+                },
+            }
         },
     }
 }
@@ -730,13 +749,13 @@ pub fn register(r: &mut Registry) {
                         && g.free_spell_trap_zone(s.controller).is_some()
                         && g.monsters_controlled(s.controller)
                             .iter()
-                            .any(|&m| g.stats(m).id == PETIT_MOTH)
+                            .any(|&m| face_up_petit_moth(g, m))
                 },
                 targets: Some(|g, s| {
                     singles(
                         g.monsters_controlled(s.controller)
                             .into_iter()
-                            .filter(|&m| g.stats(m).id == PETIT_MOTH),
+                            .filter(|&m| face_up_petit_moth(g, m)),
                     )
                 }),
                 ..Effect::ignition(|g, ctx| {
@@ -785,7 +804,7 @@ pub fn register(r: &mut Registry) {
             },
             ..Effect::activate(1, |g, ctx| {
                 let options = harpies_available(g, ctx.controller);
-                if options.is_empty() {
+                if options.is_empty() || !g.can_special_summon(ctx.controller) {
                     return Flow::Done;
                 }
                 Flow::Choose {
@@ -832,17 +851,21 @@ pub fn register(r: &mut Registry) {
             Effect {
                 timing: |g, s, _| {
                     g.on_field(s.card)
-                        && g.equip_target(s.card).is_some_and(|w| g.on_field(w))
-                        && g.can_special_summon(s.controller)
+                        && g.equip_target(s.card).is_some_and(|w| {
+                            g.on_field(w)
+                                && g.instance(w).controller == s.controller
+                                && g.room_after_leaving(s.controller, &[w])
+                        })
                         && g.deck(s.controller)
                             .iter()
                             .any(|&c| g.stats(c).id == WALL_SHADOW)
                 },
+                cost: Some(|g, ctx| {
+                    if let Some(wall) = g.equip_target(ctx.source) {
+                        g.tribute(wall);
+                    }
+                }),
                 ..Effect::ignition(|g, ctx| {
-                    let Some(wall) = g.equip_target(ctx.source) else {
-                        return Flow::Done;
-                    };
-                    g.tribute(wall);
                     let Some(shadow) = g
                         .deck(ctx.controller)
                         .iter()
@@ -897,6 +920,10 @@ fn same_name_elsewhere(g: &Game, card: InstanceId) -> bool {
         .into_iter()
         .flat_map(|p| g.monsters_controlled(p))
         .any(|m| m != card && g.stats(m).id == id && g.instance(m).position.is_face_up())
+}
+
+fn face_up_petit_moth(g: &Game, m: InstanceId) -> bool {
+    g.stats(m).id == PETIT_MOTH && g.instance(m).position.is_face_up()
 }
 
 fn harpies_available(g: &Game, player: ygo_engine::PlayerId) -> Vec<InstanceId> {

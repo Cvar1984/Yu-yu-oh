@@ -2,7 +2,7 @@
 //! from them. Built only with the `test-support` feature.
 
 use ygo_data::CardId;
-use ygo_engine::{CardIndex, Observation, Shared, VisibleCard};
+use ygo_engine::{Action, CardIndex, Observation, Shared, VisibleCard};
 
 use crate::describe;
 
@@ -33,6 +33,22 @@ pub fn visible_names<'a>(obs: &Observation, shared: &'a Shared) -> Vec<&'a str> 
     ids.iter()
         .map(|&id| describe::card_name(&shared.pool, id))
         .collect()
+}
+
+/// `text` without the offers to declare a card name: they list every name
+/// in the game and so tell nothing about hidden cards.
+pub fn without_declarations(text: &str, actions: &[Action], shared: &Shared) -> String {
+    let mut names: Vec<&str> = actions
+        .iter()
+        .filter_map(|a| match a {
+            Action::Declare { card } => Some(describe::card_name(&shared.pool, *card)),
+            _ => None,
+        })
+        .collect();
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    names.iter().fold(text.to_string(), |t, n| {
+        t.replace(&format!("Declare {n}"), "Declare #")
+    })
 }
 
 /// Fails if `text` names any card except those `obs` shows.
