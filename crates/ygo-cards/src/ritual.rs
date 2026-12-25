@@ -2,6 +2,7 @@
 
 use ygo_data::CardId;
 
+use crate::helpers::subsets;
 use crate::positions;
 use ygo_engine::{
     CardScript, Effect, Flow, Game, InstanceId, Location, Registry, Source, StatMod, Tag,
@@ -80,29 +81,6 @@ fn ritual_targets(g: &Game, s: Source) -> TargetSets {
         }
     }
     sets
-}
-
-fn subsets(items: &[InstanceId], k: usize) -> TargetSets {
-    fn go(
-        items: &[InstanceId],
-        k: usize,
-        start: usize,
-        cur: &mut Vec<InstanceId>,
-        out: &mut TargetSets,
-    ) {
-        if cur.len() == k {
-            out.push(cur.clone());
-            return;
-        }
-        for i in start..items.len() {
-            cur.push(items[i]);
-            go(items, k, i + 1, cur, out);
-            cur.pop();
-        }
-    }
-    let mut out = Vec::new();
-    go(items, k, 0, &mut Vec::new(), &mut out);
-    out
 }
 
 /// The monster Relinquished has absorbed, if any.

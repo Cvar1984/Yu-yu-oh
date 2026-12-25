@@ -150,6 +150,14 @@ function checkGlow(w) {
       w.close(); ({ w, errors } = await page());
     }
   }
+  // A saved duel goes on after a reload, but not in another build.
+  const reload = async (build) => {
+    await w.eval(`state.game = null; state.view = null; { const g = loadSaved(); g.build = ${build}; localStorage.setItem(STORE_KEY, JSON.stringify(g)); } boot()`);
+    return JSON.parse(w.eval('JSON.stringify({ on: !!state.view, saved: !!loadSaved(), text: main.textContent })'));
+  };
+  const same = await reload('state.build'), other = await reload('"another build"');
+  if (!same.on || !same.saved) { console.log('FAIL: a saved duel did not go on: ' + same.text.slice(0, 200)); process.exitCode = 1; }
+  if (other.on || other.saved || !/game was updated/.test(other.text)) { console.log('FAIL: a duel of another build went on'); process.exitCode = 1; }
   console.log(`${games} games, ${total} moves made on the page: ${JSON.stringify(kinds)}; cards activated: ${Object.keys(covered).length}; asked to respond ${asked} times, green only ${green}${auto ? `, passed by itself ${passed}, held open ${held}` : ''}`);
   if (process.env.COVER) fs.writeFileSync(process.env.COVER, JSON.stringify(Object.fromEntries(Object.entries(covered).map(([k, s]) => [k, [...s]]))));
   w.close();

@@ -8,12 +8,44 @@ use std::time::Instant;
 
 use ygo_data::{Bundle, Deck};
 use ygo_deckbuilder::arena::{Arena, Outcome};
+use ygo_deckbuilder::mix;
 use ygo_engine::{GameResult, PlayerId, WinReason};
 use ygo_train::league::{League, Note, Settings};
 
 use crate::bots::Bots;
 use crate::decks;
 use crate::sim::{SimOptions, play_games};
+
+/// Names the player a saved run was judged by: the bot, and for a network
+/// bot a checksum of the file it plays with (`network` and `search` are the
+/// shipped ones), so a run goes on only with the player that began it.
+pub fn player_id(bot: &str, network: &Path, search: &Path) -> Result<String, String> {
+    let file = match bot {
+        "random" => return Ok(bot.to_string()),
+        "network-search" if search.exists() => search,
+        "network" | "network-search" => network,
+        _ => Path::new(bot.split_once(':').map_or(bot, |(_, path)| path)),
+    };
+    let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let sum = bytes.chunks(8).fold(bytes.len() as u64, |sum, chunk| {
+        let mut word = [0; 8];
+        word[..chunk.len()].copy_from_slice(chunk);
+        mix(sum ^ u64::from_le_bytes(word))
+    });
+    Ok(format!("{bot} {sum:016x}"))
+}
+
+/// Refuses to go on with the run at `path` when another player began it.
+pub fn same_player(path: &Path, began: &str, now: &str) -> Result<(), String> {
+    if began == now {
+        return Ok(());
+    }
+    let began = if began.is_empty() { "unknown" } else { began };
+    Err(format!(
+        "{}: the run's player is `{began}`, not `{now}`; their games cannot be compared: go on with the same bot and network file, or start a new run",
+        path.display()
+    ))
+}
 
 /// The league's games: `bot` plays both decks.
 pub struct BotArena<'a> {
@@ -63,6 +95,8 @@ impl Arena for BotArena<'_> {
 
 pub struct RunOptions {
     pub league: PathBuf,
+    /// Who plays (`player_id`).
+    pub player: String,
     pub generations: u32,
     /// For a new league: its settings, seed and the shipped decks.
     pub settings: Settings,
@@ -128,7 +162,9 @@ pub fn run(
     opts: RunOptions,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut league = if opts.league.exists() {
-        League::load(&opts.league)?
+        let league = League::load(&opts.league)?;
+        same_player(&opts.league, &league.player, &opts.player)?;
+        league
     } else {
         if let Some(dir) = opts.league.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -139,7 +175,8 @@ pub fn run(
         if settings.population == 0 {
             settings.population = 2 * decks.len();
         }
-        let league = League::new(decks, settings, opts.seed, bundle);
+        let mut league = League::new(decks, settings, opts.seed, bundle);
+        league.player = opts.player;
         league.save(&opts.league)?;
         league
     };

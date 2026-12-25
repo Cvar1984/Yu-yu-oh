@@ -29,7 +29,7 @@ Rule and card fixes have tests, mostly in
 
 | Finding | Now |
 | --- | --- |
-| Drawing from an empty Deck by an effect did nothing. | It loses the game (`docs/handoff.md`: "lose when you must draw from an empty Deck"); both players at once is a draw. |
+| Drawing from an empty Deck by an effect did nothing. | It loses the game (you lose when you must draw from an empty Deck); both players at once is a draw. |
 | A Set card could use its trigger (Messenger of Peace asked for 100 LP while face-down). | Only face-up cards on the field trigger; Kiseitai is the exception (`Effect::while_face_down`). |
 | A monster that changed control could not change position or be Flip Summoned that turn, and could attack again. | A control change is not entering the field: neither is reset. |
 | A borrowed monster stayed when its owner had no free zone. | It goes to the Graveyard. |

@@ -1,7 +1,7 @@
 # The 440-card pool (handoff update, 2026-11-20)
 
 The owner's game lists 440 cards, not 374: 66 EXTRA cards sit outside the
-LOB, MRD and SRL tabs (`docs/handoff.md`, "Update 2026-11-20"). The new
+LOB, MRD and SRL tabs (owner, 2026-11-20). The new
 data bundle ships all of them. This reopens two gates that had passed:
 M0 (all cards load) and M3 (every non-Normal card scripted, with a
 rulings test). Both must pass again before M6 starts.

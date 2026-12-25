@@ -58,6 +58,9 @@ for f in data/decks/*.json; do
 done
 (IFS=,; echo "[${decks[*]}]") > "$out/data/decks.json"
 
+# What plays a duel: a saved one goes on only in the build that played it.
+(cd "$out" && find ygo.wasm data -type f | LC_ALL=C sort | xargs cat | cksum) > "$out/build.txt"
+
 # Card images: the page loads each card's image from YGOPRODeck (the URLs
 # in data/cards.json), or from local copies when there are some; the index
 # tells it which. --no-images writes an empty index: an art-free page.

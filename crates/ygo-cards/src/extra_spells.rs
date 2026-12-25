@@ -1,4 +1,4 @@
-//! Spells among the 66 EXTRA cards (handoff update, 2026-11-20). Black
+//! Spells among the 57 EXTRA cards (2026-11-20). Black
 //! Luster Ritual and White Dragon Ritual live in `ritual`.
 
 use ygo_data::{CardId, CardKind};
@@ -9,6 +9,7 @@ use ygo_engine::{
 
 use crate::continuous::{equip_resolve, equipped_bonus, face_up_monsters};
 use crate::extra_monsters::LORD_OF_D;
+use crate::helpers::{single, singles};
 use crate::positions;
 
 pub const ANCIENT_TELESCOPE: CardId = CardId(17092736);
@@ -34,17 +35,6 @@ pub const THE_INEXPERIENCED_SPY: CardId = CardId(81820689);
 /// loses 200 DEF."
 pub const ATTRIBUTE_EQUIPS: [(CardId, &str); 2] =
     [(INVIGORATION, "EARTH"), (SWORD_OF_DARK_DESTRUCTION, "DARK")];
-
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
 
 fn attribute_of_equip(g: &Game, s: Source) -> &'static str {
     let id = g.stats(s.card).id;

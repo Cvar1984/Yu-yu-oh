@@ -4,6 +4,7 @@
 
 use ygo_data::CardId;
 
+use crate::helpers::{face_up_on_field, single, singles};
 use crate::positions;
 use ygo_engine::{
     CardScript, Effect, EffectCtx, EffectKind, Event, Flow, Game, InstanceId, Location, Phase,
@@ -56,23 +57,11 @@ fn script(effects: Vec<Effect>) -> CardScript {
     }
 }
 
-fn single(effect: Effect) -> CardScript {
-    script(vec![effect])
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
 fn own_monsters_except(g: &Game, s: Source) -> Vec<InstanceId> {
     g.monsters_controlled(s.controller)
         .into_iter()
         .filter(|&m| m != s.card)
         .collect()
-}
-
-fn on_field_face_up(g: &Game, s: Source) -> bool {
-    g.on_field(s.card) && g.instance(s.card).position.is_face_up()
 }
 
 fn position_changed_to(s: Source, w: &Window, position: Position) -> bool {
@@ -90,7 +79,7 @@ fn own_standby(g: &Game, s: Source, w: &Window) -> bool {
         && w.events.contains(&Event::PhaseEntered {
             phase: Phase::Standby,
         })
-        && on_field_face_up(g, s)
+        && face_up_on_field(g, s.card)
 }
 
 fn own_end_phase(g: &Game, s: Source, w: &Window) -> bool {
@@ -99,7 +88,7 @@ fn own_end_phase(g: &Game, s: Source, w: &Window) -> bool {
         && g.turn_player() == s.controller
         && w.events
             .contains(&Event::PhaseEntered { phase: Phase::End })
-        && on_field_face_up(g, s)
+        && face_up_on_field(g, s.card)
 }
 
 fn castle_on_field(g: &Game) -> bool {
@@ -251,7 +240,7 @@ pub fn register(r: &mut Registry) {
         single(Effect {
             once_per_turn: true,
             timing: |g, s, _| {
-                on_field_face_up(g, s) && !g.monsters_controlled(s.controller).is_empty()
+                face_up_on_field(g, s.card) && !g.monsters_controlled(s.controller).is_empty()
             },
             cost_choices: Some(|g, s| singles(g.monsters_controlled(s.controller))),
             // "half the Tributed monster's ATK on the field": read as it is
@@ -271,7 +260,7 @@ pub fn register(r: &mut Registry) {
         CANNON_SOLDIER,
         single(Effect {
             timing: |g, s, _| {
-                on_field_face_up(g, s) && !g.monsters_controlled(s.controller).is_empty()
+                face_up_on_field(g, s.card) && !g.monsters_controlled(s.controller).is_empty()
             },
             cost_choices: Some(|g, s| singles(g.monsters_controlled(s.controller))),
             cost: Some(|g, ctx| g.tribute(ctx.cost[0])),
@@ -286,7 +275,7 @@ pub fn register(r: &mut Registry) {
         TIME_WIZARD,
         single(Effect {
             once_per_turn: true,
-            timing: |g, s, _| on_field_face_up(g, s),
+            timing: |g, s, _| face_up_on_field(g, s.card),
             ..Effect::ignition(|g, ctx| {
                 if g.coin(ctx.controller) {
                     for m in g.monsters_controlled(ctx.controller.opponent()) {
@@ -313,7 +302,8 @@ pub fn register(r: &mut Registry) {
         single(Effect {
             once_per_turn: true,
             timing: |g, s, _| {
-                on_field_face_up(g, s) && !g.monsters_controlled(s.controller.opponent()).is_empty()
+                face_up_on_field(g, s.card)
+                    && !g.monsters_controlled(s.controller.opponent()).is_empty()
             },
             targets: Some(|g, s| singles(g.monsters_controlled(s.controller.opponent()))),
             ..Effect::ignition(|g, ctx| {
@@ -330,7 +320,7 @@ pub fn register(r: &mut Registry) {
         script(vec![
             Effect {
                 once_per_turn: true,
-                timing: |g, s, _| on_field_face_up(g, s) && g.counter(s.card) == 0,
+                timing: |g, s, _| face_up_on_field(g, s.card) && g.counter(s.card) == 0,
                 ..Effect::ignition(|g, ctx| {
                     let base = g.stats(ctx.source).atk;
                     g.modify_until_end_phase(ctx.source, ctx.source, base, 0);
@@ -351,7 +341,7 @@ pub fn register(r: &mut Registry) {
     r.register(
         THE_LITTLE_SWORDSMAN_OF_AILE,
         single(Effect {
-            timing: |g, s, _| on_field_face_up(g, s) && !own_monsters_except(g, s).is_empty(),
+            timing: |g, s, _| face_up_on_field(g, s.card) && !own_monsters_except(g, s).is_empty(),
             cost_choices: Some(|g, s| singles(own_monsters_except(g, s))),
             cost: Some(|g, ctx| g.tribute(ctx.cost[0])),
             ..Effect::ignition(|g, ctx| {
@@ -540,7 +530,7 @@ pub fn register(r: &mut Registry) {
             // The gains reset as soon as Castle of Dark Illusions is gone.
             Effect {
                 timing: |g, s, _| {
-                    on_field_face_up(g, s) && !castle_on_field(g) && g.counter(s.card) > 0
+                    face_up_on_field(g, s.card) && !castle_on_field(g) && g.counter(s.card) > 0
                 },
                 ..Effect::trigger(true, |g, ctx| {
                     g.set_counter(ctx.source, 0);
@@ -626,7 +616,7 @@ pub fn register(r: &mut Registry) {
         KOTODAMA,
         single(Effect {
             timing: |g, s, w| {
-                on_field_face_up(g, s)
+                face_up_on_field(g, s.card)
                     && w.events.iter().any(|e| match e {
                         Event::Summoned { card, position, .. } if position.is_face_up() => {
                             same_name_elsewhere(g, *card)

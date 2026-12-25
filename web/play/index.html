@@ -2,7 +2,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yu-yu-oh Duel Table</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
@@ -441,14 +440,13 @@ const state = {
 
 function save() {
   try {
-    if (state.game) localStorage.setItem(STORE_KEY, JSON.stringify(state.game));
+    if (state.game) localStorage.setItem(STORE_KEY, JSON.stringify({ ...state.game, build: state.build }));
     else localStorage.removeItem(STORE_KEY);
   } catch (_) { /* storage may be blocked */ }
 }
 function loadSaved() {
   try { return JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (_) { return null; }
 }
-window.claude?.hot?.snapshot?.(() => ({ game: state.game }));
 
 async function fetchText(path) {
   const r = await fetch(path);
@@ -456,13 +454,14 @@ async function fetchText(path) {
   return r.text();
 }
 
-async function boot(data) {
+async function boot() {
   try {
-    const [rules, cards, banlist, tokens, deckIndex] = await Promise.all([
+    const [rules, cards, banlist, tokens, deckIndex, build] = await Promise.all([
       fetchText("data/rules.toml"), fetchText("data/cards.json"), fetchText("data/banlist.json"),
-      fetchText("data/tokens.json"), fetchText("data/decks.json"),
+      fetchText("data/tokens.json"), fetchText("data/decks.json"), fetchText("build.txt"),
       Engine.load(), Sound.loadIndex(),
     ]);
+    state.build = build;
     const files = JSON.parse(deckIndex);
     const decks = await Promise.all(files.map(async (file) => ({ file, text: await fetchText("data/decks/" + file) })));
     // Decks built in the deck builder join the shipped ones.
@@ -474,8 +473,13 @@ async function boot(data) {
       if (r.ok) { const ix = await r.json(); state.images = { small: new Set(ix.small), full: new Set(ix.full), online: ix.online ?? {} }; }
     } catch (_) { state.images = null; }
     state.init = Engine.call(state.initArgs);
-    const resume = data?.game ?? loadSaved();
-    if (resume && resume.choices) {
+    const { build: savedBuild, ...resume } = loadSaved() ?? {};
+    // A saved duel is replayed from its choices: only the build that played
+    // it is sure to play it the same way.
+    if (resume.choices && savedBuild !== state.build) {
+      state.error = "The game was updated, so your saved duel cannot go on. Start a new one.";
+      save();
+    } else if (resume.choices) {
       try { startGame(resume); return; } catch (e) { state.error = "Could not resume the saved game: " + e.message; state.game = null; save(); }
     }
     renderSetup();
@@ -2246,5 +2250,5 @@ document.addEventListener("keydown", (ev) => {
 addEventListener("resize", () => { if (state.view) placeMenu(); });
 
 drawAv();
-window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+boot();
 </script>

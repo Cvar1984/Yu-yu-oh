@@ -9,6 +9,7 @@ pub mod extra_spells;
 pub mod extra_traps;
 pub mod flips;
 pub mod fusion;
+mod helpers;
 pub mod monsters;
 pub mod monsters_a;
 pub mod monsters_b;

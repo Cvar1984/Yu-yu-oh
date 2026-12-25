@@ -670,6 +670,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     &bundle,
                     league::RunOptions {
                         league: path,
+                        player: league::player_id(&bot, &cli.network, &cli.search_network)?,
                         generations,
                         settings,
                         seed,
@@ -748,6 +749,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 &bundle,
                 build::RunOptions {
                     state,
+                    player: league::player_id(&bot, &cli.network, &cli.search_network)?,
                     styles: styles_file,
                     decks,
                     only: styles,

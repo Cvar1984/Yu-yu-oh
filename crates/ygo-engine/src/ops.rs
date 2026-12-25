@@ -1769,21 +1769,25 @@ impl Game {
     /// flipped) and reset when it next enters the field. Lingering effects
     /// it created stay, since a resolved Spell's effect outlives the card.
     fn on_leave_field(&mut self, card: InstanceId) {
-        // An Equip that took control gives it back as it leaves.
-        if let Some(target) = self.instances[card.index()].equipped_to
+        // An Equip that took control gives it back as it leaves. It lets go
+        // of its monster first: that one may go to the Graveyard (no free
+        // zone) and would send its Equips there too.
+        if let Some(target) = self.instances[card.index()].equipped_to.take()
             && self
                 .script(card)
                 .is_some_and(|s| s.has(Tag::ControlWhileEquipped))
         {
-            // Only if the monster is really still on the field: when the
-            // monster itself is leaving, its Equips are cleaned up after it
-            // left its zone.
+            // Only a monster this Equip's controller holds (it may never have
+            // got control) that is really still on the field: when the monster
+            // itself is leaving, its Equips are cleaned up after it left its
+            // zone.
+            let holder = self.instances[card.index()].controller;
             let inst = &self.instances[target.index()];
             let (owner, controller) = (inst.owner, inst.controller);
             let still_there = self.players[controller.index()]
                 .monster_zones
                 .contains(&Some(target));
-            if controller != owner && still_there {
+            if controller == holder && controller != owner && still_there {
                 self.give_back(target, owner);
             }
         }

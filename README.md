@@ -2,11 +2,11 @@
 
 A Yu-Gi-Oh! rules engine, a self-taught bot and a deck builder for the
 cards of the owner's game (Legend of Blue Eyes, Metal Raiders, Spell Ruler,
-Pharaoh's Servant and 56 more: 535 cards), written in Rust. The bot is a
+Pharaoh's Servant and 57 more: 536 cards), written in Rust. The bot is a
 neural network trained by self-play; a league of decks rates them; a
 browser game runs the whole engine in WebAssembly.
 
-- `docs/handoff.md`: the full specification and milestone plan.
+- `docs/m*-plan.md`: each milestone's plan and results.
 - `CLAUDE.md`: decisions, layout, conventions, the owner's rules.
 - `config/rules.toml`: house rules. `data/banlist.json`: copy limits.
 

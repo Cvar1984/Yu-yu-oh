@@ -11,8 +11,8 @@ use ygo_cards::spells::{CHANGE_OF_HEART, DARK_HOLE};
 use ygo_cards::traps::{MIRROR_FORCE, MYSTICAL_SPACE_TYPHOON, SEVEN_TOOLS_OF_THE_BANDIT};
 use ygo_data::CardId;
 use ygo_engine::testing::{
-    CELTIC_GUARDIAN, MYSTICAL_ELF, SEVEN_COLORED_FISH, in_hand, next_turn, pass_all, play,
-    shared_from, stacked, summon, with_rules,
+    CELTIC_GUARDIAN, MYSTICAL_ELF, SEVEN_COLORED_FISH, check_invariants, in_hand, next_turn,
+    pass_all, play, shared_from, stacked, summon, with_rules,
 };
 use ygo_engine::{Action, DecisionKind, Game, InstanceId, Location, PlayerId, Position, Shared};
 
@@ -245,6 +245,45 @@ fn snatch_steal_takes_a_monster_heals_the_opponent_and_gives_it_back_when_it_goe
     assert_eq!(g.player(P1).lp, 9000, "player 1's Standby Phase");
     activate_on(&mut g, MYSTICAL_SPACE_TYPHOON, Some(snatch));
     assert_eq!(g.instance(celtic).controller, P1, "control returns");
+}
+
+#[test]
+fn snatch_steal_with_no_free_zone_goes_to_the_graveyard_once() {
+    let mut g = game([
+        &[SNATCH_STEAL],
+        &[CELTIC_GUARDIAN, SNATCH_STEAL, MYSTICAL_SPACE_TYPHOON],
+    ]);
+    next_turn(&mut g);
+    let celtic = put(&mut g, P1, CELTIC_GUARDIAN);
+    next_turn(&mut g);
+    let first = in_hand(&g, P0, SNATCH_STEAL);
+    activate_on(&mut g, SNATCH_STEAL, Some(celtic));
+    next_turn(&mut g);
+    while g.free_monster_zone(P1).is_some() {
+        let next = g
+            .deck(P1)
+            .iter()
+            .copied()
+            .find(|&c| g.stats(c).is_monster());
+        assert!(g.special_summon(next.unwrap(), P1, Position::FaceUpAttack));
+    }
+    let snatched = |g: &Game| {
+        let gone = |p| {
+            g.graveyard(p)
+                .iter()
+                .filter(|&&c| g.stats(c).id == SNATCH_STEAL)
+        };
+        [gone(P0).count(), gone(P1).count()]
+    };
+    // The owner cannot take it back without a zone: nothing else changes.
+    activate_on(&mut g, SNATCH_STEAL, Some(celtic));
+    assert_eq!(g.instance(celtic).controller, P0);
+    assert_eq!(snatched(&g), [0, 1]);
+    // The thief's leaves: no zone to return to, so the monster goes too.
+    activate_on(&mut g, MYSTICAL_SPACE_TYPHOON, Some(first));
+    assert_eq!(g.instance(celtic).location, Location::Graveyard);
+    assert_eq!(snatched(&g), [1, 1]);
+    check_invariants(&g);
 }
 
 #[test]

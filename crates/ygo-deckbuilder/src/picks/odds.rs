@@ -1,6 +1,6 @@
 //! What the first cards of a deck hold: a deck that wins but often opens
-//! without a monster to summon annoys its player (handoff: report
-//! consistency next to every win rate).
+//! without a monster to summon annoys its player (report consistency
+//! next to every win rate).
 
 use ygo_ai::meaning;
 use ygo_data::CardId;

@@ -1,6 +1,7 @@
 //! Effect Monsters, batch A: direct attackers, conditional stats,
 //! recruiters, battle-damage effects, summon and discard triggers.
 
+use crate::helpers::single;
 use ygo_data::{CardId, CardKind};
 use ygo_engine::{
     CardScript, Effect, EffectCtx, Event, Flow, Game, InstanceId, Location, PlayerId, Position,
@@ -41,13 +42,6 @@ pub const ELECTRIC_SNAKE: CardId = CardId(11324436);
 pub const MINAR: CardId = CardId(32539892);
 pub const AMEBA: CardId = CardId(95174353);
 pub const GRIGGLE: CardId = CardId(95744531);
-
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
 
 fn self_mod(g: &Game, s: Source, target: InstanceId, f: fn(&Game, Source) -> StatMod) -> StatMod {
     if target == s.card {

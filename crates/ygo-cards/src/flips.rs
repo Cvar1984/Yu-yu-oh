@@ -2,11 +2,12 @@
 
 use ygo_data::{CardId, CardKind};
 
+use crate::helpers::{all_monsters, all_spells_traps, face_up_on_field, singles};
 use crate::positions;
 use ygo_engine::{
     CardScript, Effect, EffectCtx, EffectKind, Event, Flow, Game, InstanceId, Lingering,
-    LingeringKind, Location, Phase, PlayerId, Position, Registry, Source, StatMod, TargetSets,
-    Window, WindowKind,
+    LingeringKind, Location, Phase, Position, Registry, Source, StatMod, TargetSets, Window,
+    WindowKind,
 };
 
 pub const REAPER_OF_THE_CARDS: CardId = CardId(33066139);
@@ -30,24 +31,6 @@ fn script(effects: Vec<Effect>) -> CardScript {
         tags: Vec::new(),
         effects,
     }
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
-fn all_monsters(g: &Game) -> Vec<InstanceId> {
-    PlayerId::BOTH
-        .into_iter()
-        .flat_map(|p| g.monsters_controlled(p))
-        .collect()
-}
-
-fn all_spells_traps(g: &Game) -> Vec<InstanceId> {
-    PlayerId::BOTH
-        .into_iter()
-        .flat_map(|p| g.spells_traps_controlled(p))
-        .collect()
 }
 
 /// Spells and Traps a "destroy 1 <kind>" FLIP may pick: face-up ones of
@@ -94,10 +77,6 @@ fn face_up_dragons(g: &Game) -> Vec<InstanceId> {
         .into_iter()
         .filter(|&m| is_dragon(g, m) && g.instance(m).position.is_face_up())
         .collect()
-}
-
-fn jar_active(g: &Game, s: Source) -> bool {
-    g.on_field(s.card) && g.instance(s.card).position.is_face_up()
 }
 
 /// Cyber Jar: the revealed cards wait in `ctx.targets`; each Level 4 or
@@ -283,14 +262,14 @@ pub fn register(r: &mut Registry) {
                 Flow::Done
             }),
             Effect {
-                lock_position: Some(|g, s, t| jar_active(g, s) && is_dragon(g, t)),
-                restrict: Some(|g, s, t| jar_active(g, s) && is_dragon(g, t)),
+                lock_position: Some(|g, s, t| face_up_on_field(g, s.card) && is_dragon(g, t)),
+                restrict: Some(|g, s, t| face_up_on_field(g, s.card) && is_dragon(g, t)),
                 ..Effect::continuous()
             },
             // A Dragon that arrives face-up later goes to Defense Position too.
             Effect {
                 timing: |g, s, w| {
-                    jar_active(g, s)
+                    face_up_on_field(g, s.card)
                         && w.kind != WindowKind::Chain
                         && face_up_dragons(g)
                             .iter()

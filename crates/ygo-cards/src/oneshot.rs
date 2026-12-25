@@ -1,10 +1,11 @@
 //! One-shot Normal Spells, Quick-Play Spells and Traps: burn, Life
 //! Points, position changes, mass removal, discards and banishing.
 
+use crate::helpers::{all_monsters, all_spells_traps, hand_without_self, single, singles, subsets};
 use ygo_data::{CardId, CardKind};
 use ygo_engine::{
-    CardScript, Effect, EffectCtx, Flow, Game, InstanceId, Location, Phase, PlayerId, Position,
-    Registry, Source, Tag, TargetSets, WindowKind,
+    Effect, EffectCtx, Flow, Game, InstanceId, Phase, PlayerId, Position, Registry, Source, Tag,
+    TargetSets, WindowKind,
 };
 
 pub const SPARKS: CardId = CardId(76103675);
@@ -33,13 +34,6 @@ pub const SOUL_RELEASE: CardId = CardId(5758500);
 pub const GRAVEDIGGER_GHOUL: CardId = CardId(82542267);
 pub const TAILOR_OF_THE_FICKLE: CardId = CardId(43641473);
 
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
-
 /// Burn: damage to the opponent, read from the card's own row.
 const BURN: [(CardId, u32, u32); 4] = [
     (SPARKS, 200, 0),
@@ -65,48 +59,6 @@ fn heal_resolve(g: &mut Game, ctx: &mut EffectCtx) -> Flow {
     let (_, amount) = HEAL.iter().find(|(i, _)| *i == id).expect("a heal row");
     g.gain_lp(ctx.controller, *amount);
     Flow::Done
-}
-
-fn all_monsters(g: &Game) -> Vec<InstanceId> {
-    PlayerId::BOTH
-        .into_iter()
-        .flat_map(|p| g.monsters_controlled(p))
-        .collect()
-}
-
-fn all_spells_traps(g: &Game) -> Vec<InstanceId> {
-    PlayerId::BOTH
-        .into_iter()
-        .flat_map(|p| g.spells_traps_controlled(p))
-        .collect()
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
-/// All `k`-subsets of `items`, in order.
-fn subsets(items: &[InstanceId], k: usize) -> TargetSets {
-    fn go(
-        items: &[InstanceId],
-        k: usize,
-        start: usize,
-        cur: &mut Vec<InstanceId>,
-        out: &mut TargetSets,
-    ) {
-        if cur.len() == k {
-            out.push(cur.clone());
-            return;
-        }
-        for i in start..items.len() {
-            cur.push(items[i]);
-            go(items, k, i + 1, cur, out);
-            cur.pop();
-        }
-    }
-    let mut out = Vec::new();
-    go(items, k, 0, &mut Vec::new(), &mut out);
-    out
 }
 
 fn face_up_traps(g: &Game, _s: Source) -> TargetSets {
@@ -167,14 +119,6 @@ fn face_up_monsters(g: &Game) -> Vec<InstanceId> {
     all_monsters(g)
         .into_iter()
         .filter(|&m| g.instance(m).position.is_face_up())
-        .collect()
-}
-
-fn hand_without_self(g: &Game, s: Source) -> Vec<InstanceId> {
-    g.hand(s.controller)
-        .iter()
-        .copied()
-        .filter(|&c| c != s.card)
         .collect()
 }
 
@@ -625,6 +569,3 @@ pub fn register(r: &mut Registry) {
         }),
     );
 }
-
-#[allow(dead_code)]
-fn _unused(_: Location) {}

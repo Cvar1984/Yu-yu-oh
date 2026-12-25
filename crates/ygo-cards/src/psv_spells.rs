@@ -7,6 +7,7 @@ use ygo_engine::{
     PlayerId, Position, Registry, Source, StatMod, Tag, TargetSets, WindowKind,
 };
 
+use crate::helpers::{face_up_on_field, single, singles};
 use crate::positions::{FACE_UP, face_up};
 
 pub const BURNING_LAND: CardId = CardId(24294108);
@@ -23,21 +24,6 @@ pub const PROHIBITION: CardId = CardId(43711255);
 pub const RAIN_OF_MERCY: CardId = CardId(66719324);
 pub const SEVEN_COMPLETED: CardId = CardId(86198326);
 pub const THE_SHALLOW_GRAVE: CardId = CardId(43434803);
-
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
-
-fn singles(cards: impl IntoIterator<Item = InstanceId>) -> TargetSets {
-    cards.into_iter().map(|c| vec![c]).collect()
-}
-
-fn face_up_on_field(g: &Game, card: InstanceId) -> bool {
-    g.on_field(card) && g.instance(card).position.is_face_up()
-}
 
 /// The Standby Phase just began, for "during each Standby Phase" effects.
 pub(crate) fn standby_began(g: &Game, events: &[Event], kind: WindowKind) -> bool {

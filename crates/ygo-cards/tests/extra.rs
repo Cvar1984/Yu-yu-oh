@@ -1,4 +1,4 @@
-//! Rulings tests for the EXTRA cards (handoff update, 2026-11-20), batch 1:
+//! Rulings tests for the EXTRA cards (2026-11-20), batch 1:
 //! one scenario or more per card, on the modern text.
 
 use std::sync::Arc;

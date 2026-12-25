@@ -1,6 +1,7 @@
 //! Monster scripts: summon restrictions, Graveyard triggers, FLIP effects,
 //! quick effects and the Exodia win.
 
+use crate::helpers::single;
 use ygo_data::CardId;
 use ygo_engine::{
     CardScript, Effect, EffectKind, Event, Flow, Game, InstanceId, Location, Registry, Source, Tag,
@@ -19,13 +20,6 @@ pub const EXODIA_LIMBS: [CardId; 4] = [
     CardId(8124921),  // Right Leg of the Forbidden One
     CardId(44519536), // Left Leg of the Forbidden One
 ];
-
-fn single(effect: Effect) -> CardScript {
-    CardScript {
-        tags: Vec::new(),
-        effects: vec![effect],
-    }
-}
 
 /// The source went from the field to the Graveyard in this window.
 fn sent_from_field_this_window(_: &Game, s: Source, w: &Window) -> bool {

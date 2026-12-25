@@ -2,7 +2,7 @@
 
 use ygo_data::CardId;
 use ygo_engine::{
-    CardScript, Effect, Event, Flow, Game, InstanceId, Location, Registry, Source, Tag, TargetSets,
+    CardScript, Effect, Event, Flow, Game, Location, Registry, Source, Tag, TargetSets,
 };
 
 pub const TOON_WORLD: CardId = CardId(15259703);
@@ -118,6 +118,3 @@ pub fn register(r: &mut Registry) {
         r.register(id, toon());
     }
 }
-
-#[allow(dead_code)]
-fn _unused(_: InstanceId) {}
