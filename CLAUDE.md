@@ -74,6 +74,7 @@ cargo run --release -p ygo-cli -- train data/decks/*.json [--from <ckpt>] [--out
     # [--add-cards] adds a card table that changes nothing until trained; [--keep-training] trains on from the latest candidate
     # [--patience K] stops after K gates in a row keep the best; a large deck pool is covered over the generations
     # [--gate-iterations N] gates with search on both sides (N evaluations a decision) instead of alone
+    # [--keep-playing] learns from the best player's own games, without search: with --build it keeps its playing while it learns to pick
     # [--build N] also trains deck building; [--resume] goes on with the run in --out; [--device cuda] in a build with --features cuda
 cargo run --release -p ygo-cli -- gen-decks --out <dir> --count N [--seed S] [--from <decks> --swaps N] [--size 40 --extra 5] [--name P]
     # legal decks for training: random from the whole pool under the ban list, or mutants of --from decks

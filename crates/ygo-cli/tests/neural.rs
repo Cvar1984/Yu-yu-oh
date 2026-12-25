@@ -123,6 +123,7 @@ fn small_run<'a>(decks: &'a [Deck], out: &'a Path, device: Device) -> TrainOptio
         against: &[],
         keep_pieces: 0,
         keep_training: false,
+        keep_playing: false,
         out,
         generations: 1,
         games: 2,
@@ -216,9 +217,8 @@ fn a_joint_generation_saves_its_decks_and_can_be_resumed() {
         decks::load_legal(path, &b).unwrap();
     }
     let player = Net::load(&out.join("player.bpk"), &cpu()).unwrap();
-    // Playing alone this time: it is the files that matter.
-    opts.building = None;
-    opts.games = 1;
+    // This time from the player's own games, keeping its playing.
+    opts.keep_playing = true;
     train::run(&bots, trained, player, true, &opts).unwrap();
     assert!(out.join("gen-2.bpk").exists(), "generations count on");
     std::fs::remove_dir_all(&out).ok();

@@ -135,6 +135,11 @@ enum Command {
         /// of the best; the gate still decides `best.bpk`.
         #[arg(long)]
         keep_training: bool,
+        /// Learn from the best player's own games, played without search,
+        /// to move as it does: with --build the network learns to build
+        /// decks and keeps its playing.
+        #[arg(long, conflicts_with_all = ["keep_pieces", "hard_targets"])]
+        keep_playing: bool,
         /// The network to start from [default: the --network file].
         #[arg(long)]
         from: Option<PathBuf>,
@@ -843,6 +848,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             against,
             keep_pieces,
             keep_training,
+            keep_playing,
             from,
             add_cards,
             out,
@@ -916,6 +922,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     against: &against,
                     keep_pieces,
                     keep_training,
+                    keep_playing,
                     out: &out,
                     generations,
                     games,

@@ -263,3 +263,27 @@ against slot 3.
 
 Next: joint training from `best.bpk` under the merged rules, until one
 network passes at both jobs.
+
+## Keeping the playing while it learns to pick (2026-12-25)
+
+Joint training from `best.bpk` under the merged rules lost its playing at
+once: a small round on the phone (100 search games, 10 new decks) gated
+42.3% ±3.0 alone, as every generation trained on search games from this
+network has (`docs/generalization-plan.md`). `ygo train --keep-playing`
+takes the games from the best player itself, without search
+(`selfplay::play_alone`), and teaches its own move probabilities, so
+playing stays put while the deck picks are learned. The games also cost
+about a second instead of a minute.
+
+The same small round with it, two generations, `--from` the shipped
+network, against the owner's two decks, `owner_network_40` and five
+mutants of the owner's (`gen-decks --seed 101` and `102`):
+
+| Generation | Playing alone against `best.bpk` (2,016 games) | Decks built from nothing (before) |
+| --- | --- | --- |
+| 1 | 49.4% ±2.2 | 15.2% (0.6%) |
+| 2 | 49.3% ±2.2 | 41.0% (15.7%) |
+
+Next: the same with 800 games and 20 new decks a generation on Kaggle. The
+network is judged on fresh seeds with `tools/ship_check.py` against
+`best.bpk`, and its picked deck against `builder.bpk`'s.
