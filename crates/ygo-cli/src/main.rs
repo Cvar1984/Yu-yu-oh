@@ -327,8 +327,7 @@ enum Command {
     /// measured again on new games and saved.
     PickDeck {
         /// The network that picks the cards; the --network one plays the
-        /// matches. Playing and picking are learned apart until one
-        /// network does both best (`docs/one-model-plan.md`).
+        /// matches.
         #[arg(long, default_value = "data/networks/builder.bpk")]
         picker: PathBuf,
         /// Use only the cards and copies of this collection file [default:

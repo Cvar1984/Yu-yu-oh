@@ -79,7 +79,7 @@ fn every_choice_of_both_sides_is_labelled_and_the_record_replays() {
 }
 
 /// Games without search teach the network its own moves: every choice
-/// carries the network's probabilities, and after the exploring turns the
+/// carries the network's probabilities and value, and after the exploring turns the
 /// likeliest move is the one played.
 #[test]
 fn a_game_alone_is_labelled_with_the_networks_own_moves() {
@@ -94,6 +94,8 @@ fn a_game_alone_is_labelled_with_the_networks_own_moves() {
 
     let mut state = g.record.start(&shared).unwrap();
     let mut targets = g.targets.iter();
+    let learned = samples(&g, &shared, false).unwrap();
+    let mut learned = learned.iter();
     let mut after_exploring = 0;
     for (i, a) in g.record.actions.iter().enumerate() {
         let view = PlayerView::new(&state).unwrap();
@@ -101,7 +103,8 @@ fn a_game_alone_is_labelled_with_the_networks_own_moves() {
             let (index, shares) = targets.next().expect("every choice has a target");
             assert_eq!((*index, shares.len()), (i, view.actions().len()));
             assert!((shares.iter().sum::<f32>() - 1.0).abs() < 1e-5);
-            let (logits, _) = judge.judge(&encode(&view));
+            let (logits, value) = judge.judge(&encode(&view));
+            assert_eq!(learned.next().unwrap().value, value);
             // Probabilities: the logs of two shares differ as the logits do.
             for (s, l) in shares.iter().zip(&logits) {
                 assert!((s.ln() - shares[0].ln() - (l - logits[0])).abs() < 1e-3);
