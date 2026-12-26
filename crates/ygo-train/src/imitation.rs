@@ -21,7 +21,8 @@ use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
 use ygo_ai::encode::{Decision, Encoded, decision};
 use ygo_ai::neural::{Net, Padded};
-use ygo_engine::{GameRecord, GameResult, PlayerView, RecordError, Shared};
+use ygo_ai::worth;
+use ygo_engine::{GameRecord, PlayerView, RecordError, Shared};
 
 /// One decision to learn from.
 #[derive(Debug, Clone)]
@@ -32,7 +33,7 @@ pub struct Sample {
     /// The target over the legal actions, summing to 1: all on `action`
     /// for a recorded choice, the search's visit shares when distilling.
     pub policy: Vec<f32>,
-    /// The game's result for the decider: 1 won, -1 lost, 0 drawn.
+    /// What the game's result is worth to the decider (`ygo_ai::worth`).
     pub value: f32,
 }
 
@@ -54,11 +55,7 @@ pub fn samples(
                 .iter()
                 .position(|x| *x == a.action)
                 .expect("a recorded action is legal");
-            let value = match record.result {
-                Some(GameResult::Win { winner, .. }) if winner == decider => 1.0,
-                Some(GameResult::Win { .. }) => -1.0,
-                _ => 0.0,
-            };
+            let value = record.result.map_or(0.0, |r| worth(r, decider));
             let mut policy = vec![0.0; view.actions().len()];
             policy[action] = 1.0;
             out.push(Sample {

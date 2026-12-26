@@ -161,6 +161,7 @@ tools/serve_web.py [--port 8765]                  # play it locally; saves every
 - There is no save game to check against: treat every card as owned three times; only the ban list limits a deck.
 - Deck search counts deck-out wins as draws and rejects self-locking decks (a deck should win by playing).
 - Deck-out is a loss.
+- The bot is punished for a draw too (owner, 2026-12-27): to both players a draw is worth `ygo_ai::DRAW` (-0.5; a win 1, a loss -1), in the search and in training (`ygo_ai::worth`). Deck scores still count a draw as half.
 - The browser board follows the owner's playmat: per side, Field | 5 Monster zones | Graveyard above Extra Deck | 5 Spell & Trap zones | Deck.
 - Bot thinking time against a human is a bot setting, not a rule.
 - VR games cannot be exported; human games come only from this project's CLI and browser.
