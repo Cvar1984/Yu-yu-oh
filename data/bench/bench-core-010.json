@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-010",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 21417692,
+      "name": "Dark Elf",
+      "count": 1
+    },
+    {
+      "id": 71407486,
+      "name": "Fireyarou",
+      "count": 3
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 3
+    },
+    {
+      "id": 13429800,
+      "name": "Great White",
+      "count": 3
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 2
+    },
+    {
+      "id": 83011277,
+      "name": "Mystic Tomato",
+      "count": 1
+    },
+    {
+      "id": 70781052,
+      "name": "Summoned Skull",
+      "count": 1
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 3
+    },
+    {
+      "id": 4031928,
+      "name": "Change of Heart",
+      "count": 1
+    },
+    {
+      "id": 53129443,
+      "name": "Dark Hole",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 2
+    },
+    {
+      "id": 80811661,
+      "name": "Hamburger Recipe",
+      "count": 3
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 39774685,
+      "name": "Vile Germs",
+      "count": 3
+    },
+    {
+      "id": 97077563,
+      "name": "Call of the Haunted",
+      "count": 1
+    },
+    {
+      "id": 74923978,
+      "name": "Forced Requisition",
+      "count": 3
+    },
+    {
+      "id": 49587034,
+      "name": "Lightforce Sword",
+      "count": 3
+    },
+    {
+      "id": 44095762,
+      "name": "Mirror Force",
+      "count": 1
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 2
+    }
+  ],
+  "extra": []
+}

@@ -355,6 +355,25 @@ fn earthshaker_second(ctx: &mut EffectCtx) -> Flow {
     }
 }
 
+/// The monster Call of the Haunted `card` summoned, unless it entered the
+/// field again since.
+fn tied(g: &Game, card: InstanceId) -> Option<InstanceId> {
+    remembered(g, card).filter(|&m| g.instance(m).revived_by == Some(card))
+}
+
+/// `e` took `monster` off the field.
+fn left_the_field(e: &Event, monster: InstanceId) -> bool {
+    match e {
+        Event::SentToGraveyard { card, from }
+        | Event::Banished { card, from }
+        | Event::AddedToHand { card, from, .. } => *card == monster && from.on_field(),
+        Event::ReturnedToDeck { card, .. }
+        | Event::PlacedOnTopOfDeck { card, .. }
+        | Event::ReturnedToExtraDeck { card, .. } => *card == monster,
+        _ => false,
+    }
+}
+
 pub fn register(r: &mut Registry) {
     // Activate only when your opponent draws outside a Draw Phase. Then,
     // each time they do, you draw 2 cards.
@@ -550,7 +569,8 @@ pub fn register(r: &mut Registry) {
     );
     // Target 1 monster in your Graveyard; Special Summon it in Attack
     // Position. When this card leaves the field, destroy that monster;
-    // when that monster is destroyed, destroy this card.
+    // when that monster is destroyed (house rule: leaves the field in any
+    // way), destroy this card.
     r.register(
         CALL_OF_THE_HAUNTED,
         CardScript {
@@ -572,14 +592,14 @@ pub fn register(r: &mut Registry) {
                             && g.instance(target).location == Location::Graveyard
                             && g.special_summon(target, ctx.controller, Position::FaceUpAttack)
                         {
-                            g.set_counter(ctx.source, target.0.wrapping_add(1));
+                            g.tie_to(target, ctx.source);
                         }
                         Flow::Done
                     })
                 },
                 Effect {
                     timing: |g, s, w| {
-                        remembered(g, s.card).is_some_and(|m| g.on_field(m))
+                        tied(g, s.card).is_some_and(|m| g.on_field(m))
                             && w.events.iter().any(|e| {
                                 matches!(e, Event::SentToGraveyard { card, from }
                                     if *card == s.card && from.on_field())
@@ -587,7 +607,7 @@ pub fn register(r: &mut Registry) {
                     },
                     damage_step: true,
                     ..Effect::trigger(true, |g, ctx| {
-                        if let Some(m) = remembered(g, ctx.source) {
+                        if let Some(m) = tied(g, ctx.source) {
                             g.destroy(m, ctx.source);
                         }
                         Flow::Done
@@ -596,10 +616,16 @@ pub fn register(r: &mut Registry) {
                 Effect {
                     timing: |g, s, w| {
                         face_up_on_field(g, s.card)
-                            && remembered(g, s.card).is_some_and(|m| {
+                            && tied(g, s.card).is_some_and(|m| {
+                                let any_way = g
+                                    .shared()
+                                    .rules
+                                    .cards
+                                    .call_of_the_haunted_leaves_with_monster;
                                 w.events.iter().any(|e| {
                                     matches!(e, Event::DestroyedByBattle { card }
                                         | Event::DestroyedByEffect { card, .. } if *card == m)
+                                        || any_way && left_the_field(e, m)
                                 })
                             })
                     },

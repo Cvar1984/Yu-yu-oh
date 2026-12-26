@@ -130,7 +130,7 @@ fn a_pick_encodes_like_a_decision() {
         "Right Leg of the Forbidden One",
     ]
     .map(|n| id(&b, n));
-    let e = encode_pick(&shared, &[left], &[left, right, POT_OF_GREED]);
+    let e = encode_pick(&shared, &[left], &[left, right, POT_OF_GREED]).full(&shared);
     assert_eq!(e.cards.len(), CARD_F);
     assert_eq!(e.globals.len(), GLOBAL_F);
     assert_eq!(e.action_count(), 3);
@@ -142,7 +142,7 @@ fn a_pick_encodes_like_a_decision() {
     assert_eq!(e.card_rows, [row(left)]);
     let options: Vec<u32> = e.action_rows.chunks(ACTION_ROWS).map(|r| r[0]).collect();
     assert_eq!(options, [left, right, POT_OF_GREED].map(row));
-    let e = encode_pick(&shared, &[], &[left, right]);
+    let e = encode_pick(&shared, &[], &[left, right]).full(&shared);
     let a: Vec<&[f32]> = e.actions.chunks(ACTION_F).collect();
     assert_eq!(a[0], a[1]);
 }

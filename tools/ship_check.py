@@ -8,7 +8,10 @@ if, against the shipped network on fresh seeds,
    side): the 95% interval lies above 50% overall AND in the mirrors of the
    decks other than Exodia;
 2. search against search (100 iterations), every deck's mirror
-   (--search-games a deck): the 95% interval reaches 50% (not clearly worse).
+   (--search-games a deck): the 95% interval reaches 50% (not clearly worse);
+3. on the held-out decks (data/bench, --bench-games a deck, a tenth of them
+   with --search) the 95% interval reaches 50%: a network that got better at
+   the shipped decks may have got worse at every other (2026-12-26: 40%).
 
 With --search the candidate is judged for data/networks/search.bpk, the
 network the `network-search` bot plays with (owner, 2026-12-21): rule 1 with
@@ -61,6 +64,7 @@ def main():
     p.add_argument("--mirror-games", type=int, default=250)
     p.add_argument("--exodia-games", type=int, default=125)
     p.add_argument("--search-games", type=int, default=50)
+    p.add_argument("--bench-games", type=int, default=100)
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--search", action="store_true",
                    help="judge it for the search bot: rule 1 with search on both sides")
@@ -92,10 +96,14 @@ def main():
     low_others, _ = pooled(f"{mode}, non-Exodia mirrors", [mirrors[d] for d in others])
     pooled(f"{mode}, Exodia mirror", [mirrors[EXODIA]])
     pooled(f"{mode}, Exodia pairings", pairings)
+    games = max(2, args.bench_games // 10) if args.search else args.bench_games
+    bench = [sim(d, d, new, old, games, args.seed + 300_000 + k * 1000, args.threads)
+             for k, d in enumerate(sorted(map(str, (ROOT / "data" / "bench").glob("*.json"))))]
+    _, high_bench = pooled(f"{mode}, held-out decks", bench)
     if args.search:
-        passed = low_all > 0.5 and low_others > 0.5
+        passed = low_all > 0.5 and low_others > 0.5 and high_bench >= 0.5
         print(f"VERDICT: {'passes' if passed else 'fails'} (search overall low {low_all:.2%}, "
-              f"non-Exodia mirrors low {low_others:.2%})")
+              f"non-Exodia mirrors low {low_others:.2%}, held-out high {high_bench:.2%})")
         return
     search = []
     for k, d in enumerate(decks):
@@ -104,9 +112,10 @@ def main():
         search.append(r)
         print(f"  search, {Path(d).stem} mirror: {(r[0] + r[1] / 2) / r[2]:.1%} ({r[2]})", flush=True)
     _, high_search = pooled("search, all mirrors", search)
-    passed = low_all > 0.5 and low_others > 0.5 and high_search >= 0.5
+    passed = low_all > 0.5 and low_others > 0.5 and high_search >= 0.5 and high_bench >= 0.5
     print(f"VERDICT: {'passes' if passed else 'fails'} (alone overall low {low_all:.2%}, "
-          f"non-Exodia mirrors low {low_others:.2%}, search high {high_search:.2%})")
+          f"non-Exodia mirrors low {low_others:.2%}, search high {high_search:.2%}, "
+          f"held-out high {high_bench:.2%})")
 
 
 if __name__ == "__main__":

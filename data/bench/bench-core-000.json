@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-000",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 42599677,
+      "name": "Flame Champion",
+      "count": 3
+    },
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 1
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 2
+    },
+    {
+      "id": 76812113,
+      "name": "Harpie Lady",
+      "count": 3
+    },
+    {
+      "id": 77585513,
+      "name": "Jinzo",
+      "count": 1
+    },
+    {
+      "id": 32809211,
+      "name": "Jinzo #7",
+      "count": 3
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 2
+    },
+    {
+      "id": 83011277,
+      "name": "Mystic Tomato",
+      "count": 1
+    },
+    {
+      "id": 51345461,
+      "name": "Sword Hunter",
+      "count": 3
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 1
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 91595718,
+      "name": "Book of Secret Arts",
+      "count": 3
+    },
+    {
+      "id": 4031928,
+      "name": "Change of Heart",
+      "count": 1
+    },
+    {
+      "id": 53129443,
+      "name": "Dark Hole",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 2
+    },
+    {
+      "id": 19613556,
+      "name": "Heavy Storm",
+      "count": 2
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 86318356,
+      "name": "Sogen",
+      "count": 3
+    },
+    {
+      "id": 44095762,
+      "name": "Mirror Force",
+      "count": 1
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 3
+    }
+  ],
+  "extra": []
+}

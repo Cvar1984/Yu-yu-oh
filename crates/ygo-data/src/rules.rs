@@ -109,6 +109,12 @@ pub struct CardRules {
     /// can create Tokens (records made before Tokens existed omit it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tokens: Option<PathBuf>,
+    /// Whether Call of the Haunted is destroyed however its monster leaves
+    /// the field (Tributed, banished, returned), not only when that monster
+    /// is destroyed, as its text says. Records made before this key existed
+    /// read it as `false`.
+    #[serde(default)]
+    pub call_of_the_haunted_leaves_with_monster: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

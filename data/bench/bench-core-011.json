@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-011",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 41218256,
+      "name": "Claw Reacher",
+      "count": 3
+    },
+    {
+      "id": 21417692,
+      "name": "Dark Elf",
+      "count": 2
+    },
+    {
+      "id": 98818516,
+      "name": "Frenzied Panda",
+      "count": 3
+    },
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 1
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 3
+    },
+    {
+      "id": 77585513,
+      "name": "Jinzo",
+      "count": 1
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 1
+    },
+    {
+      "id": 10189126,
+      "name": "Masked Sorcerer",
+      "count": 3
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 2
+    },
+    {
+      "id": 46461247,
+      "name": "Trap Master",
+      "count": 3
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 4031928,
+      "name": "Change of Heart",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 3
+    },
+    {
+      "id": 90502999,
+      "name": "Ground Collapse",
+      "count": 1
+    },
+    {
+      "id": 19613556,
+      "name": "Heavy Storm",
+      "count": 1
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 55144522,
+      "name": "Pot of Greed",
+      "count": 1
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 72302403,
+      "name": "Swords of Revealing Light",
+      "count": 1
+    },
+    {
+      "id": 97077563,
+      "name": "Call of the Haunted",
+      "count": 1
+    },
+    {
+      "id": 2833249,
+      "name": "D. Tribe",
+      "count": 3
+    },
+    {
+      "id": 44095762,
+      "name": "Mirror Force",
+      "count": 1
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 1
+    }
+  ],
+  "extra": []
+}

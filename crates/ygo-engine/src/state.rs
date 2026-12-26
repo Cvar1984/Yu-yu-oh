@@ -193,6 +193,9 @@ pub struct CardInstance {
     pub absorbed: bool,
     /// A script-owned counter (Swords of Revealing Light counts End Phases).
     pub counter: u8,
+    /// The card that Special Summoned this monster and stays tied to it (Call
+    /// of the Haunted): kept as it leaves the field, reset as it enters again.
+    pub revived_by: Option<InstanceId>,
     /// The card whose name this one declared (Prohibition); reset with the
     /// counter.
     pub declared: Option<CardIndex>,
@@ -220,6 +223,7 @@ impl CardInstance {
             equipped_to: None,
             absorbed: false,
             counter: 0,
+            revived_by: None,
             declared: None,
             properly_summoned: false,
             effect_uses: 0,

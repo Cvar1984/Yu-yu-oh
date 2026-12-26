@@ -368,3 +368,9 @@ beat its teacher, so the next session (started 2026-12-26, from this network)
 learns from its own search games against `search.bpk`: `--keep-training
 --build 10 --games 400 --iterations 400 --buffer 4 --epochs 1 --gate-games 400
 --gate-iterations 100`.
+
+The strongest deck of that run is `deck-4.json` (`tools/best_deck.py
+checkpoints/kaggle-3/deck-*.json`, seed 96000000, the new `best.bpk` playing, a
+deck-out counted as a draw): 90.0% ±0.7 against 88.9% ±0.7 for the deck before
+it over 8,000 games each, and 54.4% ±1.5 against it over 4,000. It is
+`data/built/owner_network_40.json` now, and the browser game offers it.

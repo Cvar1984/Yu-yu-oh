@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-002",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 5405694,
+      "name": "Black Luster Soldier",
+      "count": 3
+    },
+    {
+      "id": 73481154,
+      "name": "Destroyer Golem",
+      "count": 3
+    },
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 1
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 1
+    },
+    {
+      "id": 90020065,
+      "name": "Jigen Bakudan",
+      "count": 3
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 2
+    },
+    {
+      "id": 83011277,
+      "name": "Mystic Tomato",
+      "count": 3
+    },
+    {
+      "id": 74677422,
+      "name": "Red-Eyes Black Dragon",
+      "count": 3
+    },
+    {
+      "id": 70781052,
+      "name": "Summoned Skull",
+      "count": 1
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 1
+    },
+    {
+      "id": 84926738,
+      "name": "The Immortal of Thunder",
+      "count": 3
+    },
+    {
+      "id": 4031928,
+      "name": "Change of Heart",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 2
+    },
+    {
+      "id": 19613556,
+      "name": "Heavy Storm",
+      "count": 2
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 55144522,
+      "name": "Pot of Greed",
+      "count": 1
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 98069388,
+      "name": "Horn of Heaven",
+      "count": 3
+    },
+    {
+      "id": 44095762,
+      "name": "Mirror Force",
+      "count": 1
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 3
+    }
+  ],
+  "extra": []
+}

@@ -33,7 +33,7 @@ use ygo_engine::{Action, PlayerView};
 use crate::Player;
 use crate::encode::{
     ACTION_CARDS, ACTION_F, ACTION_ROWS, CARD_F, CARD_ROWS, DECK_FLAG, Encoded, GLOBAL_F,
-    LINGER_CARDS, LINGER_F, TEXT_F, TEXT_START, encode,
+    LINGER_CARDS, LINGER_F, TEXT_F, TEXT_START, decision,
 };
 pub use crate::judge::Judge;
 
@@ -150,9 +150,31 @@ pub struct Inputs {
     pub action_rows: Tensor<2, Int>,
 }
 
+/// `Inputs` still in main memory: any thread can prepare them while another
+/// keeps the GPU busy.
+pub struct Padded {
+    cards: TensorData,
+    table_mask: TensorData,
+    deck_mask: TensorData,
+    lingering: TensorData,
+    linger_mask: TensorData,
+    globals: TensorData,
+    actions: TensorData,
+    action_mask: TensorData,
+    card_rows: TensorData,
+    action_rows: TensorData,
+}
+
 impl Inputs {
     /// Pads and stacks `batch` on `device`.
     pub fn new(batch: &[Encoded], device: &Device) -> Self {
+        Padded::new(batch).on(device)
+    }
+}
+
+impl Padded {
+    /// Pads and stacks `batch`.
+    pub fn new(batch: &[Encoded]) -> Self {
         let b = batch.len();
         // At least one row everywhere, so no tensor has a zero dimension.
         let n = batch
@@ -208,12 +230,9 @@ impl Inputs {
                 amask[i * a + j] = 1.0;
             }
         }
-        let t2 = |v: Vec<f32>, d: usize| Tensor::from_data(TensorData::new(v, vec![b, d]), device);
-        let t3 = |v: Vec<f32>, d: usize, f: usize| {
-            Tensor::from_data(TensorData::new(v, vec![b, d, f]), device)
-        };
-        let rows =
-            |v: Vec<i64>, d: usize| Tensor::from_data(TensorData::new(v, vec![b, d]), device);
+        let t2 = |v: Vec<f32>, d: usize| TensorData::new(v, vec![b, d]);
+        let t3 = |v: Vec<f32>, d: usize, f: usize| TensorData::new(v, vec![b, d, f]);
+        let rows = |v: Vec<i64>, d: usize| TensorData::new(v, vec![b, d]);
         Self {
             card_rows: rows(card_rows, n),
             action_rows: rows(action_rows, a * ACTION_ROWS),
@@ -225,6 +244,26 @@ impl Inputs {
             globals: t2(globals, GLOBAL_F),
             actions: t3(actions, a, ACTION_F),
             action_mask: t2(amask, a),
+        }
+    }
+
+    /// The most actions of one decision in the batch.
+    pub fn actions(&self) -> usize {
+        self.action_mask.shape()[1]
+    }
+
+    pub fn on(self, device: &Device) -> Inputs {
+        Inputs {
+            cards: Tensor::from_data(self.cards, device),
+            table_mask: Tensor::from_data(self.table_mask, device),
+            deck_mask: Tensor::from_data(self.deck_mask, device),
+            lingering: Tensor::from_data(self.lingering, device),
+            linger_mask: Tensor::from_data(self.linger_mask, device),
+            globals: Tensor::from_data(self.globals, device),
+            actions: Tensor::from_data(self.actions, device),
+            action_mask: Tensor::from_data(self.action_mask, device),
+            card_rows: Tensor::from_data(self.card_rows, device),
+            action_rows: Tensor::from_data(self.action_rows, device),
         }
     }
 }
@@ -496,7 +535,7 @@ impl NeuralPlayer {
     /// The logits of `view`'s legal actions and the value of the position
     /// for the decider.
     pub fn evaluate(&mut self, view: &PlayerView) -> (Vec<f32>, f32) {
-        self.judge.judge(&encode(view))
+        self.judge.judge(&decision(view), view.shared())
     }
 }
 

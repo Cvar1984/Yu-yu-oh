@@ -47,6 +47,7 @@ text_version = "modern"   # owner wants both "modern" and "original_2002" suppor
 cards = "data/cards.json"
 banlist = "data/banlist.json"
 tokens = "data/tokens.json"  # Tokens cards create (Scapegoat's Sheep Token)
+call_of_the_haunted_leaves_with_monster = true  # owner 2026-12-26: destroyed however its monster leaves the field; false = the card's text, only when that monster is destroyed
 
 [win]
 deck_out_loses = true     # owner: yes

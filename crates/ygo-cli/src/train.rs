@@ -643,6 +643,7 @@ pub fn run(
             all.len(),
             &|i| selfplay::samples(all[i], &shared, opts.hard_targets),
             picks.as_ref(),
+            &shared,
             &opts.train,
             &mut |e| {
                 let picks = match e.pick_loss.is_nan() {

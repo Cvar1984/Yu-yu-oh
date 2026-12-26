@@ -96,7 +96,11 @@ Batch 1:
   since 2026-12-25 (`docs/web-and-card-audit.md`).
 - Chain Destruction sends the cards from the hand and Deck to the
   Graveyard without a "destroyed" event.
-- Call of the Haunted remembers its monster in its counter; it destroys
+- Call of the Haunted remembers its monster in its counter, until that
+  monster enters the field again (`CardInstance.revived_by`). By house rule
+  (owner, 2026-12-26, `call_of_the_haunted_leaves_with_monster`) it is
+  destroyed however the monster leaves the field, not only when it is
+  destroyed. It destroys
   the monster when it is sent from the field to the Graveyard (not when
   banished or returned).
 

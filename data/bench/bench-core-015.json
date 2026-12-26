@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-015",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 21417692,
+      "name": "Dark Elf",
+      "count": 2
+    },
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 1
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 2
+    },
+    {
+      "id": 7019529,
+      "name": "Insect Soldiers of the Sky",
+      "count": 3
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 2
+    },
+    {
+      "id": 5901497,
+      "name": "Queen's Double",
+      "count": 3
+    },
+    {
+      "id": 70781052,
+      "name": "Summoned Skull",
+      "count": 3
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 1
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 72892473,
+      "name": "Card Destruction",
+      "count": 1
+    },
+    {
+      "id": 53129443,
+      "name": "Dark Hole",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 1
+    },
+    {
+      "id": 19613556,
+      "name": "Heavy Storm",
+      "count": 2
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 18161786,
+      "name": "Mystic Plasma Zone",
+      "count": 3
+    },
+    {
+      "id": 55144522,
+      "name": "Pot of Greed",
+      "count": 1
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 9786492,
+      "name": "White Dragon Ritual",
+      "count": 3
+    },
+    {
+      "id": 44095762,
+      "name": "Mirror Force",
+      "count": 1
+    },
+    {
+      "id": 77622396,
+      "name": "Reverse Trap",
+      "count": 3
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 3
+    }
+  ],
+  "extra": []
+}

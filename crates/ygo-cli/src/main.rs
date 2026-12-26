@@ -10,6 +10,10 @@ use ygo_data::{Bundle, Collection, DataError, Deck, check_deck};
 use ygo_deckbuilder::build::Settings;
 use ygo_deckbuilder::picks::pool::Pool;
 
+/// A third of a search game went to the system's allocator.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[derive(Parser)]
 #[command(
     name = "ygo",
@@ -210,7 +214,8 @@ enum Command {
     },
     /// Write legal decks for training: random decks from the whole pool
     /// under the ban list, or with `--from` mutants of the given decks
-    /// (each `--swaps` Main Deck cards changed), taken in turn.
+    /// (each `--swaps` Main Deck cards changed), taken in turn, or with
+    /// `--core` decks the --network one fills around random cards.
     GenDecks {
         /// Directory for the decks, `<name>-<n>.json`.
         #[arg(long)]
@@ -223,6 +228,10 @@ enum Command {
         /// Main Deck cards each mutant changes.
         #[arg(long, default_value_t = 10)]
         swaps: usize,
+        /// Start each deck from this many random cards, every copy the ban
+        /// list allows, and let the --network one pick the rest.
+        #[arg(long, conflicts_with_all = ["from", "size", "extra"])]
+        core: Option<usize>,
         /// Main Deck size of a random deck.
         #[arg(long, default_value_t = 40)]
         size: usize,
@@ -595,6 +604,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             count,
             from,
             swaps,
+            core,
             size,
             extra,
             name,
@@ -602,6 +612,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
         } => {
             use rand_chacha::ChaCha8Rng;
             use rand_core::SeedableRng;
+            use ygo_deckbuilder::picks::build::build_around;
             use ygo_deckbuilder::slots::{mutate, random_deck};
             let parents = from
                 .iter()
@@ -614,13 +625,28 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             };
             std::fs::create_dir_all(&out)?;
             let mut rng = ChaCha8Rng::seed_from_u64(seed);
+            let mut picker = match core {
+                Some(_) => {
+                    let net = ygo_ai::neural::Net::load(&cli.network, &ygo_ai::neural::cpu())?;
+                    let shared = bots::Bots::new(&bundle).shared.clone();
+                    let pool = ygo_deckbuilder::picks::pool::Pool::new(&bundle, shared, None);
+                    Some((ygo_ai::neural::Judge::from(&net), pool))
+                }
+                None => None,
+            };
             for i in 0..count {
                 let label = format!("{}-{i:03}", stem(i));
                 // A draw can fail the deck check; the next one from the same
                 // generator is tried, so the run stays seeded.
-                let deck = (0..100).find_map(|_| match parents.get(i % parents.len().max(1)) {
-                    Some(p) => mutate(p, label.clone(), &bundle, None, swaps, &mut rng),
-                    None => random_deck(label.clone(), &bundle, size, extra, &mut rng),
+                let deck = (0..100).find_map(|_| {
+                    if let (Some(core), Some((judge, pool))) = (core, &mut picker) {
+                        let main = build_around(judge, pool, core, &mut rng).ok()?;
+                        return Some(pool.deck(&label, Some("enemy"), &main));
+                    }
+                    match parents.get(i % parents.len().max(1)) {
+                        Some(p) => mutate(p, label.clone(), &bundle, None, swaps, &mut rng),
+                        None => random_deck(label.clone(), &bundle, size, extra, &mut rng),
+                    }
                 });
                 let deck = deck.ok_or_else(|| format!("{label}: no legal deck in 100 draws"))?;
                 let path = out.join(format!("{label}.json"));

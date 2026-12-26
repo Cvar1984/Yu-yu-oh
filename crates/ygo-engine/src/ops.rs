@@ -593,6 +593,7 @@ impl Game {
         inst.position_changed_this_turn = false;
         inst.attacks_this_turn = 0;
         inst.counter = 0;
+        inst.revived_by = None;
         inst.declared = None;
         self.emit(Event::SpecialSummoned {
             player,
@@ -779,7 +780,11 @@ impl Game {
                 .chain(state.field_zone);
             for card in cards {
                 let inst = &self.instances[card.index()];
-                if !inst.position.is_face_up() || self.is_absorbed(card) {
+                let hooks = self.shared.hooks[inst.card.0 as usize];
+                if hooks & crate::pool::HOOK_NEGATE == 0
+                    || !inst.position.is_face_up()
+                    || self.is_absorbed(card)
+                {
                     continue;
                 }
                 let Some(script) = self.shared.script(inst.card) else {
@@ -1251,6 +1256,9 @@ impl Game {
     /// LP a player pays to play a card from the hand right now.
     pub fn hand_play_toll(&self) -> u32 {
         let mut toll = 0;
+        if self.hooks & crate::pool::HOOK_TOLL == 0 {
+            return toll;
+        }
         self.for_each_face_up_script(|_, script| {
             if script.has(Tag::HandPlayToll) {
                 toll += 500;
@@ -1551,6 +1559,13 @@ impl Game {
 
     pub fn set_counter(&mut self, card: InstanceId, value: u8) {
         self.instances[card.index()].counter = value;
+    }
+
+    /// Ties `monster` to the `card` that Special Summoned it; the card
+    /// remembers it in its counter.
+    pub fn tie_to(&mut self, monster: InstanceId, card: InstanceId) {
+        self.instances[monster.index()].revived_by = Some(card);
+        self.instances[card.index()].counter = monster.0.wrapping_add(1);
     }
 
     /// Places a card from anywhere on top of its owner's Deck.
@@ -2079,6 +2094,7 @@ impl Game {
                         inst.attacks_this_turn = 0;
                         inst.position_changed_this_turn = false;
                         inst.counter = 0;
+                        inst.revived_by = None;
                         inst.declared = None;
                         self.emit(Event::ReturnedToField { card });
                     }
@@ -2134,6 +2150,7 @@ impl Game {
         inst.turn_entered_field = Some(turn);
         inst.attacks_this_turn = 0;
         inst.counter = 0;
+        inst.revived_by = None;
         inst.declared = None;
         self.emit(Event::SpecialSummoned {
             player,

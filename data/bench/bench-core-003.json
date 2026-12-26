@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-003",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 1
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 3
+    },
+    {
+      "id": 21015833,
+      "name": "Hayabusa Knight",
+      "count": 1
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 2
+    },
+    {
+      "id": 67284908,
+      "name": "Labyrinth Wall",
+      "count": 3
+    },
+    {
+      "id": 93553943,
+      "name": "Man Eater",
+      "count": 3
+    },
+    {
+      "id": 83011277,
+      "name": "Mystic Tomato",
+      "count": 1
+    },
+    {
+      "id": 70781052,
+      "name": "Summoned Skull",
+      "count": 1
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 79323590,
+      "name": "Chain Energy",
+      "count": 3
+    },
+    {
+      "id": 4031928,
+      "name": "Change of Heart",
+      "count": 1
+    },
+    {
+      "id": 53129443,
+      "name": "Dark Hole",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 2
+    },
+    {
+      "id": 19613556,
+      "name": "Heavy Storm",
+      "count": 1
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 5318639,
+      "name": "Mystical Space Typhoon",
+      "count": 1
+    },
+    {
+      "id": 50152549,
+      "name": "Paralyzing Potion",
+      "count": 3
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 97077563,
+      "name": "Call of the Haunted",
+      "count": 1
+    },
+    {
+      "id": 3027001,
+      "name": "Fake Trap",
+      "count": 3
+    },
+    {
+      "id": 58621589,
+      "name": "Shadow of Eyes",
+      "count": 3
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 2
+    }
+  ],
+  "extra": []
+}
