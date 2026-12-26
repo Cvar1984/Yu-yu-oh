@@ -14,7 +14,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::thread::Scope;
 
-use burn::optim::{AdamConfig, GradientsParams};
+use burn::optim::{AdamConfig, GradientsAccumulator, GradientsParams};
 use burn::prelude::*;
 use burn::tensor::activation::log_softmax;
 use rand_chacha::ChaCha8Rng;
@@ -86,7 +86,9 @@ pub struct Options {
     pub seed: u64,
     /// Where the network trains and is evaluated (`ygo_ai::neural::device`);
     /// it comes back on the device it was on.
-    pub device: Device,
+    /// With more than one device each batch is shared out among them, which
+    /// changes the speed and not what is learned; all else runs on the first.
+    pub devices: Vec<Device>,
 }
 
 impl Default for Options {
@@ -99,7 +101,7 @@ impl Default for Options {
             pool: 2048,
             pick_batch: 16,
             seed: 1,
-            device: ygo_ai::neural::cpu(),
+            devices: vec![ygo_ai::neural::cpu()],
         }
     }
 }
@@ -163,10 +165,9 @@ fn ahead<'s, T: 's, R: Send + 's>(
     results.map(|r| r.recv().expect("no worker panicked"))
 }
 
-/// A batch in main memory, ready for the network.
+/// A batch, or one device's part of it, in main memory, ready for the
+/// network.
 struct Batch {
-    /// Of deck picks (`Picks`), not of games.
-    picks: bool,
     size: usize,
     x: Padded,
     policy: TensorData,
@@ -174,7 +175,7 @@ struct Batch {
 }
 
 impl Batch {
-    fn new(samples: &[Sample], picks: bool, shared: &Shared) -> Self {
+    fn new(samples: &[Sample], shared: &Shared) -> Self {
         let full: Vec<Encoded> = samples.iter().map(|s| s.decision.full(shared)).collect();
         let x = Padded::new(&full);
         let (size, width) = (samples.len(), x.actions());
@@ -184,7 +185,6 @@ impl Batch {
         }
         let value: Vec<f32> = samples.iter().map(|s| s.value).collect();
         Self {
-            picks,
             size,
             x,
             policy: TensorData::new(policy, vec![size, width]),
@@ -232,7 +232,7 @@ fn evaluate(
     let (mut agree, mut error) = (0usize, 0.0f32);
     std::thread::scope(|scope| {
         let batches = ahead(scope, samples.chunks(batch), |chunk| {
-            (chunk, Batch::new(chunk, false, shared))
+            (chunk, Batch::new(chunk, shared))
         });
         for (chunk, b) in batches {
             let (logits, values) = net.forward(&b.x.on(device));
@@ -279,7 +279,7 @@ pub fn train(
 /// and on the `picks` of scored decks, in batches of their own. Only games
 /// are held out. `shared` is the card pool of them all.
 /// The policy loss is the cross-entropy against each sample's target.
-/// The training runs on `opts.device`; the network returned is back on
+/// The training runs on `opts.devices`; the network returned is back on
 /// the device `net` was on, ready to play or save.
 pub fn train_on(
     mut net: Net,
@@ -295,8 +295,8 @@ pub fn train_on(
         .into_iter()
         .next()
         .unwrap_or_else(ygo_ai::neural::cpu);
-    let plain = opts.device.clone();
-    let device = plain.clone().autodiff();
+    let plain = opts.devices[0].clone();
+    let devices: Vec<Device> = opts.devices.iter().map(|d| d.clone().autodiff()).collect();
     net = net.to_device(&plain);
     let mut held_out = Vec::new();
     let mut training = Vec::new();
@@ -319,7 +319,7 @@ pub fn train_on(
         held_out: held_out.len(),
         seconds: 0.0,
     });
-    let mut trained = net.fork(&device).train();
+    let mut trained = net.fork(&devices[0]).train();
     let mut optimizer = AdamConfig::new().init();
     let mut rng = ChaCha8Rng::seed_from_u64(opts.seed);
     for epoch in 1..=opts.epochs {
@@ -333,8 +333,9 @@ pub fn train_on(
         let mut rng = ChaCha8Rng::seed_from_u64(rng.next_u64());
         let order: Vec<(usize, u64)> = order.into_iter().map(|i| (i, rng.next_u64())).collect();
         let mut seen = 0usize;
-        // Summed loss and batches, of the games and of the picks.
-        let mut losses = [(0.0f32, 0usize); 2];
+        // Summed loss, and batches, of the games and of the picks.
+        let mut losses = [0.0f32; 2];
+        let mut batches_of = [0usize; 2];
         std::thread::scope(|scope| -> Result<(), RecordError> {
             let mut samples = ahead(scope, order.into_iter(), |(i, seed)| {
                 match (training.get(i), picks) {
@@ -384,7 +385,9 @@ pub fn train_on(
             });
             let batches = ahead(scope, mixed, |next: Result<_, RecordError>| {
                 next.map(|(picks, samples): (bool, Vec<Sample>)| {
-                    Batch::new(&samples, picks, shared)
+                    let share = samples.len().div_ceil(opts.devices.len());
+                    let parts = samples.chunks(share).map(|part| Batch::new(part, shared));
+                    (picks, samples.len(), parts.collect::<Vec<_>>())
                 })
             });
             // Losses still on the device: reading one waits for the device,
@@ -392,29 +395,43 @@ pub fn train_on(
             let mut unread: Vec<(usize, Tensor<1>)> = Vec::new();
             let mut read = |unread: &mut Vec<(usize, Tensor<1>)>| {
                 for (kind, loss) in unread.drain(..) {
-                    losses[kind].0 += loss.into_scalar::<f32>();
-                    losses[kind].1 += 1;
+                    losses[kind] += loss.into_scalar::<f32>();
                 }
             };
             for batch in batches {
-                let batch = batch?;
-                seen += batch.size;
-                let target = Tensor::<2>::from_data(batch.policy, &device);
-                let value = Tensor::<1>::from_data(batch.value, &device);
-                let (logits, v) = trained.forward(&batch.x.on(&device));
-                let cross_entropy = -(log_softmax(logits, 1) * target).sum_dim(1).mean();
-                let loss = cross_entropy + (v - value).powf_scalar(2.0).mean();
-                unread.push((usize::from(batch.picks), loss.clone().inner()));
-                let grads = GradientsParams::from_grads(loss.backward(), &trained);
-                trained = optimizer.step(opts.learning_rate, trained.clone(), grads);
-                if unread.len() == 8 {
+                let (picks, size, parts) = batch?;
+                seen += size;
+                batches_of[usize::from(picks)] += 1;
+                // Every device gets its work before any answer is awaited.
+                let mut grads = Vec::new();
+                for (part, device) in parts.into_iter().zip(&devices) {
+                    let net = match grads.is_empty() {
+                        true => trained.clone(),
+                        false => trained.clone().fork(device),
+                    };
+                    let target = Tensor::<2>::from_data(part.policy, device);
+                    let value = Tensor::<1>::from_data(part.value, device);
+                    let (logits, v) = net.forward(&part.x.on(device));
+                    let cross_entropy = -(log_softmax(logits, 1) * target).sum_dim(1).mean();
+                    let loss = cross_entropy + (v - value).powf_scalar(2.0).mean();
+                    // Its share of the whole batch's mean.
+                    let loss = loss * (part.size as f32 / size as f32);
+                    unread.push((usize::from(picks), loss.clone().inner()));
+                    grads.push(GradientsParams::from_grads(loss.backward(), &net));
+                }
+                let mut sum = GradientsAccumulator::new();
+                for g in grads {
+                    sum.accumulate(&trained, g.to_device(&plain, &trained));
+                }
+                trained = optimizer.step(opts.learning_rate, trained.clone(), sum.grads());
+                if unread.len() >= 8 {
                     read(&mut unread);
                 }
             }
             read(&mut unread);
             Ok(())
         })?;
-        let [loss, pick_loss] = losses.map(|(sum, n)| sum / n as f32);
+        let [loss, pick_loss] = [0, 1].map(|kind| losses[kind] / batches_of[kind] as f32);
         let playing = trained.valid().to_device(&plain);
         let (agreement, value_error) = evaluate(&playing, &held_out, shared, opts.batch, &plain);
         report(&Epoch {

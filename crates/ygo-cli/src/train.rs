@@ -575,7 +575,7 @@ pub fn run(
     save(&net, &best_path)?;
     save(&player, &player_path)?;
     let mut player = Judge::from(&player);
-    println!("training on {:?}", opts.train.device);
+    println!("training on {:?}", opts.train.devices);
     let before = match resume {
         true => gens.last().map_or(0, |g| g.0),
         false => 0,

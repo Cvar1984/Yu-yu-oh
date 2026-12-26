@@ -143,7 +143,7 @@ fn small_run<'a>(decks: &'a [Deck], out: &'a Path, device: Device) -> TrainOptio
             holdout: 0,
             pool: 32,
             pick_batch: 4,
-            device,
+            devices: vec![device],
             ..Default::default()
         },
         seed: 1,
