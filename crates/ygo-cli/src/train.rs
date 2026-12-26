@@ -564,14 +564,20 @@ pub fn run(
     let best_path: PathBuf = opts.out.join("best.bpk");
     let player_path: PathBuf = opts.out.join("player.bpk");
     let mut net = net;
-    let mut latest = net.clone();
+    // With --keep-training a resumed run goes on from its latest candidate,
+    // adopted or not.
+    let gens = numbered(opts.out, "gen-", ".bpk");
+    let mut latest = match gens.last() {
+        Some((_, path)) if resume && opts.keep_training => Net::load(path, &ygo_ai::neural::cpu())?,
+        _ => net.clone(),
+    };
     let mut failed = 0;
     save(&net, &best_path)?;
     save(&player, &player_path)?;
     let mut player = Judge::from(&player);
     println!("training on {:?}", opts.train.device);
     let before = match resume {
-        true => numbered(opts.out, "gen-", ".bpk").last().map_or(0, |g| g.0),
+        true => gens.last().map_or(0, |g| g.0),
         false => 0,
     };
     let mut workshop = opts.building.as_ref().map(|b| Workshop {

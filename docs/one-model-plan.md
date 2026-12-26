@@ -15,7 +15,7 @@ limit; a collection file is an option (`--collection`), not the default.
 | 2. Today's network takes the new inputs at weight zero, then trains | done |
 | 3. Deck building as decisions of the same network: one card at a time from every card, within the ban list, with a forecast of how the deck will do | done |
 | 4. Both trained together, some games on fixed decks | done: 59 rounds on Kaggle (below) |
-| 5. Gate: its deck beats `save_a_tuned_40` on fresh games, and it plays at least as well as `data/networks/best.bpk` | passed on the older rules; not under the merged ones (last section) |
+| 5. Gate: its deck beats `save_a_tuned_40` on fresh games, and it plays at least as well as `data/networks/best.bpk` | playing passed under the merged rules, 2026-12-26 (last section); `save_a_tuned_40` is gone, its deck beats the earlier picker's |
 
 ## Step 1: inputs from the card text (2026-12-24)
 
@@ -323,3 +323,48 @@ earlier picker is `checkpoints/builder-1.bpk` (git-ignored).
 Next, for one network: the games teach `best.bpk`'s moves but their results
 as the value, which may be what hurts the search (not tested); teach its own
 value too, and gate playing on more games.
+
+### Teaching the value too (2026-12-26)
+
+`play_alone` now also gives the best player's own value of each position as
+the value target, and `--resume --keep-training` goes on from the latest
+round. Kaggle T4, 176 rounds in 11.3 hours, from `builder.bpk` with
+`best.bpk` as the teacher: `--keep-playing --keep-training --build 10 --games
+2400 --buffer 1 --epochs 1 --learning-rate 1e-4 --gate-games 8000`. Round 172
+is its best network (`checkpoints/kaggle-3`, git-ignored). Every gate played
+48.7% to 51.3% (±1.1); held-out agreement with the teacher rose from 96.5% to
+99.7%.
+
+Playing, `tools/ship_check.py`, seed 83000000: as strong as `best.bpk`, so it
+**fails** the rule, which asks for clearly better.
+
+| Test | Result |
+| --- | --- |
+| Alone, overall (12,000 games) | 50.26% ±0.89 |
+| Alone, slot 3 mirror (4,000) | 51.18% ±1.55 |
+| Alone, Exodia mirror (4,000) | 49.62% ±1.55 |
+| With search against `search.bpk`, both mirrors (400) | 32.25% ±4.58 |
+| `best.bpk` itself, the same test (400) | 31.8% |
+| With search against `best.bpk`, both mirrors (400) | 50.5% |
+
+So with search it is what its teacher is. The run before scored 40.75% ±4.82
+in that test, learning the results as the value: that did not hurt the search.
+
+Picking, the best of 16 decks by each network (`--seed 931000 --games 50`),
+`best.bpk` playing 4,000 new games (seed 95000000), the same eight opponents:
+
+| Deck | Score |
+| --- | --- |
+| picked by this network | 88.2% ±1.0 |
+| picked by `builder.bpk` | 84.2% ±1.1 |
+| the run's `deck-1.json` | 88.4% ±1.0 |
+| the run's `deck-8.json` | 89.0% ±1.0 |
+| `owner_network_40` | 87.2% ±1.0 |
+
+One network now does the work of `best.bpk` and `builder.bpk`, and replaced
+both files (owner, 2026-12-26, an exception to the shipping rule: it is as
+strong alone, not stronger). A copy cannot
+beat its teacher, so the next session (started 2026-12-26, from this network)
+learns from its own search games against `search.bpk`: `--keep-training
+--build 10 --games 400 --iterations 400 --buffer 4 --epochs 1 --gate-games 400
+--gate-iterations 100`.
