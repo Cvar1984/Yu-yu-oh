@@ -29,11 +29,13 @@
 //! `tests/encode.rs` pins the pool's order. A network without a card table
 //! ignores the rows.
 
+use std::sync::Arc;
+
 use ygo_data::{CardId, CardKind, HandLimitCheck};
 use ygo_engine::{
-    Action, BattleStep, CardStats, DecisionKind, EffectKind, InstanceId, Lingering, LingeringKind,
-    Observation, Phase, Place, PlayerView, Position, Shared, SpellTrapType, Tag, VisibleCard,
-    WindowKind,
+    Action, BattleStep, CardStats, ChainView, DecisionKind, EffectKind, InstanceId, Lingering,
+    LingeringKind, Observation, Phase, Place, PlayerView, Position, Shared, SpellTrapType, Tag,
+    VisibleCard, WindowKind,
 };
 
 use crate::meaning::{self, MEANING_F};
@@ -96,6 +98,12 @@ const NAMED_F: usize = 4 + 3;
 /// (`Net::from_bytes`).
 pub const TEXT_F: usize = MEANING_F + NAMED_F;
 
+/// Within a card vector: its current ATK, then DEF.
+const NOW: usize = 2 + 6 + 7 + 3;
+
+/// Within a card vector: its current Type.
+const RACE: usize = NOW + 2 + ATTRIBUTES.len() + 1;
+
 /// Within a card vector: where the `TEXT_F` numbers start.
 pub const TEXT_START: usize = CARD_F - PLACE_F - TEXT_F;
 
@@ -143,14 +151,17 @@ pub const GLOBAL_F: usize = 2 // Life Points
 pub(crate) const ACTION_CARDS: usize = 3;
 pub(crate) const LINGER_CARDS: usize = 2;
 
-/// Numbers per legal action.
-pub const ACTION_F: usize = 14 // kind
+/// What an action vector starts with, before its cards.
+pub const ACTION_HEAD: usize = 14 // kind
     + 1 // face-down
     + 5 // position
     + 1 // effect number
     + OPTION_SLOTS
-    + 4 // targets, costs, tributes, a direct attack
-    + ACTION_CARDS * CARD_F; // the card, its targets (mean), its costs or tributes (mean)
+    + 4; // targets, costs, tributes, a direct attack
+
+/// Numbers per legal action: the head, then the card, its targets (mean)
+/// and its costs or tributes (mean).
+pub const ACTION_F: usize = ACTION_HEAD + ACTION_CARDS * CARD_F;
 
 /// Rows of a network's card table: row 0 is "unknown or none", card rows
 /// follow (index in the pool plus 1); the rest stay unused.
@@ -159,12 +170,14 @@ pub const CARD_ROWS: usize = 1024;
 /// Card rows per action: its card, its first target, its first cost.
 pub const ACTION_ROWS: usize = 3;
 
-/// Numbers per lingering effect.
-pub const LINGER_F: usize = LINGER_SLOTS
+/// What a lingering-effect vector starts with, before its cards.
+pub const LINGER_HEAD: usize = LINGER_SLOTS
     + 3 // the player it names: the viewer, the opponent, none
     + 2 // ATK and DEF change
-    + 2 // turns left, a count (a zone, Standby Phases)
-    + LINGER_CARDS * CARD_F; // its source, the card it names
+    + 2; // turns left, a count (a zone, Standby Phases)
+
+/// Numbers per lingering effect: the head, its source, the card it names.
+pub const LINGER_F: usize = LINGER_HEAD + LINGER_CARDS * CARD_F;
 
 /// One decision as numbers. `cards` holds `cards.len() / CARD_F` card
 /// vectors; `actions` one vector per legal action, in `view.actions()`
@@ -195,58 +208,232 @@ impl Encoded {
     }
 }
 
-/// Encodes the decision `view` is about.
+/// Everything a card vector says, in short. Two cards with the same key
+/// have the same vector, so what a network makes of a card can be kept by
+/// its key (`Judge`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CardKey {
+    /// The card row, 0 for a card that cannot be seen.
+    pub row: u32,
+    /// Its current ATK and DEF.
+    now: (i32, i32),
+    /// The slot of its current Type, `NO_RACE` for none.
+    race: u8,
+    place: u8,
+    side: u8,
+    position: u8,
+}
+
+const NO_RACE: u8 = u8::MAX;
+const IN_DECK: u8 = 9;
+
+impl CardKey {
+    /// Whether it lies in the viewer's own Deck.
+    pub fn in_deck(self) -> bool {
+        self.place == IN_DECK
+    }
+
+    /// The key as one number.
+    pub fn packed(self) -> u128 {
+        [
+            u32::from_le_bytes([self.race, self.place, self.side, self.position]),
+            self.now.0 as u32,
+            self.now.1 as u32,
+            self.row,
+        ]
+        .iter()
+        .fold(0, |all, &x| all << 32 | u128::from(x))
+    }
+
+    /// Writes the card vector over `out`, `CARD_F` numbers.
+    pub fn write(self, facts: &Facts, out: &mut [f32]) {
+        out.copy_from_slice(&facts.vectors[self.row as usize * CARD_F..][..CARD_F]);
+        if self.row > 0 {
+            out[NOW] = self.now.0 as f32 / 5000.0;
+            out[NOW + 1] = self.now.1 as f32 / 5000.0;
+        }
+        if self.race != NO_RACE {
+            out[RACE + usize::from(self.race)] = 1.0;
+        }
+        let place = &mut out[CARD_F - PLACE_F..];
+        place[usize::from(self.place)] = 1.0;
+        if self.side > 0 {
+            place[9 + usize::from(self.side)] = 1.0;
+        }
+        place[12 + usize::from(self.position)] = 1.0;
+    }
+}
+
+/// What never changes about each card of a pool.
+pub struct Facts {
+    /// Per card row, its vector without what a `CardKey` tells.
+    vectors: Vec<f32>,
+    /// Per card row, its printed ATK and DEF and the slot of its Type.
+    printed: Vec<((i32, i32), u8)>,
+}
+
+impl Facts {
+    /// The facts of the cards of `shared`, worked out the first time.
+    pub fn of(shared: &Shared) -> &Facts {
+        let notes = shared.notes.get_or_init(|| Arc::new(Facts::new(shared)));
+        notes.downcast_ref().expect("only the encoder takes notes")
+    }
+
+    fn new(shared: &Shared) -> Self {
+        assert!(shared.pool.len() < CARD_ROWS, "the card table is too small");
+        // Row 0: a card that cannot be seen.
+        let mut vectors = vec![0.0; CARD_F];
+        vectors[1] = 1.0;
+        let mut printed = vec![((0, 0), NO_RACE)];
+        let enc = CardEncoder { shared };
+        for s in shared.pool.iter() {
+            enc.unchanging(s, &mut vectors);
+            let race = if s.is_monster() {
+                race_slot(&s.race)
+            } else {
+                NO_RACE
+            };
+            printed.push(((s.atk, s.def), race));
+        }
+        Self { vectors, printed }
+    }
+}
+
+fn race_slot(name: &str) -> u8 {
+    let known = RACES.iter().position(|r| *r == name);
+    known.unwrap_or(RACES.len()) as u8
+}
+
+/// One decision in short: its cards by key instead of by vector.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Decision {
+    pub cards: Vec<CardKey>,
+    pub globals: Vec<f32>,
+    /// Per lingering effect: its head, its source and the card it names.
+    pub lingering: Vec<([f32; LINGER_HEAD], [Option<CardKey>; LINGER_CARDS])>,
+    /// `ACTION_HEAD` numbers per action.
+    pub heads: Vec<f32>,
+    /// The cards the actions name, one action after another.
+    pub named: Vec<CardKey>,
+    /// Per action, where in `named` its card, its targets and its costs
+    /// end; each starts where the one before it ends.
+    pub ends: Vec<[u32; ACTION_CARDS]>,
+    pub action_rows: Vec<u32>,
+}
+
+impl Decision {
+    pub fn action_count(&self) -> usize {
+        self.ends.len()
+    }
+
+    /// Per action, its card, its targets and its costs.
+    pub fn action_cards(&self) -> impl Iterator<Item = [&[CardKey]; ACTION_CARDS]> {
+        let mut start = 0;
+        self.ends.iter().map(move |ends| {
+            ends.map(|end| {
+                let cards = &self.named[start..end as usize];
+                start = end as usize;
+                cards
+            })
+        })
+    }
+
+    /// The decision as the numbers a network trains on.
+    pub fn full(&self, shared: &Shared) -> Encoded {
+        let facts = Facts::of(shared);
+        let mut cards = vec![0.0; self.cards.len() * CARD_F];
+        for (out, key) in cards
+            .as_chunks_mut::<CARD_F>()
+            .0
+            .iter_mut()
+            .zip(&self.cards)
+        {
+            key.write(facts, out);
+        }
+        let mut one = [0.0; CARD_F];
+        let mut actions = vec![0.0; self.action_count() * ACTION_F];
+        let rows = actions.as_chunks_mut::<ACTION_F>().0.iter_mut();
+        let heads = self.heads.as_chunks::<ACTION_HEAD>().0;
+        for ((out, head), cards) in rows.zip(heads).zip(self.action_cards()) {
+            let (first, means) = out.split_at_mut(ACTION_HEAD);
+            first.copy_from_slice(head);
+            for (mean, keys) in means.as_chunks_mut::<CARD_F>().0.iter_mut().zip(cards) {
+                for key in keys {
+                    key.write(facts, &mut one);
+                    mean.iter_mut().zip(&one).for_each(|(m, x)| *m += x);
+                }
+                if keys.len() > 1 {
+                    mean.iter_mut().for_each(|m| *m /= keys.len() as f32);
+                }
+            }
+        }
+        let mut lingering = vec![0.0; self.lingering.len() * LINGER_F];
+        let rows = lingering.as_chunks_mut::<LINGER_F>().0.iter_mut();
+        for (out, (head, cards)) in rows.zip(&self.lingering) {
+            let (first, rest) = out.split_at_mut(LINGER_HEAD);
+            first.copy_from_slice(head);
+            for (out, key) in rest.as_chunks_mut::<CARD_F>().0.iter_mut().zip(cards) {
+                if let Some(key) = key {
+                    key.write(facts, out);
+                }
+            }
+        }
+        Encoded {
+            card_rows: self.cards.iter().map(|c| c.row).collect(),
+            cards,
+            globals: self.globals.clone(),
+            actions,
+            lingering,
+            action_rows: self.action_rows.clone(),
+        }
+    }
+}
+
+/// Encodes the decision `view` is about, as the numbers a network trains on.
 pub fn encode(view: &PlayerView) -> Encoded {
+    decision(view).full(view.shared())
+}
+
+/// The decision `view` is about, in short.
+pub fn decision(view: &PlayerView) -> Decision {
+    let cards = CardEncoder {
+        shared: view.shared(),
+    };
     let enc = Encoder {
         obs: view.observation(),
-        cards: CardEncoder {
-            shared: view.shared(),
-        },
+        facts: Facts::of(cards.shared),
+        cards,
     };
-    let mut cards = Vec::new();
-    enc.all_cards(&mut cards);
-    let mut card_rows = Vec::with_capacity(cards.len() / CARD_F + 40);
-    enc.all_rows(&mut card_rows);
-    for id in view.own_deck() {
-        card_rows.push(enc.cards.row(id));
-        let start = cards.len();
-        enc.known(
-            id,
+    let mut keys = Vec::with_capacity(96);
+    enc.all_cards(&mut keys);
+    keys.extend(view.own_deck().into_iter().map(|card| {
+        enc.key(
+            u32::from(card.0) + 1,
             None,
             None,
             At::Deck,
             Some(true),
             Position::FaceDown,
-            &mut cards,
-        );
-        debug_assert_eq!(cards.len() - start, CARD_F);
-    }
+        )
+    }));
     let mut globals = Vec::with_capacity(GLOBAL_F);
     enc.globals(&mut globals);
     debug_assert_eq!(globals.len(), GLOBAL_F);
-    let mut actions = Vec::with_capacity(view.actions().len() * ACTION_F);
-    let mut action_rows = Vec::with_capacity(view.actions().len() * ACTION_ROWS);
-    for a in view.actions() {
-        let start = actions.len();
-        enc.action(a, &mut actions, &mut action_rows);
-        debug_assert_eq!(actions.len() - start, ACTION_F, "{a:?}");
-    }
-    let lingering_effects = &view.observation().lingering;
-    let mut lingering = Vec::with_capacity(lingering_effects.len() * LINGER_F);
-    for l in lingering_effects {
-        let start = lingering.len();
-        enc.lingering(l, &mut lingering);
-        debug_assert_eq!(lingering.len() - start, LINGER_F, "{l:?}");
-    }
-    debug_assert_eq!(card_rows.len() * CARD_F, cards.len());
-    Encoded {
-        cards,
+    let n = view.actions().len();
+    let mut d = Decision {
+        cards: keys,
         globals,
-        actions,
-        lingering,
-        card_rows,
-        action_rows,
+        lingering: enc.obs.lingering.iter().map(|l| enc.lingering(l)).collect(),
+        heads: Vec::with_capacity(n * ACTION_HEAD),
+        named: Vec::with_capacity(2 * n),
+        ends: Vec::with_capacity(n),
+        action_rows: Vec::with_capacity(n * ACTION_ROWS),
+    };
+    for a in view.actions() {
+        enc.action(a, &mut d);
+        debug_assert_eq!(d.heads.len(), d.ends.len() * ACTION_HEAD, "{a:?}");
     }
+    d
 }
 
 /// Encodes a pick for a deck being built (`ygo-deckbuilder`): `picked` are
@@ -256,52 +443,50 @@ pub fn encode(view: &PlayerView) -> Encoded {
 /// happens in one. The game vector holds how many cards are picked and the
 /// house rules; an action the copies already picked, which also tells
 /// apart cards that look the same (the limbs of Exodia).
-pub fn encode_pick(shared: &Shared, picked: &[CardId], options: &[CardId]) -> Encoded {
+pub fn encode_pick(shared: &Shared, picked: &[CardId], options: &[CardId]) -> Decision {
     let enc = CardEncoder { shared };
-    let vector = |card: CardId, out: &mut Vec<f32>| {
-        enc.known(
-            card,
-            None,
-            None,
-            At::Deck,
-            Some(true),
-            Position::FaceDown,
-            out,
-        );
+    let facts = Facts::of(shared);
+    let key = |&card: &CardId| {
+        let row = enc.row(card);
+        let (now, race) = facts.printed[row as usize];
+        CardKey {
+            row,
+            now,
+            race,
+            place: IN_DECK,
+            side: 1,
+            position: 3,
+        }
     };
-    let card_rows = picked.iter().map(|&c| enc.row(c)).collect();
-    // An option is the action's card; it has no target and no cost.
-    let action_rows = options.iter().flat_map(|&c| [enc.row(c), 0, 0]).collect();
-    let mut cards = Vec::with_capacity(picked.len() * CARD_F);
-    for &card in picked {
-        vector(card, &mut cards);
-    }
     let mut globals = vec![0.0; GLOBAL_F - RULES_F];
     globals[OWN_DECK_COUNT] = picked.len() as f32 / 40.0;
     enc.rules(&mut globals);
     debug_assert_eq!(globals.len(), GLOBAL_F);
-    let mut actions = Vec::with_capacity(options.len() * ACTION_F);
-    for &card in options {
-        let start = actions.len();
-        actions.resize(start + TARGET_COUNT, 0.0);
-        let copies = picked.iter().filter(|&&c| c == card).count();
-        actions.push(copies as f32 / 5.0);
-        actions.resize(start + ACTION_F - ACTION_CARDS * CARD_F, 0.0);
-        vector(card, &mut actions);
-        actions.resize(start + ACTION_F, 0.0);
+    let mut heads = vec![0.0; options.len() * ACTION_HEAD];
+    for (head, card) in heads
+        .as_chunks_mut::<ACTION_HEAD>()
+        .0
+        .iter_mut()
+        .zip(options)
+    {
+        let copies = picked.iter().filter(|c| *c == card).count();
+        head[TARGET_COUNT] = copies as f32 / 5.0;
     }
-    Encoded {
-        cards,
+    Decision {
+        cards: picked.iter().map(key).collect(),
         globals,
-        actions,
         lingering: Vec::new(),
-        card_rows,
-        action_rows,
+        heads,
+        // An option is the action's card; it has no target and no cost.
+        named: options.iter().map(key).collect(),
+        ends: (1..=options.len() as u32).map(|end| [end; 3]).collect(),
+        action_rows: options.iter().flat_map(|&c| [enc.row(c), 0, 0]).collect(),
     }
 }
 
 struct Encoder<'a> {
     obs: &'a Observation,
+    facts: &'a Facts,
     cards: CardEncoder<'a>,
 }
 
@@ -319,50 +504,32 @@ fn one_hot(out: &mut Vec<f32>, width: usize, index: Option<usize>) {
     }
 }
 
+fn position_slot(position: Position) -> usize {
+    match position {
+        Position::FaceUpAttack => 0,
+        Position::FaceUpDefense => 1,
+        Position::FaceDownDefense => 2,
+        Position::FaceDown => 3,
+        Position::FaceUp => 4,
+    }
+}
+
 fn flag(out: &mut Vec<f32>, on: bool) {
     out.push(if on { 1.0 } else { 0.0 });
 }
 
 impl CardEncoder<'_> {
-    fn stats(&self, card: CardId) -> Option<(&CardStats, Option<&ygo_engine::CardScript>)> {
-        let pool = &self.shared.pool;
-        let index = pool.index_of(card)?;
-        Some((pool.get(index), self.shared.script(index)))
-    }
-
     /// The card row of `card`: its pool index plus 1 (0 if not in the pool).
     fn row(&self, card: CardId) -> u32 {
-        let row = self
-            .shared
-            .pool
-            .index_of(card)
-            .map_or(0, |i| u32::from(i.0) + 1);
-        assert!((row as usize) < CARD_ROWS, "the card table is too small");
-        row
+        let index = self.shared.pool.index_of(card);
+        index.map_or(0, |i| u32::from(i.0) + 1)
     }
 
-    /// The card vector of a card known by name. `current` is its ATK and
-    /// DEF and `race_now` its Type where an effect may have changed them.
-    #[allow(clippy::too_many_arguments)]
-    fn known(
-        &self,
-        card: CardId,
-        current: Option<(i32, i32)>,
-        race_now: Option<&str>,
-        place: At,
-        mine: Option<bool>,
-        position: Position,
-        out: &mut Vec<f32>,
-    ) {
+    /// Pushes the vector of card `s` without what a `CardKey` tells.
+    fn unchanging(&self, s: &CardStats, out: &mut Vec<f32>) {
         let start = out.len();
-        let Some((s, script)) = self.stats(card) else {
-            // Not in the pool: cannot happen in a game; encode as hidden.
-            flag(out, false);
-            flag(out, true);
-            out.resize(start + CARD_F - PLACE_F, 0.0);
-            self.where_and_how(place, mine, position, out);
-            return;
-        };
+        let index = self.shared.pool.index_of(s.id).expect("a card of the pool");
+        let script = self.shared.script(index);
         flag(out, true);
         flag(out, false);
         let kind = [
@@ -388,13 +555,12 @@ impl CardEncoder<'_> {
         .iter()
         .position(|t| *t == s.subtype);
         one_hot(out, 7, subtype);
-        let (atk, def) = current.unwrap_or((s.atk, s.def));
         out.extend([
             f32::from(s.level) / 12.0,
             s.atk as f32 / 5000.0,
             s.def as f32 / 5000.0,
-            atk as f32 / 5000.0,
-            def as f32 / 5000.0,
+            0.0,
+            0.0,
         ]);
         let monster = s.is_monster();
         let attribute = s.attribute.as_deref().map(|a| {
@@ -404,22 +570,14 @@ impl CardEncoder<'_> {
                 .unwrap_or(ATTRIBUTES.len())
         });
         one_hot(out, ATTRIBUTES.len() + 1, attribute.filter(|_| monster));
-        let race_now = race_now.unwrap_or(&s.race);
-        let race = monster.then(|| {
-            RACES
-                .iter()
-                .position(|r| *r == race_now)
-                .unwrap_or(RACES.len())
-        });
-        one_hot(out, RACES.len() + 1, race);
+        out.resize(start + RACE + RACES.len() + 1, 0.0);
         flag(out, s.flip);
         flag(out, s.token);
         flag(out, s.is_extra_deck());
         flag(out, script.is_some());
         self.script_features(script, out);
         self.text_features(s, out);
-        self.where_and_how(place, mine, position, out);
-        debug_assert_eq!(out.len() - start, CARD_F);
+        out.resize(start + CARD_F, 0.0);
     }
 
     /// What the card's script does, as counts and flags.
@@ -500,33 +658,6 @@ impl CardEncoder<'_> {
         debug_assert_eq!(out.len() - start, TEXT_F);
     }
 
-    /// Place, side and position: the last `PLACE_F` numbers of every card.
-    fn where_and_how(&self, place: At, mine: Option<bool>, position: Position, out: &mut Vec<f32>) {
-        let p = match place {
-            At::Seen(Place::Hand) => 0,
-            At::Seen(Place::Monster(_)) => 1,
-            At::Seen(Place::SpellTrap(_)) => 2,
-            At::Seen(Place::Field) => 3,
-            At::Seen(Place::Graveyard) => 4,
-            At::Seen(Place::Banished) => 5,
-            At::Seen(Place::Extra) => 6,
-            At::Seen(Place::Revealed) => 7,
-            At::Seen(Place::Chain) => 8,
-            At::Deck => 9,
-        };
-        one_hot(out, 10, Some(p));
-        flag(out, mine == Some(true));
-        flag(out, mine == Some(false));
-        let pos = match position {
-            Position::FaceUpAttack => 0,
-            Position::FaceUpDefense => 1,
-            Position::FaceDownDefense => 2,
-            Position::FaceDown => 3,
-            Position::FaceUp => 4,
-        };
-        one_hot(out, 5, Some(pos));
-    }
-
     /// The house rules (`rules.toml`), so one network can play under any.
     fn rules(&self, out: &mut Vec<f32>) {
         let r = &self.shared.rules;
@@ -565,53 +696,10 @@ impl CardEncoder<'_> {
 }
 
 impl Encoder<'_> {
-    fn visible_row(&self, c: &VisibleCard) -> u32 {
-        match c {
-            VisibleCard::Known { card, .. } => self.cards.row(*card),
-            VisibleCard::Hidden { .. } => 0,
-        }
-    }
-
-    /// The row of instance `id` as the viewer sees it (as `instance`): 0
-    /// when they cannot see it.
-    fn instance_row(&self, id: InstanceId) -> u32 {
-        if let Some(f) = self.obs.find(id) {
-            self.visible_row(f.card)
-        } else if let Some(link) = self.obs.chain.iter().find(|l| l.instance == id) {
-            self.cards.row(link.card)
-        } else {
-            0
-        }
-    }
-
-    /// The card rows of `all_cards`, in the same order.
-    fn all_rows(&self, rows: &mut Vec<u32>) {
-        let viewer = self.obs.viewer;
-        for p in [viewer, viewer.opponent()] {
-            let side = &self.obs.sides[p.index()];
-            for pile in [&side.hand, &side.graveyard, &side.banished, &side.extra] {
-                rows.extend(pile.iter().map(|c| self.visible_row(c)));
-            }
-            for c in side
-                .monster_zones
-                .iter()
-                .chain(&side.spell_trap_zones)
-                .flatten()
-            {
-                rows.push(self.visible_row(c));
-            }
-            if let Some(c) = &side.field_zone {
-                rows.push(self.visible_row(c));
-            }
-        }
-        rows.extend(self.obs.revealed.iter().map(|c| self.visible_row(c)));
-        rows.extend(self.obs.chain.iter().map(|l| self.cards.row(l.card)));
-    }
-
     /// Every card the viewer knows of: both sides' hands, zones,
     /// Graveyards, banished cards and Extra Decks, then the cards shown for
     /// a choice and the chain.
-    fn all_cards(&self, out: &mut Vec<f32>) {
+    fn all_cards(&self, out: &mut Vec<CardKey>) {
         let viewer = self.obs.viewer;
         for p in [viewer, viewer.opponent()] {
             let side = &self.obs.sides[p.index()];
@@ -624,83 +712,103 @@ impl Encoder<'_> {
             ];
             for (pile, place) in piles {
                 for c in pile {
-                    self.card(c, place, mine, out);
+                    out.push(self.card(c, place, mine));
                 }
             }
             for (i, c) in side.monster_zones.iter().enumerate() {
                 if let Some(c) = c {
-                    self.card(c, Place::Monster(i), mine, out);
+                    out.push(self.card(c, Place::Monster(i), mine));
                 }
             }
             for (i, c) in side.spell_trap_zones.iter().enumerate() {
                 if let Some(c) = c {
-                    self.card(c, Place::SpellTrap(i), mine, out);
+                    out.push(self.card(c, Place::SpellTrap(i), mine));
                 }
             }
             if let Some(c) = &side.field_zone {
-                self.card(c, Place::Field, mine, out);
+                out.push(self.card(c, Place::Field, mine));
             }
         }
         for c in &self.obs.revealed {
-            self.card(c, Place::Revealed, None, out);
+            out.push(self.card(c, Place::Revealed, None));
         }
         for link in &self.obs.chain {
-            self.known(
-                link.card,
-                Some(link.instance),
-                None,
-                At::Seen(Place::Chain),
-                Some(link.controller == viewer),
-                Position::FaceUp,
-                out,
-            );
+            out.push(self.link(link));
         }
     }
 
-    fn card(&self, c: &VisibleCard, place: Place, mine: Option<bool>, out: &mut Vec<f32>) {
+    fn link(&self, l: &ChainView) -> CardKey {
+        self.key(
+            self.cards.row(l.card),
+            Some(l.instance),
+            None,
+            At::Seen(Place::Chain),
+            Some(l.controller == self.obs.viewer),
+            Position::FaceUp,
+        )
+    }
+
+    fn card(&self, c: &VisibleCard, place: Place, mine: Option<bool>) -> CardKey {
         match c {
             VisibleCard::Known {
                 instance,
                 card,
                 position,
                 stats,
-            } => self.known(
-                *card,
+            } => self.key(
+                self.cards.row(*card),
                 Some(*instance),
                 *stats,
                 At::Seen(place),
                 mine,
                 *position,
-                out,
             ),
             VisibleCard::Hidden { position, .. } => {
-                let start = out.len();
-                flag(out, false);
-                flag(out, true);
-                out.resize(start + CARD_F - PLACE_F, 0.0);
-                self.cards
-                    .where_and_how(At::Seen(place), mine, *position, out);
-                debug_assert_eq!(out.len() - start, CARD_F);
+                self.key(0, None, None, At::Seen(place), mine, *position)
             }
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn known(
+    /// The key of the card of row `row`. `current` is its ATK and DEF where
+    /// an effect may have changed them.
+    fn key(
         &self,
-        card: CardId,
+        row: u32,
         instance: Option<InstanceId>,
         current: Option<(i32, i32)>,
         place: At,
         mine: Option<bool>,
         position: Position,
-        out: &mut Vec<f32>,
-    ) {
+    ) -> CardKey {
+        let (printed, race) = self.facts.printed[row as usize];
         // The current Type, when an effect changed it (DNA Surgery).
         let changed = instance.and_then(|i| self.obs.types.iter().find(|t| t.0 == i));
-        let race_now = changed.map(|t| t.1.as_str());
-        self.cards
-            .known(card, current, race_now, place, mine, position, out);
+        CardKey {
+            row,
+            now: current.unwrap_or(printed),
+            race: match changed {
+                Some((_, name)) if race != NO_RACE => race_slot(name),
+                _ => race,
+            },
+            place: match place {
+                At::Seen(Place::Hand) => 0,
+                At::Seen(Place::Monster(_)) => 1,
+                At::Seen(Place::SpellTrap(_)) => 2,
+                At::Seen(Place::Field) => 3,
+                At::Seen(Place::Graveyard) => 4,
+                At::Seen(Place::Banished) => 5,
+                At::Seen(Place::Extra) => 6,
+                At::Seen(Place::Revealed) => 7,
+                At::Seen(Place::Chain) => 8,
+                At::Deck => IN_DECK,
+            },
+            side: match mine {
+                Some(true) => 1,
+                Some(false) => 2,
+                None => 0,
+            },
+            position: position_slot(position) as u8,
+        }
     }
 
     fn globals(&self, out: &mut Vec<f32>) {
@@ -775,7 +883,7 @@ impl Encoder<'_> {
     /// One lingering effect: its kind, the player and card it names, its
     /// numbers, and its source. Exhaustive on purpose: a new kind needs a
     /// slot here.
-    fn lingering(&self, l: &Lingering, out: &mut Vec<f32>) {
+    fn lingering(&self, l: &Lingering) -> ([f32; LINGER_HEAD], [Option<CardKey>; LINGER_CARDS]) {
         use LingeringKind as K;
         // (slot, the card it names, the player it names, ATK, DEF, a count)
         let (slot, card, player, atk, def, count) = match l.kind {
@@ -806,6 +914,8 @@ impl Encoder<'_> {
             K::NoBattlePhase { player } => (18, None, Some(player), 0, 0, 0),
             K::NoSummons { player } => (19, None, Some(player), 0, 0, 0),
         };
+        let mut head = Vec::with_capacity(LINGER_HEAD);
+        let out = &mut head;
         one_hot(out, LINGER_SLOTS, Some(slot));
         let viewer = self.obs.viewer;
         flag(out, player == Some(viewer));
@@ -817,63 +927,37 @@ impl Encoder<'_> {
             l.expires_turn.saturating_sub(self.obs.turn).min(8) as f32 / 4.0,
             f32::from(count) / 5.0,
         ]);
-        self.instance(l.source, out);
-        match card {
-            Some(c) => self.instance(c, out),
-            None => out.resize(out.len() + CARD_F, 0.0),
-        }
+        let head = head.try_into().expect("a lingering effect's head");
+        (
+            head,
+            [
+                Some(self.instance(l.source)),
+                card.map(|c| self.instance(c)),
+            ],
+        )
     }
 
-    /// The card vector of instance `id` as the viewer sees it; a hidden
-    /// vector if they cannot see it.
-    fn instance(&self, id: InstanceId, out: &mut Vec<f32>) {
-        let viewer = self.obs.viewer;
+    /// The key of instance `id` as the viewer sees it; a hidden card's if
+    /// they cannot see it.
+    fn instance(&self, id: InstanceId) -> CardKey {
         if let Some(f) = self.obs.find(id) {
-            self.card(f.card, f.place, f.owner.map(|o| o == viewer), out);
+            self.card(f.card, f.place, f.owner.map(|o| o == self.obs.viewer))
         } else if let Some(link) = self.obs.chain.iter().find(|l| l.instance == id) {
-            self.known(
-                link.card,
-                Some(id),
-                None,
-                At::Seen(Place::Chain),
-                Some(link.controller == viewer),
-                Position::FaceUp,
-                out,
-            );
+            self.link(link)
         } else {
-            self.card(
-                &VisibleCard::Hidden {
-                    instance: id,
-                    position: Position::FaceDown,
-                },
-                Place::Revealed,
+            self.key(
+                0,
                 None,
-                out,
-            );
+                None,
+                At::Seen(Place::Revealed),
+                None,
+                Position::FaceDown,
+            )
         }
     }
 
-    /// The mean card vector of `ids`; zeros when there are none.
-    fn mean(&self, ids: &[InstanceId], out: &mut Vec<f32>) {
-        let start = out.len();
-        out.resize(start + CARD_F, 0.0);
-        if ids.is_empty() {
-            return;
-        }
-        let mut one = Vec::with_capacity(CARD_F);
-        for &id in ids {
-            one.clear();
-            self.instance(id, &mut one);
-            for (o, x) in out[start..].iter_mut().zip(&one) {
-                *o += x;
-            }
-        }
-        for o in &mut out[start..] {
-            *o /= ids.len() as f32;
-        }
-    }
-
-    fn action(&self, a: &Action, out: &mut Vec<f32>, rows: &mut Vec<u32>) {
+    fn action(&self, a: &Action, d: &mut Decision) {
+        let out = &mut d.heads;
         let kind = match a {
             Action::Discard { .. } => 0,
             Action::Summon { .. } => 1,
@@ -961,14 +1045,7 @@ impl Encoder<'_> {
             | Action::EndTurn => (None, none, none, false, None, 0, None, false),
         };
         flag(out, face_down);
-        let pos = position.map(|p| match p {
-            Position::FaceUpAttack => 0,
-            Position::FaceUpDefense => 1,
-            Position::FaceDownDefense => 2,
-            Position::FaceDown => 3,
-            Position::FaceUp => 4,
-        });
-        one_hot(out, 5, pos);
+        one_hot(out, 5, position.map(position_slot));
         out.push(f32::from(effect) / 8.0);
         one_hot(out, OPTION_SLOTS, option.map(usize::from));
         out.extend([
@@ -985,24 +1062,29 @@ impl Encoder<'_> {
             },
         ]);
         flag(out, direct);
+        let start = d.named.len();
         match (card, a) {
-            (Some(c), _) => self.instance(c, out),
+            (Some(c), _) => d.named.push(self.instance(c)),
             // As a card to pick for a deck: known by name only.
             (None, Action::Declare { card }) => {
-                self.known(*card, None, None, At::Deck, None, Position::FaceDown, out);
+                let row = self.cards.row(*card);
+                d.named
+                    .push(self.key(row, None, None, At::Deck, None, Position::FaceDown));
             }
-            (None, _) => out.resize(out.len() + CARD_F, 0.0),
+            (None, _) => {}
         }
-        self.mean(targets, out);
-        self.mean(costs, out);
-        let first = |ids: &[InstanceId]| ids.first().map_or(0, |&i| self.instance_row(i));
-        rows.extend([
-            match a {
-                Action::Declare { card } => self.cards.row(*card),
-                _ => card.map_or(0, |c| self.instance_row(c)),
-            },
-            first(targets),
-            first(costs),
-        ]);
+        let mut ends = [d.named.len(); ACTION_CARDS];
+        d.named.extend(targets.iter().map(|&c| self.instance(c)));
+        ends[1] = d.named.len();
+        d.named.extend(costs.iter().map(|&c| self.instance(c)));
+        ends[2] = d.named.len();
+        d.ends.push(ends.map(|end| end as u32));
+        // The rows of its card, its first target and its first cost.
+        let mut from = start;
+        d.action_rows.extend(ends.map(|end| {
+            let row = d.named[from..end].first().map_or(0, |c| c.row);
+            from = end;
+            row
+        }));
     }
 }

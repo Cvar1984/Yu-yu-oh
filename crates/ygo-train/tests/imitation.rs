@@ -51,7 +51,7 @@ fn samples_are_the_teachers_choices_with_the_result() {
         assert!(got.iter().all(|s| s.value == value));
         assert!(
             got.iter()
-                .all(|s| s.action < s.encoded.action_count() && s.encoded.action_count() > 1)
+                .all(|s| s.action < s.decision.action_count() && s.decision.action_count() > 1)
         );
     }
 }

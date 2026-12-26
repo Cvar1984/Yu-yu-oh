@@ -3,7 +3,7 @@
 //! with the result for each decider; the record replays; the same seed
 //! plays the same game.
 
-use ygo_ai::encode::encode;
+use ygo_ai::encode::decision;
 use ygo_ai::mcts::MctsSettings;
 use ygo_ai::neural::{Judge, Net, cpu};
 use ygo_engine::testing::{pool_list, shared_from};
@@ -79,8 +79,8 @@ fn every_choice_of_both_sides_is_labelled_and_the_record_replays() {
 }
 
 /// Games without search teach the network its own moves: every choice
-/// carries the network's probabilities and value, and after the exploring turns the
-/// likeliest move is the one played.
+/// carries the network's probabilities and the game's result, and after the
+/// exploring turns the likeliest move is the one played.
 #[test]
 fn a_game_alone_is_labelled_with_the_networks_own_moves() {
     let shared = shared_from(ygo_cards::registry());
@@ -103,7 +103,12 @@ fn a_game_alone_is_labelled_with_the_networks_own_moves() {
             let (index, shares) = targets.next().expect("every choice has a target");
             assert_eq!((*index, shares.len()), (i, view.actions().len()));
             assert!((shares.iter().sum::<f32>() - 1.0).abs() < 1e-5);
-            let (logits, value) = judge.judge(&encode(&view));
+            let (logits, _) = judge.judge(&decision(&view), view.shared());
+            let value = match g.record.result {
+                Some(GameResult::Win { winner, .. }) if winner == view.player() => 1.0,
+                Some(GameResult::Win { .. }) => -1.0,
+                _ => 0.0,
+            };
             assert_eq!(learned.next().unwrap().value, value);
             // Probabilities: the logs of two shares differ as the logits do.
             for (s, l) in shares.iter().zip(&logits) {

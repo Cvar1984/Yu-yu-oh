@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the browser game into web/play/dist: the page, the engine compiled
 # to WebAssembly, and the data files it loads. Serve that folder over HTTP
-# (python3 -m http.server -d web/play/dist) or publish it as one artifact.
+# (tools/serve_web.py) or publish it as one artifact.
 #
 # Card images are Konami-owned and never committed. The page loads them from
 # YGOPRODeck while you play (owner, 2026-11-27), or from local copies: when
@@ -51,8 +51,9 @@ with open(dst, "w", encoding="utf-8") as f:
     f.write("\n]}\n")
 PY
 
+# The owner's save slots and the strongest deck so far (tools/best_deck.py keeps it).
 decks=()
-for f in data/decks/*.json; do
+for f in data/decks/*.json data/built/*.json; do
   cp "$f" "$out/data/decks/"
   decks+=("\"$(basename "$f")\"")
 done

@@ -2,12 +2,12 @@
   "schema_version": 1,
   "name": "Owner's best deck: built by the network",
   "for": "owner",
-  "notes": "Found while training the network that picks decks (2026-12-26, docs/one-model-plan.md). best.bpk playing both sides, new games: 87.7% ±1.0 over 4000 against the two owner decks and six of data/bench; 66.8% ±2.1 against Slot 3 (owner), 80.9% ±1.7 against Exodia (owner), 60.0% ±2.1 against the best deck before it (2000 each).",
+  "notes": "tools/best_deck.py --seed 96000000, best.bpk playing both sides, a deck-out counted as a draw: 90.0% ±0.7% over 8000 games against the shipped decks and six of data/bench; 54.4% ±1.5% over 4000 against the best deck before it.",
   "main": [
     {
       "id": 21417692,
       "name": "Dark Elf",
-      "count": 3
+      "count": 1
     },
     {
       "id": 95178994,
@@ -20,11 +20,6 @@
       "count": 3
     },
     {
-      "id": 21015833,
-      "name": "Hayabusa Knight",
-      "count": 1
-    },
-    {
       "id": 77585513,
       "name": "Jinzo",
       "count": 1
@@ -32,7 +27,7 @@
     {
       "id": 94773007,
       "name": "Jirai Gumo",
-      "count": 2
+      "count": 3
     },
     {
       "id": 83011277,
@@ -47,7 +42,7 @@
     {
       "id": 66362965,
       "name": "The Fiend Megacyber",
-      "count": 1
+      "count": 3
     },
     {
       "id": 78010363,
@@ -75,11 +70,6 @@
       "count": 2
     },
     {
-      "id": 85602018,
-      "name": "Last Will",
-      "count": 1
-    },
-    {
       "id": 83764718,
       "name": "Monster Reborn",
       "count": 1
@@ -97,7 +87,7 @@
     {
       "id": 73915051,
       "name": "Scapegoat",
-      "count": 1
+      "count": 2
     },
     {
       "id": 45986603,

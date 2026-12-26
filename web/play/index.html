@@ -556,7 +556,7 @@ function startGame(game) {
   const answer = Engine.call({ cmd: "start", ...game });
   state.game = { ...game, choices: answer.choices };
   state.selected = null; state.cardText = null; state.copyText = null; state.pile = null;
-  state.aim = null; state.variants = null;
+  state.aim = null; state.variants = null; state.winNote = null;
   state.seenLog = 0; state.passedLog = 0;
   save();
   // The first view: an empty table to animate the opening on.
@@ -1157,7 +1157,7 @@ function renderGame() {
     else ask = can.charAt(0).toUpperCase() + can.slice(1);
   }
   const aimName = state.aim ? (cardInfo(state.aim.moves[0].card)?.name ?? "the card") : "";
-  const say = over ? `<span class="result">${esc(v.result)}</span>`
+  const say = over ? `<span class="result">${esc(v.result)}</span> ${v.result.startsWith("You win") ? esc(state.winNote ?? "") : ""}`
     : state.aim ? `<span class="prompt">Choose a target for ${esc(aimName)}</span>`
     : `<span class="prompt">${esc(ask)}</span>`;
   const bar = over ? "" : barMoves().map((a) => `<button class="btn${a.kind === "battle" ? " primary" : ""}" data-move="${a.index}">${BAR_LABEL[a.kind] ?? esc(a.text)}</button>`).join("")
@@ -1786,9 +1786,23 @@ const FX = {
   },
 };
 
+// Every duel you win is saved by tools/serve_web.py, which keeps one file per
+// duel however often it is sent; another server cannot save it.
+async function logWin(view) {
+  if (!view.result?.startsWith("You win")) return;
+  let ok = false;
+  try {
+    const body = Engine.call({ cmd: "record" });
+    ok = (await fetch("win", { method: "POST", headers: { "Content-Type": "application/x-ndjson" }, body })).ok;
+  } catch (_) { /* no server to save it */ }
+  state.winNote = ok ? "Game saved." : "Game not saved: use Copy game record.";
+  if (!state.busy && state.view?.result) renderGame();
+}
+
 // Shows a command's steps one by one, animated, then its final view.
 function playback(answer, done) {
   const final = answer.view, steps = answer.steps ?? [];
+  logWin(final);
   if (!av.motion || !steps.length) {
     state.view = final;
     // Without animations only the end of the duel has a sound.

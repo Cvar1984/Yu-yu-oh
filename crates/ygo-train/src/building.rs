@@ -81,8 +81,8 @@ fn shuffle(cards: &mut [CardId], rng: &mut ChaCha8Rng) {
 /// spread over the deck. With `teach` the policy target is the cards still
 /// missing; without, the sample trains the forecast alone.
 ///
-/// A sample is large, about 2 MB with every card to pick from: it goes
-/// into `imitation::Picks`, not among the games.
+/// Written out in full a sample is large, about 2 MB with every card to
+/// pick from: it goes into `imitation::Picks`, not among the games.
 pub fn samples(
     pool: &Pool,
     main: &[CardId],
@@ -94,7 +94,7 @@ pub fn samples(
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
     let value = (2.0 * score - 1.0) as f32;
     let mut out = vec![Sample {
-        encoded: encode_pick(&pool.shared, main, &[]),
+        decision: encode_pick(&pool.shared, main, &[]),
         action: 0,
         policy: Vec::new(),
         value,
@@ -125,7 +125,7 @@ pub fn samples(
             .max_by(|&a, &b| policy[a].total_cmp(&policy[b]))
             .unwrap_or(0);
         out.push(Sample {
-            encoded: encode_pick(&pool.shared, picked, &options),
+            decision: encode_pick(&pool.shared, picked, &options),
             action,
             policy,
             value,

@@ -521,9 +521,7 @@ impl Game {
         let Some(script) = self.script(card) else {
             return;
         };
-        if self.is_absorbed(card)
-            || (self.negated(card) && !self.activation_allowed_while_negated(card))
-        {
+        if self.is_absorbed(card) {
             return;
         }
         let source = Source {
@@ -548,6 +546,10 @@ impl Game {
             }
             if !filter(i, effect) || !(effect.timing)(self, source, window) {
                 continue;
+            }
+            // Asked last: it looks at the whole field, and few cards get here.
+            if self.negated(card) && !self.activation_allowed_while_negated(card) {
+                return;
             }
             let costs: TargetSets = effect
                 .cost_choices

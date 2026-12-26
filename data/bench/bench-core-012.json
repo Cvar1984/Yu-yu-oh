@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-012",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 88819587,
+      "name": "Baby Dragon",
+      "count": 3
+    },
+    {
+      "id": 21417692,
+      "name": "Dark Elf",
+      "count": 1
+    },
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 3
+    },
+    {
+      "id": 21015833,
+      "name": "Hayabusa Knight",
+      "count": 3
+    },
+    {
+      "id": 77585513,
+      "name": "Jinzo",
+      "count": 1
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 1
+    },
+    {
+      "id": 62340868,
+      "name": "Kazejin",
+      "count": 3
+    },
+    {
+      "id": 55784832,
+      "name": "Morinphen",
+      "count": 3
+    },
+    {
+      "id": 83011277,
+      "name": "Mystic Tomato",
+      "count": 3
+    },
+    {
+      "id": 70781052,
+      "name": "Summoned Skull",
+      "count": 1
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 3
+    },
+    {
+      "id": 4031928,
+      "name": "Change of Heart",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 2
+    },
+    {
+      "id": 82542267,
+      "name": "Gravedigger Ghoul",
+      "count": 3
+    },
+    {
+      "id": 19613556,
+      "name": "Heavy Storm",
+      "count": 1
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 55144522,
+      "name": "Pot of Greed",
+      "count": 1
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 72302403,
+      "name": "Swords of Revealing Light",
+      "count": 1
+    },
+    {
+      "id": 1248895,
+      "name": "Chain Destruction",
+      "count": 1
+    },
+    {
+      "id": 44095762,
+      "name": "Mirror Force",
+      "count": 1
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 1
+    }
+  ],
+  "extra": []
+}

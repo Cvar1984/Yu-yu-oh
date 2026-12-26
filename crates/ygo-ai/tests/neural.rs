@@ -7,7 +7,7 @@
 use burn::nn::loss::CrossEntropyLossConfig;
 use burn::optim::{AdamConfig, GradientsParams};
 use burn::prelude::*;
-use ygo_ai::encode::{Encoded, encode, encode_pick};
+use ygo_ai::encode::{Decision, Encoded, decision, encode_pick};
 use ygo_ai::neural::{Inputs, Judge, Net, NeuralPlayer, Widths, cpu};
 use ygo_ai::{Player, RandomPlayer};
 use ygo_engine::testing::{pool_list, shared_from};
@@ -22,8 +22,8 @@ fn new_game(seed: u64) -> Game {
     .unwrap()
 }
 
-/// The first `n` decisions of a random game, encoded.
-fn decisions(seed: u64, n: usize) -> Vec<Encoded> {
+/// The first `n` decisions of a random game.
+fn short_decisions(seed: u64, n: usize) -> Vec<Decision> {
     let mut g = new_game(seed);
     let mut bot = RandomPlayer::new(seed);
     let mut out = Vec::new();
@@ -31,11 +31,18 @@ fn decisions(seed: u64, n: usize) -> Vec<Encoded> {
         if out.len() == n {
             break;
         }
-        out.push(encode(&view));
+        out.push(decision(&view));
         let a = bot.choose(&view);
         g.apply(&a).unwrap();
     }
     out
+}
+
+/// The same, as the numbers a network trains on.
+fn decisions(seed: u64, n: usize) -> Vec<Encoded> {
+    let shared = shared_from(ygo_cards::registry());
+    let all = short_decisions(seed, n);
+    all.iter().map(|d| d.full(&shared)).collect()
 }
 
 fn floats<const D: usize>(t: Tensor<D>) -> Vec<f32> {
@@ -94,20 +101,22 @@ fn the_judge_gives_what_the_network_gives() {
     let device = cpu();
     let shared = shared_from(ygo_cards::registry());
     let deck = pool_list(3).main;
-    let mut all = decisions(5, 150);
-    all.extend(decisions(6, 150));
-    assert!(all.iter().any(|e| e.lingering_count() > 0));
+    let mut all = short_decisions(5, 150);
+    all.extend(short_decisions(6, 150));
+    assert!(all.iter().any(|d| !d.lingering.is_empty()));
     all.push(encode_pick(&shared, &deck[..9], &deck[9..30]));
     all.push(encode_pick(&shared, &[], &deck[..5]));
     all.push(encode_pick(&shared, &deck, &[]));
     for w in Widths::ALL {
         let net = Net::with_widths(&device, w);
         let mut judge = Judge::from(&net);
-        for e in &all {
-            let (logits, value) = judge.judge(e);
-            assert_eq!(logits.len(), e.action_count());
-            assert_eq!((logits.clone(), value), judge.clone().judge(e), "memory");
-            let (want, v) = net.forward(&Inputs::new(std::slice::from_ref(e), &device));
+        for d in &all {
+            let (logits, value) = judge.judge(d, &shared);
+            assert_eq!(logits.len(), d.action_count());
+            let same = (logits.clone(), value);
+            assert_eq!(same, judge.judge(d, &shared), "a kept answer");
+            assert_eq!(same, judge.clone().judge(d, &shared), "memory");
+            let (want, v) = net.forward(&Inputs::new(&[d.full(&shared)], &device));
             for (a, b) in logits.iter().zip(floats(want)) {
                 assert!((a - b).abs() < 1e-4, "{a} vs {b}");
             }

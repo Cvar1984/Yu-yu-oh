@@ -13,8 +13,9 @@
 //! make training games, for the first generations.
 //!
 //! `play_alone` makes games that teach a network to play as it already
-//! does: no search, its own move probabilities and its own value of each
-//! position are the targets.
+//! does: no search, its own move probabilities are the policy target, the
+//! game's result the value target (its own value taught the search nothing,
+//! `docs/one-model-plan.md`).
 //! A network that learns another job beside them (building decks) keeps its
 //! playing (`ygo train --keep-playing`, `docs/one-model-plan.md`).
 
@@ -22,7 +23,7 @@ use std::sync::Arc;
 
 use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
-use ygo_ai::encode::encode;
+use ygo_ai::encode::decision;
 use ygo_ai::mcts::{MctsPlayer, MctsSettings};
 use ygo_ai::neural::{Judge, NeuralPlayer, pick};
 use ygo_engine::{
@@ -39,10 +40,6 @@ use crate::imitation::Sample;
 pub struct SelfPlayGame {
     pub record: GameRecord,
     pub targets: Vec<(usize, Vec<f32>)>,
-    /// `play_alone`: what the network expected for the decider at each of
-    /// `targets`, the value to learn. Empty after a search, where the game's
-    /// result is.
-    pub values: Vec<f32>,
 }
 
 /// `action` sends one of the decider's Exodia cards (the head or a piece)
@@ -172,15 +169,11 @@ pub fn play(
             .expect("the search chooses only among legal actions");
     }
     record.finish(&game);
-    Ok(SelfPlayGame {
-        record,
-        targets,
-        values: Vec::new(),
-    })
+    Ok(SelfPlayGame { record, targets })
 }
 
 /// Plays one game of `judge` alone against itself; the target at each
-/// decision with a choice is its own move probabilities and value. In the first
+/// decision with a choice is its own move probabilities. In the first
 /// `explore_turns` turns a move is drawn from them, after that the likeliest
 /// is played.
 pub fn play_alone(
@@ -194,12 +187,11 @@ pub fn play_alone(
     let labels = ["self-play".to_string(), "self-play".to_string()];
     let mut record = GameRecord::new(&shared.rules, setup, labels);
     let mut game = Game::new(shared, setup)?;
-    let (mut targets, mut values) = (Vec::new(), Vec::new());
+    let mut targets = Vec::new();
     while let Some(view) = PlayerView::new(&game) {
         let mut chosen = 0;
         if view.actions().len() > 1 {
-            let (logits, value) = judge.judge(&encode(&view));
-            values.push(value);
+            let (logits, _) = judge.judge(&decision(&view), view.shared());
             let top = logits.iter().copied().fold(f32::MIN, f32::max);
             let shares: Vec<f32> = logits.iter().map(|x| (x - top).exp()).collect();
             let total: f32 = shares.iter().sum();
@@ -220,16 +212,11 @@ pub fn play_alone(
             .expect("the network chooses only among legal actions");
     }
     record.finish(&game);
-    Ok(SelfPlayGame {
-        record,
-        targets,
-        values,
-    })
+    Ok(SelfPlayGame { record, targets })
 }
 
 /// The training samples of a self-play game: each decision with a choice,
-/// encoded, with the result for its decider as the value target (or the
-/// network's own value, `SelfPlayGame::values`). The
+/// encoded, with the result for its decider as the value target. The
 /// policy target is the search's visit shares, or with `hard` all on its
 /// most visited move (the network then learns the search's choices, not
 /// the moves it only explored).
@@ -241,14 +228,12 @@ pub fn samples(
     let mut state = game.record.start(shared)?;
     let mut out = Vec::with_capacity(game.targets.len());
     let mut next = game.targets.iter().peekable();
-    let mut values = game.values.iter();
     for (index, a) in game.record.actions.iter().enumerate() {
         if let Some((_, shares)) = next.next_if(|(i, _)| *i == index) {
             let view = PlayerView::new(&state).expect("a recorded action has a decision");
-            let value = match (values.next(), game.record.result) {
-                (Some(&value), _) => value,
-                (_, Some(GameResult::Win { winner, .. })) if winner == view.player() => 1.0,
-                (_, Some(GameResult::Win { .. })) => -1.0,
+            let value = match game.record.result {
+                Some(GameResult::Win { winner, .. }) if winner == view.player() => 1.0,
+                Some(GameResult::Win { .. }) => -1.0,
                 _ => 0.0,
             };
             let action = (0..shares.len())
@@ -262,7 +247,7 @@ pub fn samples(
                 shares.clone()
             };
             out.push(Sample {
-                encoded: encode(&view),
+                decision: decision(&view),
                 action,
                 policy,
                 value,

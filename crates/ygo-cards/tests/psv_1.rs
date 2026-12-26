@@ -3,17 +3,20 @@
 
 use ygo_cards::continuous::{LEGENDARY_SWORD, UMI};
 use ygo_cards::extra_spells::GRACEFUL_CHARITY;
+use ygo_cards::flips::HANE_HANE;
 use ygo_cards::monsters::MAN_EATER_BUG;
 use ygo_cards::oneshot::{HINOTAMA, SPARKS};
 use ygo_cards::psv_monsters::*;
 use ygo_cards::psv_spells::*;
 use ygo_cards::psv_traps::*;
-use ygo_cards::spells::{DARK_HOLE, POT_OF_GREED};
+use ygo_cards::spells::{DARK_HOLE, MONSTER_REBORN, POT_OF_GREED};
 use ygo_cards::traps::{MYSTICAL_SPACE_TYPHOON as MST, TRAP_HOLE};
+use ygo_data::CardId;
 use ygo_engine::testing::{
-    CELTIC_GUARDIAN, MYSTICAL_ELF, in_hand, next_turn, pass_all, play, stacked, summon, with_rules,
+    CELTIC_GUARDIAN, MYSTICAL_ELF, SUMMONED_SKULL, in_hand, next_turn, pass_all, play, stacked,
+    summon, with_rules,
 };
-use ygo_engine::{Action, DecisionKind, Event, Game, Location, Position};
+use ygo_engine::{Action, DecisionKind, Event, Game, InstanceId, Location, Position};
 
 mod psv_common;
 use psv_common::*;
@@ -413,6 +416,81 @@ fn call_of_the_haunted_is_destroyed_with_its_monster() {
     activate_on(&mut g, CALL_OF_THE_HAUNTED, &[celtic]);
     activate(&mut g, DARK_HOLE);
     assert_eq!(g.instance(call).location, Location::Graveyard);
+}
+
+/// Player 0 revives Celtic Guardian with Call of the Haunted on their turn;
+/// `more` is in their hand too. Returns the game, the monster and the Trap.
+fn called(more: &[CardId], any_way: bool) -> (Game, InstanceId, InstanceId) {
+    let hand = [&[CELTIC_GUARDIAN, CALL_OF_THE_HAUNTED], more].concat();
+    let rules = with_rules(&psv_common::shared(), |r| {
+        r.cards.call_of_the_haunted_leaves_with_monster = any_way;
+    });
+    let mut g = Game::new(rules, &stacked([&hand, &[DARK_HOLE]], PAD)).unwrap();
+    let celtic = summon_now(&mut g, P0, CELTIC_GUARDIAN);
+    let call = set_card(&mut g, P0, CALL_OF_THE_HAUNTED);
+    next_turn(&mut g);
+    activate(&mut g, DARK_HOLE);
+    next_turn(&mut g);
+    activate_on(&mut g, CALL_OF_THE_HAUNTED, &[celtic]);
+    (g, celtic, call)
+}
+
+fn tribute_summon_with(g: &mut Game, tribute: InstanceId) {
+    let card = in_hand(g, P0, SUMMONED_SKULL);
+    play(
+        g,
+        Action::Summon {
+            card,
+            tributes: vec![tribute],
+            face_down: false,
+        },
+    );
+    pass_all(g);
+}
+
+#[test]
+fn call_of_the_haunted_leaves_with_a_tributed_monster_by_house_rule_only() {
+    for any_way in [true, false] {
+        let (mut g, celtic, call) = called(&[SUMMONED_SKULL], any_way);
+        tribute_summon_with(&mut g, celtic);
+        assert_eq!(g.instance(celtic).location, Location::Graveyard);
+        assert_eq!(g.on_field(call), !any_way);
+    }
+}
+
+#[test]
+fn call_of_the_haunted_leaves_with_a_monster_returned_to_the_hand_by_house_rule_only() {
+    for any_way in [true, false] {
+        let (mut g, celtic, call) = called(&[HANE_HANE], any_way);
+        let hane = set_monster(&mut g, P0, HANE_HANE);
+        next_turn(&mut g);
+        next_turn(&mut g);
+        play(&mut g, Action::FlipSummon { card: hane });
+        activate_on(&mut g, HANE_HANE, &[celtic]);
+        assert_eq!(g.instance(celtic).location, Location::Hand);
+        assert_eq!(g.on_field(call), !any_way);
+    }
+}
+
+#[test]
+fn call_of_the_haunted_lets_go_of_a_monster_that_left_and_came_back() {
+    // Its text alone: it stays when the monster is Tributed. Revived by
+    // another card, that monster has nothing to do with it any more.
+    for destroy_monster in [true, false] {
+        let (mut g, celtic, call) =
+            called(&[SUMMONED_SKULL, MONSTER_REBORN, DARK_HOLE, MST], false);
+        tribute_summon_with(&mut g, celtic);
+        activate_on(&mut g, MONSTER_REBORN, &[celtic]);
+        answer(&mut g, 0);
+        assert!(g.on_field(celtic) && g.on_field(call));
+        if destroy_monster {
+            activate(&mut g, DARK_HOLE);
+            assert!(!g.on_field(celtic) && g.on_field(call));
+        } else {
+            activate_on(&mut g, MST, &[call]);
+            assert!(g.on_field(celtic) && !g.on_field(call));
+        }
+    }
 }
 
 #[test]

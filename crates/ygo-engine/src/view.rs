@@ -32,17 +32,14 @@ impl<'a> PlayerView<'a> {
         &self.observation
     }
 
-    /// The cards in the decider's Deck, sorted by id, never their order:
+    /// The cards in the decider's Deck, in pool order, never their own:
     /// what they know of their own Deck from its list and what left it.
-    pub fn own_deck(&self) -> Vec<ygo_data::CardId> {
-        let mut ids: Vec<ygo_data::CardId> = self
-            .game
-            .deck(self.player())
-            .iter()
-            .map(|&c| self.game.stats(c).id)
-            .collect();
-        ids.sort_unstable();
-        ids
+    pub fn own_deck(&self) -> Vec<CardIndex> {
+        let deck = self.game.deck(self.player()).iter();
+        let mut cards: Vec<CardIndex> =
+            deck.map(|&c| self.game.instances[c.index()].card).collect();
+        cards.sort_unstable();
+        cards
     }
 
     /// The rules, card pool and scripts: public data, the same for both

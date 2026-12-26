@@ -27,6 +27,7 @@ serde_json.workspace = true
 rand_core = "0.10"
 rand_chacha = "0.10"
 ratatui = "0.30"
+mimalloc = "0.1"
 
 [features]
 # `--device cuda` for `ygo imitate` and `ygo train`.

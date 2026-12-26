@@ -123,7 +123,9 @@ fn the_view_lists_the_deciders_own_deck_sorted() {
         .map(|&c| g.stats(c).id)
         .collect();
     expected.sort_unstable();
-    assert_eq!(view.own_deck(), expected);
+    let deck = view.own_deck().into_iter();
+    let ids: Vec<CardId> = deck.map(|c| view.shared().pool.get(c).id).collect();
+    assert_eq!(ids, expected);
     assert_eq!(view.own_deck().len(), view.observation().me().deck_count);
 }
 

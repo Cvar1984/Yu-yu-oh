@@ -276,7 +276,19 @@ fn gen_decks_writes_legal_seeded_random_decks_and_mutants() {
         "6",
     ]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = ygo_real(&[
+        "gen-decks",
+        "--out",
+        &out("c"),
+        "--count",
+        "2",
+        "--core",
+        "4",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     for file in [
+        "c/random-000.json",
+        "c/random-001.json",
         "a/random-000.json",
         "a/random-002.json",
         "m/owner_slot3_40-001.json",
@@ -296,5 +308,6 @@ fn gen_decks_writes_legal_seeded_random_decks_and_mutants() {
         "seeded"
     );
     assert_ne!(read("a/random-000.json"), read("a/random-001.json"));
+    assert_ne!(read("c/random-000.json"), read("c/random-001.json"));
     std::fs::remove_dir_all(&dir).unwrap();
 }

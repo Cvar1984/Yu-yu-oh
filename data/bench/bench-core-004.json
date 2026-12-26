@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-004",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 28470714,
+      "name": "Bladefly",
+      "count": 3
+    },
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 2
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 2
+    },
+    {
+      "id": 77585513,
+      "name": "Jinzo",
+      "count": 1
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 3
+    },
+    {
+      "id": 93900406,
+      "name": "Mushroom Man #2",
+      "count": 3
+    },
+    {
+      "id": 83011277,
+      "name": "Mystic Tomato",
+      "count": 2
+    },
+    {
+      "id": 91939608,
+      "name": "Rogue Doll",
+      "count": 3
+    },
+    {
+      "id": 70781052,
+      "name": "Summoned Skull",
+      "count": 2
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 2
+    },
+    {
+      "id": 91595718,
+      "name": "Book of Secret Arts",
+      "count": 3
+    },
+    {
+      "id": 4031928,
+      "name": "Change of Heart",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 2
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 73915051,
+      "name": "Scapegoat",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 72302403,
+      "name": "Swords of Revealing Light",
+      "count": 1
+    },
+    {
+      "id": 97077563,
+      "name": "Call of the Haunted",
+      "count": 1
+    },
+    {
+      "id": 98299011,
+      "name": "Gift of The Mystical Elf",
+      "count": 3
+    },
+    {
+      "id": 44095762,
+      "name": "Mirror Force",
+      "count": 1
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 2
+    }
+  ],
+  "extra": []
+}

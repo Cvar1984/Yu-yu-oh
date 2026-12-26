@@ -19,7 +19,7 @@ const dist = process.env.DIST || path.join(root, 'web/play/dist');
 const games = Number(process.argv[2] || 2), seed0 = Number(process.argv[3] || 1);
 const deckDir = process.env.DECKS;
 const pool = deckDir ? fs.readdirSync(deckDir).filter((f) => f.endsWith('.json')).sort() : null;
-const covered = {}, auto = !!process.env.AUTO;
+const covered = {}, auto = !!process.env.AUTO, wins = [];
 
 function answer(url) {
   const file = url.replace(/^https?:\/\/[^/]+\//, '');
@@ -41,7 +41,8 @@ async function page() {
     beforeParse(w) {
       w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
       Object.defineProperty(w, 'crypto', { value: { getRandomValues: (a) => { for (let i = 0; i < a.length; i++) a[i] = (i * 37 + 11) & 255; return a; } } });
-      w.fetch = async (u) => {
+      w.fetch = async (u, o) => {
+        if (o?.method === 'POST') { wins.push([u, o.body]); return { ok: true }; }
         const b = answer(String(u));
         const buf = b && b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
         return { ok: !!b, status: b ? 200 : 404, text: async () => b.toString('utf8'), json: async () => JSON.parse(b.toString('utf8')), arrayBuffer: async () => buf };
@@ -75,7 +76,7 @@ function checkGlow(w) {
 
 (async () => {
   let { w, errors } = await page();
-  let total = 0, cancels = 0, asked = 0, green = 0, passed = 0, held = 0; const kinds = {};
+  let won_games = 0, total = 0, cancels = 0, asked = 0, green = 0, passed = 0, held = 0; const kinds = {};
   for (let g = 0; g < games; g++) {
     const seed = seed0 + g;
     let rng = seed * 7919 + 17;
@@ -111,7 +112,15 @@ function checkGlow(w) {
         if (w.eval('responding(state.view)')) { if (w.eval('state.view.asks.length')) asked++; else green++; }
         const v = JSON.parse(w.eval('JSON.stringify({ a: state.view.actions, over: state.view.result, choice: state.view.choice, error: state.error })'));
         if (v.error) throw new Error('the engine stopped: ' + v.error);
-        if (v.over !== null || !v.a.length) break;
+        if (v.over !== null || !v.a.length) {
+          await new Promise((r) => setTimeout(r, 60));
+          const won = !!v.over?.startsWith('You win'), sent = wins.splice(0);
+          if (sent.length !== (won ? 1 : 0)) throw new Error(`${sent.length} records saved after: ${v.over}`);
+          if (won && (sent[0][0] !== 'win' || !/"Win":\{"winner":0/.test(sent[0][1].trim().split('\n').pop()))) throw new Error('not the record of a won duel');
+          if (won && !w.document.getElementById('main').textContent.includes('Game saved.')) throw new Error('the page does not say the game was saved');
+          won_games += won;
+          break;
+        }
         const text = w.document.getElementById('main').textContent;
         if (/undefined|\bNaN\b|\[object/.test(text)) throw new Error('broken text on the page: ' + text.match(/.{40}(undefined|NaN|\[object).{0,40}/s)?.[0]);
         if (v.choice && !w.document.querySelector('.choicehead .cwho')?.textContent.includes(v.choice.name)) throw new Error('a choice does not name its effect: ' + v.choice.name);
@@ -158,7 +167,7 @@ function checkGlow(w) {
   const same = await reload('state.build'), other = await reload('"another build"');
   if (!same.on || !same.saved) { console.log('FAIL: a saved duel did not go on: ' + same.text.slice(0, 200)); process.exitCode = 1; }
   if (other.on || other.saved || !/game was updated/.test(other.text)) { console.log('FAIL: a duel of another build went on'); process.exitCode = 1; }
-  console.log(`${games} games, ${total} moves made on the page: ${JSON.stringify(kinds)}; cards activated: ${Object.keys(covered).length}; asked to respond ${asked} times, green only ${green}${auto ? `, passed by itself ${passed}, held open ${held}` : ''}`);
+  console.log(`${games} games, ${won_games} won and saved, ${total} moves made on the page: ${JSON.stringify(kinds)}; cards activated: ${Object.keys(covered).length}; asked to respond ${asked} times, green only ${green}${auto ? `, passed by itself ${passed}, held open ${held}` : ''}`);
   if (process.env.COVER) fs.writeFileSync(process.env.COVER, JSON.stringify(Object.fromEntries(Object.entries(covered).map(([k, s]) => [k, [...s]]))));
   w.close();
 })().catch((e) => { console.error('FAIL', e.stack); process.exit(1); });

@@ -309,3 +309,61 @@ Unlike the gates judged alone, no candidate got worse, but none was clearly
 better: `data/networks/search.bpk` is this method's plateau on this CPU (576
 games a generation, about 2 hours each). More games a generation, on the
 owner's GPU machine, is the next step.
+
+## Any setup, again (2026-12-26)
+
+The owner beat the search bot with their Exodia deck on turn 5 (the bot
+judged its chances 62 to 65% a turn before) and asked for one network that
+builds a deck and plays against any setup. No specialist for one deck.
+
+What we found, the networks alone on `data/bench` (the same deck on both
+sides, seeds 102000000 to 107000000):
+
+| Decks | Shipped `best.bpk` against the one before it (2026-12-19) |
+| --- | --- |
+| 24 random piles and mutants (6,000 games) | **40.2% ±1.2** |
+| 16 random piles (3,200) | 37.5% ±1.7 |
+| 16 decks filled around six random cards (3,200) | 48.7% ±1.7 |
+| 8 mutants of the owner's (1,600) | 46.6% ±2.4 |
+
+So learning on eight decks kept its playing on those and lost it elsewhere,
+and `tools/ship_check.py`, which looked only at the owner's two decks, called
+it as strong. The check now judges the held-out decks too.
+
+**Trial on the phone**: 2,800 games of the 2026-12-19 network alone over 700
+random pairs of 163 varied decks (`build/pool-wide`: `gen-decks` seeds 201 to
+208, the shipped decks), then `ygo imitate records/wide --from
+data/networks/best.bpk --epochs 2 --learning-rate 3e-4 --seed 7`
+(`checkpoints/wide-1.bpk`, git-ignored):
+
+| Test | Result |
+| --- | --- |
+| Alone against `best.bpk`, random piles (3,200) | 61.1% ±1.7 |
+| With search against `search.bpk`, 40 held-out decks (800) | 50.3% ±3.5 |
+| `best.bpk` in that test, the first 24 decks (480) | 46.8% ±4.5 |
+| The 2026-12-19 network in that test, 40 decks (800) | 46.1% ±3.5 |
+| Its own deck, 100 games (`best.bpk`'s: 80.0% ±7.8) | 40.0% ±9.6 |
+
+Varied decks bring the playing back in 35 minutes, and one network can keep
+up with the separate search network; but learned alone, playing makes it
+forget the picks. So the next Kaggle session trains both at once on the 163
+decks: 30 rounds of `--keep-playing` with the 2026-12-19 network as teacher,
+then its own search games against `search.bpk`. `play_alone` teaches the
+game's result as the value again, not the teacher's own.
+
+**Faster first (2026-12-27)**: before that session the slow parts were
+measured and rewritten, with 2,000 recorded games staying byte for byte the
+same.
+
+| Part | Before | After |
+| --- | --- | --- |
+| 8 games with search on both sides, one phone core | 16.1 s | 3.4 s |
+| 300 games of the network alone, one phone core | 2.23 s | 0.68 s |
+
+`Judge` reads decisions in short (`encode::Decision`) and keeps what each
+card adds; the engine asks the costly negation question last; the `ygo`
+binary uses `mimalloc`. Training batches are prepared ahead on every core
+(`imitation::ahead`); what that brings on the GPU is not measured yet. The
+job tries batches of 128 to 1,024 at its start and takes the fastest that
+learns as well as 128. Hand-written assembly was not needed: the compiler
+already turns the network's inner loops into vector instructions.

@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-013",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 21417692,
+      "name": "Dark Elf",
+      "count": 1
+    },
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 2
+    },
+    {
+      "id": 8471389,
+      "name": "Giga-Tech Wolf",
+      "count": 3
+    },
+    {
+      "id": 84620194,
+      "name": "Girochin Kuwagata",
+      "count": 3
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 1
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 3
+    },
+    {
+      "id": 70781052,
+      "name": "Summoned Skull",
+      "count": 1
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 1
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 25880422,
+      "name": "Block Attack",
+      "count": 3
+    },
+    {
+      "id": 91595718,
+      "name": "Book of Secret Arts",
+      "count": 3
+    },
+    {
+      "id": 4031928,
+      "name": "Change of Heart",
+      "count": 1
+    },
+    {
+      "id": 53129443,
+      "name": "Dark Hole",
+      "count": 1
+    },
+    {
+      "id": 56594520,
+      "name": "Gaia Power",
+      "count": 3
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 3
+    },
+    {
+      "id": 99597615,
+      "name": "Malevolent Nuzzler",
+      "count": 3
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 55144522,
+      "name": "Pot of Greed",
+      "count": 1
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 97077563,
+      "name": "Call of the Haunted",
+      "count": 1
+    },
+    {
+      "id": 44095762,
+      "name": "Mirror Force",
+      "count": 1
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 1
+    }
+  ],
+  "extra": []
+}

@@ -1,25 +1,32 @@
 //! Imitation (M6 step 4): the network learns to choose what a teacher bot
 //! chose and to foresee who won, from game records (`ygo sim --record`).
 //!
-//! Records are small (the actions), encoded decisions are not (about
-//! 80 KB each), so each epoch replays the records and encodes the
-//! teacher's decisions as it goes, mixing them in a pool before batching.
+//! Records are small (the actions), the numbers of a decision are not (about
+//! 120 KB each), so each epoch replays the records, mixes the teacher's
+//! decisions in their short form in a pool, and writes them out in full only
+//! for their batch. All of it runs ahead on every core (`ahead`), so that
+//! the training itself never waits for it.
 //! Every `holdout`-th record is kept out of training to measure how often
 //! the network agrees with the teacher on games it never saw.
+
+use std::collections::VecDeque;
+use std::sync::mpsc::{Receiver, sync_channel};
+use std::sync::{Arc, Mutex};
+use std::thread::Scope;
 
 use burn::optim::{AdamConfig, GradientsParams};
 use burn::prelude::*;
 use burn::tensor::activation::log_softmax;
 use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
-use ygo_ai::encode::{Encoded, encode};
-use ygo_ai::neural::{Inputs, Net};
+use ygo_ai::encode::{Decision, Encoded, decision};
+use ygo_ai::neural::{Net, Padded};
 use ygo_engine::{GameRecord, GameResult, PlayerView, RecordError, Shared};
 
 /// One decision to learn from.
 #[derive(Debug, Clone)]
 pub struct Sample {
-    pub encoded: Encoded,
+    pub decision: Decision,
     /// The teacher's action, as an index into the legal actions.
     pub action: usize,
     /// The target over the legal actions, summing to 1: all on `action`
@@ -55,7 +62,7 @@ pub fn samples(
             let mut policy = vec![0.0; view.actions().len()];
             policy[action] = 1.0;
             out.push(Sample {
-                encoded: encode(&view),
+                decision: decision(&view),
                 action,
                 policy,
                 value,
@@ -106,7 +113,7 @@ pub struct Picks<'a> {
     /// The samples of deck `i`; the seed differs each epoch, so other parts
     /// of the deck are seen (`building::samples`).
     #[allow(clippy::type_complexity)]
-    pub samples_of: &'a dyn Fn(usize, u64) -> Vec<Sample>,
+    pub samples_of: &'a (dyn Fn(usize, u64) -> Vec<Sample> + Sync),
 }
 
 /// What one epoch did.
@@ -127,24 +134,124 @@ pub struct Epoch {
     pub seconds: f64,
 }
 
-/// Held-out agreement and value error of `net` on `samples`.
-fn evaluate(net: &Net, samples: &[Sample], batch: usize, device: &Device) -> (f32, f32) {
-    let (mut agree, mut error) = (0usize, 0.0f32);
-    for chunk in samples.chunks(batch) {
-        let encoded: Vec<Encoded> = chunk.iter().map(|s| s.encoded.clone()).collect();
-        let (logits, values) = net.forward(&Inputs::new(&encoded, device));
-        let width = logits.dims()[1];
-        let logits: Vec<f32> = logits.into_data().try_to_vec::<f32>().expect("f32");
-        let values: Vec<f32> = values.into_data().try_to_vec::<f32>().expect("f32");
-        for (i, s) in chunk.iter().enumerate() {
-            let row = &logits[i * width..i * width + s.encoded.action_count()];
-            let best = (0..row.len())
-                .max_by(|&a, &b| row[a].total_cmp(&row[b]))
-                .unwrap_or(0);
-            agree += usize::from(best == s.action);
-            error += (values[i] - s.value).powi(2);
+/// `work` done on each of `items` by every core, ahead of the reader but
+/// only a few results; they come in the order of the items.
+fn ahead<'s, T: 's, R: Send + 's>(
+    scope: &'s Scope<'s, '_>,
+    items: impl Iterator<Item = T> + Send + 's,
+    work: impl Fn(T) -> R + Send + Sync + 's,
+) -> impl Iterator<Item = R> + Send + 's {
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let (queue, results) = sync_channel::<Receiver<R>>(threads);
+    let source = Arc::new((Mutex::new((items.fuse(), queue)), work));
+    for _ in 0..threads {
+        let source = source.clone();
+        scope.spawn(move || {
+            loop {
+                let (done, result) = sync_channel(1);
+                // The place in the queue is taken together with the item.
+                let item = {
+                    let mut next = source.0.lock().expect("no other worker panicked");
+                    let Some(item) = next.0.next() else { return };
+                    if next.1.send(result).is_err() {
+                        return; // The reader stopped early.
+                    }
+                    item
+                };
+                let _ = done.send((source.1)(item));
+            }
+        });
+    }
+    let results = results.into_iter();
+    results.map(|r| r.recv().expect("no worker panicked"))
+}
+
+/// A batch in main memory, ready for the network.
+struct Batch {
+    /// Of deck picks (`Picks`), not of games.
+    picks: bool,
+    size: usize,
+    x: Padded,
+    policy: TensorData,
+    value: TensorData,
+}
+
+impl Batch {
+    fn new(samples: &[Sample], picks: bool, shared: &Shared) -> Self {
+        let full: Vec<Encoded> = samples.iter().map(|s| s.decision.full(shared)).collect();
+        let x = Padded::new(&full);
+        let (size, width) = (samples.len(), x.actions());
+        let mut policy = vec![0.0f32; size * width];
+        for (row, s) in policy.chunks_mut(width).zip(samples) {
+            row[..s.policy.len()].copy_from_slice(&s.policy);
+        }
+        let value: Vec<f32> = samples.iter().map(|s| s.value).collect();
+        Self {
+            picks,
+            size,
+            x,
+            policy: TensorData::new(policy, vec![size, width]),
+            value: TensorData::new(value, vec![size]),
         }
     }
+}
+
+/// Samples waiting to be mixed and batched.
+struct Mixer {
+    waiting: Vec<Sample>,
+    /// Batches are cut when this many wait, down to half of it.
+    room: usize,
+    batch: usize,
+}
+
+impl Mixer {
+    /// Mixes the waiting samples and cuts batches; with `all`, until none
+    /// is left.
+    fn cut(&mut self, all: bool, rng: &mut ChaCha8Rng) -> Vec<Vec<Sample>> {
+        let mut out = Vec::new();
+        for i in (1..self.waiting.len()).rev() {
+            self.waiting
+                .swap(i, (rng.next_u64() % (i as u64 + 1)) as usize);
+        }
+        while self.waiting.len() >= self.batch || (all && !self.waiting.is_empty()) {
+            let left = self.waiting.len().saturating_sub(self.batch);
+            out.push(self.waiting.split_off(left));
+            if !all && left < self.room / 2 {
+                break;
+            }
+        }
+        out
+    }
+}
+
+/// Held-out agreement and value error of `net` on `samples`.
+fn evaluate(
+    net: &Net,
+    samples: &[Sample],
+    shared: &Shared,
+    batch: usize,
+    device: &Device,
+) -> (f32, f32) {
+    let (mut agree, mut error) = (0usize, 0.0f32);
+    std::thread::scope(|scope| {
+        let batches = ahead(scope, samples.chunks(batch), |chunk| {
+            (chunk, Batch::new(chunk, false, shared))
+        });
+        for (chunk, b) in batches {
+            let (logits, values) = net.forward(&b.x.on(device));
+            let width = logits.dims()[1];
+            let logits: Vec<f32> = logits.into_data().try_to_vec::<f32>().expect("f32");
+            let values: Vec<f32> = values.into_data().try_to_vec::<f32>().expect("f32");
+            for (i, s) in chunk.iter().enumerate() {
+                let row = &logits[i * width..i * width + s.decision.action_count()];
+                let best = (0..row.len())
+                    .max_by(|&a, &b| row[a].total_cmp(&row[b]))
+                    .unwrap_or(0);
+                agree += usize::from(best == s.action);
+                error += (values[i] - s.value).powi(2);
+            }
+        }
+    });
     let n = samples.len().max(1) as f32;
     (agree as f32 / n, error / n)
 }
@@ -155,7 +262,7 @@ pub fn train(
     net: Net,
     records: &[GameRecord],
     shared: &Shared,
-    teacher: &dyn Fn(&str) -> bool,
+    teacher: &(dyn Fn(&str) -> bool + Sync),
     opts: &Options,
     report: &mut dyn FnMut(&Epoch),
 ) -> Result<Net, RecordError> {
@@ -164,6 +271,7 @@ pub fn train(
         records.len(),
         &|i| samples(&records[i], shared, teacher),
         None,
+        shared,
         opts,
         report,
     )
@@ -172,15 +280,16 @@ pub fn train(
 /// Trains `net` on the samples of `games` games, `samples_of(i)` giving
 /// game `i`'s (encoded again each epoch, so memory holds only the games),
 /// and on the `picks` of scored decks, in batches of their own. Only games
-/// are held out.
+/// are held out. `shared` is the card pool of them all.
 /// The policy loss is the cross-entropy against each sample's target.
 /// The training runs on `opts.device`; the network returned is back on
 /// the device `net` was on, ready to play or save.
 pub fn train_on(
     mut net: Net,
     games: usize,
-    samples_of: &dyn Fn(usize) -> Result<Vec<Sample>, RecordError>,
+    samples_of: &(dyn Fn(usize) -> Result<Vec<Sample>, RecordError> + Sync),
     picks: Option<&Picks>,
+    shared: &Shared,
     opts: &Options,
     report: &mut dyn FnMut(&Epoch),
 ) -> Result<Net, RecordError> {
@@ -202,7 +311,7 @@ pub fn train_on(
         }
     }
     // Epoch 0: the network before training, as a baseline.
-    let (agreement, value_error) = evaluate(&net, &held_out, opts.batch, &plain);
+    let (agreement, value_error) = evaluate(&net, &held_out, shared, opts.batch, &plain);
     report(&Epoch {
         epoch: 0,
         samples: 0,
@@ -224,74 +333,93 @@ pub fn train_on(
         for i in (1..order.len()).rev() {
             order.swap(i, (rng.next_u64() % (i as u64 + 1)) as usize);
         }
+        let mut rng = ChaCha8Rng::seed_from_u64(rng.next_u64());
+        let order: Vec<(usize, u64)> = order.into_iter().map(|i| (i, rng.next_u64())).collect();
         let mut seen = 0usize;
         // Summed loss and batches, of the games and of the picks.
         let mut losses = [(0.0f32, 0usize); 2];
-        let mut pool: Vec<Sample> = Vec::with_capacity(opts.pool + 512);
-        let mut pick_pool: Vec<Sample> = Vec::new();
-        // (what the pool holds, its size, the batch)
-        let game_sizes = (0, opts.pool, opts.batch);
-        let pick_sizes = (1, 4 * opts.pick_batch, opts.pick_batch);
-        let mut step = |batch: Vec<Sample>, trained: Net| -> (Net, f32) {
-            let encoded: Vec<Encoded> = batch.iter().map(|s| s.encoded.clone()).collect();
-            let x = Inputs::new(&encoded, &device);
-            let n = batch.len();
-            let width = x.action_mask.dims()[1];
-            let mut policy = vec![0.0f32; n * width];
-            for (i, s) in batch.iter().enumerate() {
-                policy[i * width..i * width + s.policy.len()].copy_from_slice(&s.policy);
-            }
-            let target = Tensor::<2>::from_data(TensorData::new(policy, vec![n, width]), &device);
-            let value = Tensor::<1>::from_data(
-                TensorData::new(batch.iter().map(|s| s.value).collect::<Vec<_>>(), vec![n]),
-                &device,
-            );
-            let (logits, v) = trained.forward(&x);
-            let cross_entropy = -(log_softmax(logits, 1) * target).sum_dim(1).mean();
-            let loss = cross_entropy + (v - value).powf_scalar(2.0).mean();
-            let l = loss.clone().into_scalar::<f32>();
-            let grads = GradientsParams::from_grads(loss.backward(), &trained);
-            (optimizer.step(opts.learning_rate, trained, grads), l)
-        };
-        let mut drain = |pool: &mut Vec<Sample>,
-                         (kind, size, batch_size): (usize, usize, usize),
-                         all: bool,
-                         trained: &mut Net,
-                         rng: &mut ChaCha8Rng| {
-            for i in (1..pool.len()).rev() {
-                pool.swap(i, (rng.next_u64() % (i as u64 + 1)) as usize);
-            }
-            while pool.len() >= batch_size || (all && !pool.is_empty()) {
-                let take = pool.len().min(batch_size);
-                let batch: Vec<Sample> = pool.drain(pool.len() - take..).collect();
-                seen += batch.len();
-                let (next, l) = step(batch, trained.clone());
-                *trained = next;
-                losses[kind].0 += l;
-                losses[kind].1 += 1;
-                if !all && pool.len() < size / 2 {
-                    break;
+        std::thread::scope(|scope| -> Result<(), RecordError> {
+            let mut samples = ahead(scope, order.into_iter(), |(i, seed)| {
+                match (training.get(i), picks) {
+                    (Some(&game), _) => samples_of(game).map(|s| (false, s)),
+                    (None, Some(p)) => Ok((true, (p.samples_of)(i - training.len(), seed))),
+                    (None, None) => unreachable!("no deck without picks"),
+                }
+            });
+            let mixer = |room, batch| Mixer {
+                waiting: Vec::new(),
+                room,
+                batch,
+            };
+            let mut mixers = [
+                mixer(opts.pool, opts.batch),
+                mixer(4 * opts.pick_batch, opts.pick_batch),
+            ];
+            let mut ready = VecDeque::new();
+            let mut over = false;
+            let mixed = std::iter::from_fn(move || {
+                loop {
+                    if let Some(batch) = ready.pop_front() {
+                        return Some(batch);
+                    }
+                    if over {
+                        return None;
+                    }
+                    match samples.next() {
+                        Some(Ok((picks, new))) => {
+                            let m = &mut mixers[usize::from(picks)];
+                            m.waiting.extend(new);
+                            if m.waiting.len() >= m.room {
+                                let cut = m.cut(false, &mut rng).into_iter();
+                                ready.extend(cut.map(|b| Ok((picks, b))));
+                            }
+                        }
+                        Some(Err(e)) => ready.push_back(Err(e)),
+                        None => {
+                            over = true;
+                            for (m, picks) in mixers.iter_mut().zip([false, true]) {
+                                let cut = m.cut(true, &mut rng).into_iter();
+                                ready.extend(cut.map(|b| Ok((picks, b))));
+                            }
+                        }
+                    }
+                }
+            });
+            let batches = ahead(scope, mixed, |next: Result<_, RecordError>| {
+                next.map(|(picks, samples): (bool, Vec<Sample>)| {
+                    Batch::new(&samples, picks, shared)
+                })
+            });
+            // Losses still on the device: reading one waits for the device,
+            // so they are read a few at a time.
+            let mut unread: Vec<(usize, Tensor<1>)> = Vec::new();
+            let mut read = |unread: &mut Vec<(usize, Tensor<1>)>| {
+                for (kind, loss) in unread.drain(..) {
+                    losses[kind].0 += loss.into_scalar::<f32>();
+                    losses[kind].1 += 1;
+                }
+            };
+            for batch in batches {
+                let batch = batch?;
+                seen += batch.size;
+                let target = Tensor::<2>::from_data(batch.policy, &device);
+                let value = Tensor::<1>::from_data(batch.value, &device);
+                let (logits, v) = trained.forward(&batch.x.on(&device));
+                let cross_entropy = -(log_softmax(logits, 1) * target).sum_dim(1).mean();
+                let loss = cross_entropy + (v - value).powf_scalar(2.0).mean();
+                unread.push((usize::from(batch.picks), loss.clone().inner()));
+                let grads = GradientsParams::from_grads(loss.backward(), &trained);
+                trained = optimizer.step(opts.learning_rate, trained.clone(), grads);
+                if unread.len() == 8 {
+                    read(&mut unread);
                 }
             }
-        };
-        for &i in &order {
-            if let Some(&game) = training.get(i) {
-                pool.extend(samples_of(game)?);
-                if pool.len() >= opts.pool {
-                    drain(&mut pool, game_sizes, false, &mut trained, &mut rng);
-                }
-            } else if let Some(picks) = picks {
-                pick_pool.extend((picks.samples_of)(i - training.len(), rng.next_u64()));
-                if pick_pool.len() >= pick_sizes.1 {
-                    drain(&mut pick_pool, pick_sizes, false, &mut trained, &mut rng);
-                }
-            }
-        }
-        drain(&mut pool, game_sizes, true, &mut trained, &mut rng);
-        drain(&mut pick_pool, pick_sizes, true, &mut trained, &mut rng);
+            read(&mut unread);
+            Ok(())
+        })?;
         let [loss, pick_loss] = losses.map(|(sum, n)| sum / n as f32);
         let playing = trained.valid().to_device(&plain);
-        let (agreement, value_error) = evaluate(&playing, &held_out, opts.batch, &plain);
+        let (agreement, value_error) = evaluate(&playing, &held_out, shared, opts.batch, &plain);
         report(&Epoch {
             epoch,
             samples: seen,
@@ -304,4 +432,24 @@ pub fn train_on(
         });
     }
     Ok(trained.valid().to_device(&home))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ahead;
+
+    #[test]
+    fn work_done_ahead_comes_in_order_and_stops_with_its_reader() {
+        std::thread::scope(|scope| {
+            let doubled: Vec<u64> = ahead(scope, 0..500u64, |i| {
+                // Later items finish first.
+                std::thread::sleep(std::time::Duration::from_micros(500 - i));
+                2 * i
+            })
+            .collect();
+            assert!(doubled.iter().copied().eq((0..500).map(|i| 2 * i)));
+            // A reader that stops early (a broken record) holds nobody up.
+            assert_eq!(ahead(scope, 0.., |i: u64| i).nth(3), Some(3));
+        });
+    }
 }

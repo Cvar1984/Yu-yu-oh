@@ -26,7 +26,7 @@ fn the_network_learns_a_good_deck_and_a_forecast() {
     // The policy target of a part is what is missing from it.
     for s in &samples(&pool, &good, 0.8, true, 5, 1)[1..] {
         assert!((s.policy.iter().sum::<f32>() - 1.0).abs() < 1e-5);
-        assert_eq!(s.policy.len(), s.encoded.action_count());
+        assert_eq!(s.policy.len(), s.decision.action_count());
         assert_eq!(s.value, 0.6);
     }
     let decks = [(&good, 0.8, true), (&bad, 0.2, false)];
@@ -61,6 +61,7 @@ fn the_network_learns_a_good_deck_and_a_forecast() {
         0,
         &|_| unreachable!("no games"),
         Some(&picks),
+        &pool.shared,
         &opts,
         &mut |e| assert!(e.epoch == 0 || e.samples == 18, "{e:?}"),
     )

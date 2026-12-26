@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-008",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 5388481,
+      "name": "Darkfire Soldier #1",
+      "count": 3
+    },
+    {
+      "id": 11324436,
+      "name": "Electric Snake",
+      "count": 3
+    },
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 2
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 1
+    },
+    {
+      "id": 22910685,
+      "name": "Green Phantom King",
+      "count": 3
+    },
+    {
+      "id": 28546905,
+      "name": "Illusionist Faceless Mage",
+      "count": 1
+    },
+    {
+      "id": 77585513,
+      "name": "Jinzo",
+      "count": 1
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 3
+    },
+    {
+      "id": 15401633,
+      "name": "Kagemusha of the Blue Flame",
+      "count": 3
+    },
+    {
+      "id": 83011277,
+      "name": "Mystic Tomato",
+      "count": 2
+    },
+    {
+      "id": 30532390,
+      "name": "Sky Scout",
+      "count": 3
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 2
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 53129443,
+      "name": "Dark Hole",
+      "count": 1
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 1
+    },
+    {
+      "id": 19613556,
+      "name": "Heavy Storm",
+      "count": 1
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 55144522,
+      "name": "Pot of Greed",
+      "count": 1
+    },
+    {
+      "id": 12580477,
+      "name": "Raigeki",
+      "count": 1
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 72302403,
+      "name": "Swords of Revealing Light",
+      "count": 1
+    },
+    {
+      "id": 4178474,
+      "name": "Raigeki Break",
+      "count": 3
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 1
+    }
+  ],
+  "extra": []
+}

@@ -72,6 +72,8 @@ fn rules_match_the_committed_defaults() {
 fn committed_rules_file_parses() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/rules.toml");
     let rules = Rules::load(&path).expect("config/rules.toml is valid");
+    // Owner, 2026-12-26.
+    assert!(rules.cards.call_of_the_haunted_leaves_with_monster);
     assert_eq!(rules.cards.banlist, Path::new("data/banlist.json"));
 }
 

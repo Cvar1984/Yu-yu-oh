@@ -129,9 +129,10 @@ impl MctsPlayer {
                 g.apply(&only).expect("the only legal action");
                 continue;
             }
-            let view = PlayerView::new(&g).expect("a running game has a decision");
-            let player = view.player();
+            let decision = g.pending_decision();
+            let player = decision.expect("a running game has a decision").player;
             if !tree[node].evaluated {
+                let view = PlayerView::new(&g).expect("a running game has a decision");
                 let (priors, value) = self.judge(&view);
                 let n = &mut tree[node];
                 n.evaluated = true;
@@ -148,8 +149,8 @@ impl MctsPlayer {
                 break (player, f64::from(value));
             }
             // Moves legal in this sample that no earlier sample had.
-            let fresh = 1.0 / view.actions().len() as f64;
-            for action in view.actions() {
+            let fresh = 1.0 / g.actions().len() as f64;
+            for action in g.actions() {
                 if !tree[node]
                     .edges
                     .iter()
@@ -162,7 +163,7 @@ impl MctsPlayer {
             let edges = &mut tree[node].edges;
             let mut best: Option<(f64, usize)> = None;
             for (i, e) in edges.iter_mut().enumerate() {
-                if e.player != player || !view.actions().contains(&e.action) {
+                if e.player != player || !g.actions().contains(&e.action) {
                     continue;
                 }
                 e.available += 1;

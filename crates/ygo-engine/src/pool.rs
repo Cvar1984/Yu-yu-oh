@@ -1,4 +1,6 @@
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use ygo_data::{CardDb, CardId, CardKind, Rules};
@@ -104,7 +106,36 @@ impl CardStats {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CardPool {
     cards: Vec<CardStats>,
-    by_id: HashMap<CardId, CardIndex>,
+    by_id: HashMap<CardId, CardIndex, QuickHash>,
+}
+
+/// For maps whose keys are numbers of our own: many times quicker than the
+/// standard hasher, which guards against keys chosen by an attacker.
+pub type QuickHash = BuildHasherDefault<QuickHasher>;
+
+#[derive(Default, Clone)]
+pub struct QuickHasher(u64);
+
+impl Hasher for QuickHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.write_u64(u64::from(*b));
+        }
+    }
+    fn write_u32(&mut self, x: u32) {
+        self.write_u64(u64::from(x));
+    }
+    fn write_u64(&mut self, x: u64) {
+        self.0 = (self.0.rotate_left(23) ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+    fn write_u128(&mut self, x: u128) {
+        self.write_u64(x as u64);
+        self.write_u64((x >> 64) as u64);
+    }
+    fn finish(&self) -> u64 {
+        // The map takes its place from the low bits: bring the mixed ones down.
+        self.0 ^ (self.0 >> 32)
+    }
 }
 
 impl CardPool {
@@ -207,6 +238,9 @@ pub struct Shared {
     /// One slot per pool index: which rarely used hooks the card's script
     /// has (`HOOK_*` bits), so a game without them never scans for them.
     pub(crate) hooks: Vec<u8>,
+    /// Room for what a reader of games works out once per pool (what
+    /// `ygo_ai::encode` makes of each card).
+    pub notes: std::sync::OnceLock<Arc<dyn std::any::Any + Send + Sync>>,
 }
 
 /// A script with a `negate` hook.
@@ -222,6 +256,9 @@ pub(crate) const HOOK_REVEAL: u8 = 16;
 /// A script with an `untargetable` hook (Lord of D.).
 pub(crate) const HOOK_TARGET: u8 = 32;
 
+/// A script with `Tag::HandPlayToll`.
+pub(crate) const HOOK_TOLL: u8 = 64;
+
 fn hooks_of(script: &CardScript) -> u8 {
     let reveals = [
         Tag::RevealHands,
@@ -230,7 +267,12 @@ fn hooks_of(script: &CardScript) -> u8 {
     ]
     .iter()
     .any(|t| script.has(*t));
-    let start = if reveals { HOOK_REVEAL } else { 0 };
+    let toll = if script.has(Tag::HandPlayToll) {
+        HOOK_TOLL
+    } else {
+        0
+    };
+    let start = toll | if reveals { HOOK_REVEAL } else { 0 };
     script.effects.iter().fold(start, |bits, e| {
         bits | if e.negate.is_some() { HOOK_NEGATE } else { 0 }
             | if e.forbid.is_some() { HOOK_FORBID } else { 0 }
@@ -273,6 +315,7 @@ impl Shared {
             pool,
             scripts,
             hooks,
+            notes: Default::default(),
         }
     }
 
@@ -283,6 +326,7 @@ impl Shared {
             pool: self.pool.clone(),
             scripts: self.scripts.clone(),
             hooks: self.hooks.clone(),
+            notes: self.notes.clone(),
         }
     }
 

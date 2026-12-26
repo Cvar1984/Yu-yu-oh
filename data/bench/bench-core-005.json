@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "name": "bench-core-005",
+  "for": "enemy",
+  "main": [
+    {
+      "id": 11384280,
+      "name": "Cannon Soldier",
+      "count": 3
+    },
+    {
+      "id": 95178994,
+      "name": "Giant Germ",
+      "count": 1
+    },
+    {
+      "id": 78658564,
+      "name": "Goblin Attack Force",
+      "count": 3
+    },
+    {
+      "id": 94773007,
+      "name": "Jirai Gumo",
+      "count": 2
+    },
+    {
+      "id": 38369349,
+      "name": "Manga Ryu-Ran",
+      "count": 3
+    },
+    {
+      "id": 83011277,
+      "name": "Mystic Tomato",
+      "count": 2
+    },
+    {
+      "id": 83464209,
+      "name": "Mystical Sheep #2",
+      "count": 3
+    },
+    {
+      "id": 70781052,
+      "name": "Summoned Skull",
+      "count": 1
+    },
+    {
+      "id": 66362965,
+      "name": "The Fiend Megacyber",
+      "count": 1
+    },
+    {
+      "id": 78010363,
+      "name": "Witch of the Black Forest",
+      "count": 1
+    },
+    {
+      "id": 80741828,
+      "name": "Witch's Apprentice",
+      "count": 3
+    },
+    {
+      "id": 81380218,
+      "name": "Chorus of Sanctuary",
+      "count": 3
+    },
+    {
+      "id": 79571449,
+      "name": "Graceful Charity",
+      "count": 2
+    },
+    {
+      "id": 83764718,
+      "name": "Monster Reborn",
+      "count": 1
+    },
+    {
+      "id": 55144522,
+      "name": "Pot of Greed",
+      "count": 1
+    },
+    {
+      "id": 73915051,
+      "name": "Scapegoat",
+      "count": 2
+    },
+    {
+      "id": 45986603,
+      "name": "Snatch Steal",
+      "count": 1
+    },
+    {
+      "id": 72302403,
+      "name": "Swords of Revealing Light",
+      "count": 1
+    },
+    {
+      "id": 41142615,
+      "name": "The Cheerful Coffin",
+      "count": 3
+    },
+    {
+      "id": 44095762,
+      "name": "Mirror Force",
+      "count": 1
+    },
+    {
+      "id": 4206964,
+      "name": "Trap Hole",
+      "count": 2
+    }
+  ],
+  "extra": []
+}
