@@ -6,7 +6,7 @@ use ygo_ai::neural::{Judge, Net, NeuralPlayer, cpu};
 use ygo_ai::{Player, RandomPlayer, play_game};
 use ygo_engine::testing::{pool_list, shared_from};
 use ygo_engine::{GameRecord, GameResult, GameSetup, PlayerView, Shared};
-use ygo_train::imitation::{Options, samples, train};
+use ygo_train::imitation::{Epoch, Options, samples, train};
 
 fn shared() -> std::sync::Arc<Shared> {
     shared_from(ygo_cards::registry())
@@ -46,7 +46,7 @@ fn samples_are_the_teachers_choices_with_the_result() {
         let value = match r.result {
             Some(GameResult::Win { winner, .. }) if winner.index() == 0 => 1.0,
             Some(GameResult::Win { .. }) => -1.0,
-            _ => 0.0,
+            _ => ygo_ai::DRAW,
         };
         assert!(got.iter().all(|s| s.value == value));
         assert!(
@@ -88,4 +88,41 @@ fn a_short_run_reports_and_plays() {
     let labels = ["neural".to_string(), "random".to_string()];
     let (game, _) = play_game(shared, &GameSetup::new(decks, 3), &mut players, labels).unwrap();
     assert!(game.result().is_some());
+}
+
+/// Two devices share each batch and learn what one learns alone (up to
+/// rounding: the order of the sums differs).
+#[test]
+fn sharing_a_batch_between_devices_changes_nothing() {
+    let shared = shared();
+    let records: Vec<GameRecord> = (10..13).map(record).collect();
+    let start = Net::new(&cpu());
+    let run = |devices: usize| {
+        let opts = Options {
+            epochs: 1,
+            batch: 31, // Not evenly shared.
+            holdout: 3,
+            pool: 64,
+            devices: vec![cpu(); devices],
+            ..Options::default()
+        };
+        let mut last = None;
+        let mut report = |e: &Epoch| last = Some(*e);
+        let teacher = |label: &str| label == "teacher";
+        train(
+            start.clone(),
+            &records,
+            &shared,
+            &teacher,
+            &opts,
+            &mut report,
+        )
+        .unwrap();
+        last.unwrap()
+    };
+    let (one, two) = (run(1), run(2));
+    assert_eq!((one.samples, one.agreement), (two.samples, two.agreement));
+    assert!((one.loss - two.loss).abs() < 1e-3, "{one:?} {two:?}");
+    let error = (one.value_error - two.value_error).abs();
+    assert!(error < 1e-3, "{one:?} {two:?}");
 }

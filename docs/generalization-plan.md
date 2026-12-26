@@ -367,3 +367,25 @@ binary uses `mimalloc`. Training batches are prepared ahead on every core
 job tries batches of 128 to 1,024 at its start and takes the fastest that
 learns as well as 128. Hand-written assembly was not needed: the compiler
 already turns the network's inner loops into vector instructions.
+
+**All shipped networks on the same games (2026-12-27)**: alone, mirrors of the
+40 held-out decks, the same seeds for every network, against the 2026-12-19
+network (2,000 games each, ±2.2):
+
+| Network | Held-out decks |
+| --- | --- |
+| 2026-11-25, first | 47.6% |
+| 2026-11-25, wide | 55.3% |
+| 2026-12-05, card table (`fb98b8d`) | 56.5% |
+| 2026-12-19, the owner's two decks (`b91171a`) | 50% (the yardstick) |
+| 2026-12-21, `search.bpk` | 42.6% |
+| 2026-12-26, `best.bpk` | 45.0% |
+| 2026-12-26, trial `wide-1` | 49.3% |
+
+New seeds, 4,000 games each (±1.5): the 2026-12-05 network beats the
+2026-12-19 one 55.8% and `best.bpk` 62.0% on the held-out decks, and loses to
+them on the owner's two decks (41.6% and 42.0%). With search it is level with
+`search.bpk` on the held-out decks (48.9% ±3.5). So training since 2026-12-05
+bought the owner's decks with general play. The gates did not show it: they
+compare a candidate only with the network before it, on the training decks and
+on new seeds each round.

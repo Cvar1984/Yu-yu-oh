@@ -115,9 +115,10 @@ enum Command {
         #[arg(long, default_value_t = 1)]
         seed: u64,
         /// Where the network trains: `cpu`, or `cuda` or `cuda:<n>` in a
-        /// build with `--features cuda`.
-        #[arg(long, default_value = "cpu", value_parser = ygo_ai::neural::device)]
-        device: ygo_ai::neural::Device,
+        /// build with `--features cuda`. Several share the work:
+        /// `cuda:0,cuda:1`.
+        #[arg(long = "device", default_value = "cpu", value_delimiter = ',', value_parser = ygo_ai::neural::device)]
+        devices: Vec<ygo_ai::neural::Device>,
     },
     /// Self-play training (AlphaZero): the best network's search plays
     /// itself, a candidate learns from the games, and it replaces the best
@@ -192,10 +193,11 @@ enum Command {
         #[arg(long, default_value_t = all_cores())]
         threads: usize,
         /// Where the candidate trains: `cpu`, or `cuda` or `cuda:<n>` in a
-        /// build with `--features cuda`. Self-play and the gate stay on the
-        /// CPU (--threads).
-        #[arg(long, default_value = "cpu", value_parser = ygo_ai::neural::device)]
-        device: ygo_ai::neural::Device,
+        /// build with `--features cuda`. Several share the work:
+        /// `cuda:0,cuda:1`. Self-play and the gate stay on the CPU
+        /// (--threads).
+        #[arg(long = "device", default_value = "cpu", value_delimiter = ',', value_parser = ygo_ai::neural::device)]
+        devices: Vec<ygo_ai::neural::Device>,
         /// Also learn to build decks: this many new ones are tried per
         /// generation (20 is a good start), from every card within the ban
         /// list, scored against the --against decks, else data/decks.
@@ -845,7 +847,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             learning_rate,
             holdout,
             seed,
-            device,
+            devices,
         } => {
             imitate(
                 &bundle,
@@ -864,7 +866,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     learning_rate,
                     holdout,
                     seed,
-                    device,
+                    devices,
                     ..Default::default()
                 },
             )?;
@@ -893,7 +895,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             holdout,
             seed,
             threads,
-            device,
+            devices,
             build,
             build_games,
             resume,
@@ -969,7 +971,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                         learning_rate,
                         holdout,
                         seed,
-                        device,
+                        devices,
                         ..Default::default()
                     },
                     seed,
@@ -1164,7 +1166,7 @@ fn imitate(
         "{} records from {} directories, training on {:?}",
         records.len(),
         dirs.len(),
-        opts.device
+        opts.devices
     );
     let net = ygo_train::imitation::train(net, &records, &shared, &teacher, opts, &mut |e| {
         println!(
