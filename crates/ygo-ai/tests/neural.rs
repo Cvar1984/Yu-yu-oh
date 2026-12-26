@@ -8,10 +8,11 @@ use burn::nn::loss::CrossEntropyLossConfig;
 use burn::optim::{AdamConfig, GradientsParams};
 use burn::prelude::*;
 use ygo_ai::encode::{Decision, Encoded, decision, encode_pick};
+use ygo_ai::mcts::{MctsPlayer, MctsSettings};
 use ygo_ai::neural::{Inputs, Judge, Net, NeuralPlayer, Widths, cpu};
-use ygo_ai::{Player, RandomPlayer};
+use ygo_ai::{DRAW, Player, RandomPlayer};
 use ygo_engine::testing::{pool_list, shared_from};
-use ygo_engine::{Game, GameSetup, PlayerView};
+use ygo_engine::{Action, Game, GameSetup, PlayerView};
 
 fn new_game(seed: u64) -> Game {
     let decks = [pool_list(0), pool_list(2)];
@@ -169,7 +170,6 @@ fn training_lowers_the_loss() {
 
 #[test]
 fn the_network_search_is_repeatable_legal_and_counts_its_visits() {
-    use ygo_ai::mcts::{MctsPlayer, MctsSettings};
     let net = Net::new(&cpu());
     let settings = MctsSettings {
         iterations: 12,
@@ -330,4 +330,26 @@ fn an_added_card_table_changes_nothing_until_trained() {
     }
     let y = Inputs::new(&moved, &device);
     assert_ne!(floats(warm.forward(&x).1), floats(warm.forward(&y).1));
+}
+
+// Owner, 2026-12-27: a draw is punished, for both players, less than a loss.
+#[test]
+fn the_search_dislikes_a_draw() {
+    let decks = [pool_list(0), pool_list(1)];
+    let mut setup = GameSetup::new(decks, 3);
+    setup.max_turns = 1; // Ending the first turn ends the game: a draw.
+    let mut g = Game::new(shared_from(ygo_cards::registry()), &setup).unwrap();
+    while !g.actions().contains(&Action::EndTurn) {
+        let action = g.actions()[0].clone();
+        g.apply(&action).unwrap();
+    }
+    let player = NeuralPlayer::new(Judge::from(&Net::new(&cpu())), 0.0, 1);
+    let settings = MctsSettings {
+        iterations: 300,
+        ..Default::default()
+    };
+    let analysis = MctsPlayer::new(player, settings, 1).analyse(&PlayerView::new(&g).unwrap());
+    let end = analysis.iter().find(|a| a.0 == Action::EndTurn).unwrap();
+    assert!(end.1 > 0, "never tried");
+    assert_eq!(end.2, f64::from(DRAW));
 }

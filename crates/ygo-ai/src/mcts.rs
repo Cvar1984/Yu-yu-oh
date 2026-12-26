@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
-use ygo_engine::{Action, Game, GameResult, PlayerId, PlayerView};
+use ygo_engine::{Action, Game, PlayerId, PlayerView};
 
 use crate::Player;
 use crate::neural::NeuralPlayer;
@@ -116,12 +116,10 @@ impl MctsPlayer {
     fn iterate(&mut self, tree: &mut Vec<Node>, mut g: Game) {
         let mut node = 0;
         let mut path: Vec<(usize, usize)> = Vec::new();
-        let (judge, value) = loop {
+        // What the position reached is worth to each player.
+        let values: [f64; 2] = loop {
             if let Some(result) = g.result() {
-                break match result {
-                    GameResult::Win { winner, .. } => (winner, 1.0),
-                    GameResult::Draw { .. } => (PlayerId(0), 0.0),
-                };
+                break PlayerId::BOTH.map(|p| f64::from(crate::worth(result, p)));
             }
             // A forced move is no choice: it gets no place in the tree.
             if g.actions().len() == 1 {
@@ -146,7 +144,8 @@ impl MctsPlayer {
                         None => n.edges.push(new_edge(player, action, prior)),
                     }
                 }
-                break (player, f64::from(value));
+                let value = f64::from(value);
+                break PlayerId::BOTH.map(|p| if p == player { value } else { -value });
             }
             // Moves legal in this sample that no earlier sample had.
             let fresh = 1.0 / g.actions().len() as f64;
@@ -191,7 +190,7 @@ impl MctsPlayer {
         for (n, e) in path {
             let edge = &mut tree[n].edges[e];
             edge.visits += 1;
-            edge.value += if edge.player == judge { value } else { -value };
+            edge.value += values[edge.player.index()];
         }
     }
 

@@ -126,3 +126,15 @@ fn a_game_alone_is_labelled_with_the_networks_own_moves() {
     }
     assert!(targets.next().is_none() && after_exploring > 0);
 }
+
+#[test]
+fn a_draw_is_taught_as_bad_for_both_players() {
+    let shared = shared_from(ygo_cards::registry());
+    let mut setup = GameSetup::new([pool_list(0), pool_list(1)], 3);
+    setup.max_turns = 2;
+    let judge = Judge::from(&Net::new(&cpu()));
+    let game = play_alone(shared.clone(), &setup, &judge, 0).unwrap();
+    assert!(matches!(game.record.result, Some(GameResult::Draw { .. })));
+    let all = samples(&game, &shared, false).unwrap();
+    assert!(!all.is_empty() && all.iter().all(|s| s.value == ygo_ai::DRAW));
+}

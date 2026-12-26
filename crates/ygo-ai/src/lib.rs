@@ -18,13 +18,28 @@ use rand_core::{Rng, SeedableRng};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use ygo_engine::{Action, Game, GameRecord, GameResult, GameSetup, PlayerView, SetupError, Shared};
+use ygo_engine::{
+    Action, Game, GameRecord, GameResult, GameSetup, PlayerId, PlayerView, SetupError, Shared,
+};
 
 /// Anything that can answer a decision with one of the legal actions.
 pub trait Player {
     /// Returns one of `view.actions()`. The view holds this player's
     /// observation; search bots also play forward in its samples.
     fn choose(&mut self, view: &PlayerView) -> Action;
+}
+
+/// What a draw is worth to both players: a punishment (owner, 2026-12-27),
+/// but less than losing, so a player who is losing still saves the draw.
+pub const DRAW: f32 = -0.5;
+
+/// What `result` is worth to `player`: 1 won, -1 lost.
+pub fn worth(result: GameResult, player: PlayerId) -> f32 {
+    match result {
+        GameResult::Win { winner, .. } if winner == player => 1.0,
+        GameResult::Win { .. } => -1.0,
+        GameResult::Draw { .. } => DRAW,
+    }
 }
 
 /// `play` of 0 to `n` - 1 on `threads` threads, in that order. A thread

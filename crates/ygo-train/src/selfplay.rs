@@ -26,9 +26,10 @@ use rand_core::{Rng, SeedableRng};
 use ygo_ai::encode::decision;
 use ygo_ai::mcts::{MctsPlayer, MctsSettings};
 use ygo_ai::neural::{Judge, NeuralPlayer, pick};
+use ygo_ai::worth;
 use ygo_engine::{
-    Action, Game, GameRecord, GameResult, GameSetup, InstanceId, Location, PlayerView, RecordError,
-    SetupError, Shared, Tag,
+    Action, Game, GameRecord, GameSetup, InstanceId, Location, PlayerView, RecordError, SetupError,
+    Shared, Tag,
 };
 
 use crate::imitation::Sample;
@@ -231,11 +232,8 @@ pub fn samples(
     for (index, a) in game.record.actions.iter().enumerate() {
         if let Some((_, shares)) = next.next_if(|(i, _)| *i == index) {
             let view = PlayerView::new(&state).expect("a recorded action has a decision");
-            let value = match game.record.result {
-                Some(GameResult::Win { winner, .. }) if winner == view.player() => 1.0,
-                Some(GameResult::Win { .. }) => -1.0,
-                _ => 0.0,
-            };
+            let result = game.record.result;
+            let value = result.map_or(0.0, |r| worth(r, view.player()));
             let action = (0..shares.len())
                 .max_by(|&x, &y| shares[x].total_cmp(&shares[y]))
                 .expect("a decision with a choice has actions");
