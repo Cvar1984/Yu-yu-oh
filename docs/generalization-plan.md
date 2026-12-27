@@ -415,3 +415,14 @@ made it worse: their candidates scored 43.6% on average against the best over
 with a test: a sample had no monster to deal under Magical Hats, and Premature
 Burial lost its monster when it went back to the Deck before its effect
 resolved.
+
+**Trials for the next session (2026-12-27, on the phone, 193 decks with the
+theme decks)**: `best.bpk` taught by the 2026-12-05 network for one round of 500
+games goes from 45.0% to 55.5% on the fixed games (±2.2) and still builds decks
+that score 77%; against its teacher on new seeds 48.6% ±1.5 alone and 53.4%
+±3.5 with search. Started from the 2026-12-05 network itself: 53.9%, its decks
+62%. One round of the 2026-12-05 network's search games (400) made it weaker
+alone (44.3% ±1.5 against itself before) and no better with search (50.9%
+±2.8). The last session's search games were played by `search.bpk`, weak on
+unknown decks. So the next one: 10 rounds taught by the 2026-12-05 network,
+then its search games until 10 gates in a row keep the best.
