@@ -449,7 +449,9 @@ pub fn register(r: &mut Registry) {
     // Pay 800 LP, target 1 monster in your Graveyard; Special Summon it in
     // Attack Position and equip it with this card. When this card is
     // destroyed, destroy that monster. The monster is kept in the counter
-    // (plus one), since the link is needed after this card left the field.
+    // (plus one), since the link is needed after this card left the field,
+    // and handed over at activation: the counter ends if the card goes back
+    // to the Deck before the effect resolves.
     r.register(
         PREMATURE_BURIAL,
         CardScript {
@@ -484,8 +486,9 @@ pub fn register(r: &mut Registry) {
                                 ygo_engine::Event::DestroyedByEffect { card, .. } if *card == s.card)
                             })
                     },
+                    cost: Some(|g, ctx| ctx.value = i32::from(g.counter(ctx.source))),
                     ..Effect::trigger(true, |g, ctx| {
-                        let monster = InstanceId(g.counter(ctx.source).wrapping_sub(1));
+                        let monster = InstanceId((ctx.value - 1) as u8);
                         g.destroy(monster, ctx.source);
                         Flow::Done
                     })
