@@ -389,3 +389,29 @@ them on the owner's two decks (41.6% and 42.0%). With search it is level with
 bought the owner's decks with general play. The gates did not show it: they
 compare a candidate only with the network before it, on the training decks and
 on new seeds each round.
+
+**The network alone never fuses (2026-12-27)**: in 200 games with the
+Polymerization theme deck (`data/built/owner_fusion_40.json`) `best.bpk` could
+activate Polymerization in 43% and did so in 0%; The Flute of Summoning Dragon
+2% and 0%. With search (`search.bpk`, 100 evaluations, 60 games) it could in
+41% and did in 35%, the Flute 20% and 16%. Decks tuned by the network alone
+therefore lose their combo cards; training decks need these combos.
+
+**The 163-deck session (Kaggle, 2026-12-27, 11.3 hours, 113 rounds)**: 30
+rounds of the 2026-12-19 network's own play, then 83 of its search games. On
+the fixed games above (±2.2): round 10 53.2%, 20 52.9%, 30 51.6%, 60 51.6%,
+75 48.0%, 90 49.2%, 105 40.9%, 114 48.2%; its `best.bpk` 52.0%. New seeds,
+`best.bpk` of the session:
+
+| Against | Held-out decks | The owner's two decks |
+| --- | --- | --- |
+| shipped `best.bpk`, alone | 55.5% ±1.5 | 40.5% ±1.5 |
+| the 2026-12-05 network, alone | 43.5% ±1.5 | |
+| `search.bpk`, with search | 47.4% ±3.5 | 42.5% ±4.8 |
+
+Not shipped. Varied decks helped for the first 10 rounds; the search games then
+made it worse: their candidates scored 43.6% on average against the best over
+82 gates, 4 of them above 50%. The run crashed twice on engine bugs, both fixed
+with a test: a sample had no monster to deal under Magical Hats, and Premature
+Burial lost its monster when it went back to the Deck before its effect
+resolved.

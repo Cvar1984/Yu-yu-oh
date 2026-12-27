@@ -175,8 +175,11 @@ fn redeal(game: &mut Game, hidden: &[InstanceId], rng: &mut ChaCha8Rng) {
                 Location::Extra => Slot::Extra,
                 // A face-down Fusion Monster on the field keeps its card.
                 _ if extra_card => continue,
-                Location::MonsterZone(_) => Slot::Monster,
-                Location::SpellTrapZone(_) => Slot::SpellTrap,
+                // Under a hat (Magical Hats) lies a Spell or Trap, dealt as
+                // its own kind so that every slot finds a fitting card.
+                Location::MonsterZone(_) if Slot::Field.fits(game, inst.card) => Slot::Field,
+                Location::MonsterZone(_) if Slot::Monster.fits(game, inst.card) => Slot::Monster,
+                Location::MonsterZone(_) | Location::SpellTrapZone(_) => Slot::SpellTrap,
                 Location::FieldZone => Slot::Field,
                 // Hand, Deck, or banished face-down (Lightforce Sword).
                 Location::Hand | Location::Deck | Location::Banished => Slot::Loose,

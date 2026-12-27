@@ -156,7 +156,16 @@ fn magical_hats_hides_a_monster_among_two_spells_that_vanish_after_the_battle_ph
             .all(|&m| g.instance(m).position == Position::FaceDownDefense)
     );
     assert_eq!(field.iter().filter(|&&m| g.is_hat(m)).count(), 2);
-    let _ = celtic;
+    // What a search bot imagines keeps a Spell under each hat: a deck short
+    // of monsters has none to deal there.
+    let view = ygo_engine::PlayerView::new(&g).unwrap();
+    assert_eq!(view.player(), P1);
+    for seed in 0..20 {
+        let sample = view.sample(seed);
+        for &m in &field {
+            assert_eq!(sample.stats(m).is_monster(), m == celtic, "seed {seed}");
+        }
+    }
     play(&mut g, Action::EndBattlePhase);
     pass_all(&mut g);
     let left = g.monsters_controlled(P0);

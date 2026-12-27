@@ -424,6 +424,43 @@ fn premature_burial_revives_in_attack_position_and_takes_its_monster_down_with_i
     assert_eq!(g.instance(celtic).location, Location::Graveyard);
 }
 
+/// Premature Burial's effect knows its monster from its activation on, even
+/// when the card is back in the Deck before it resolves.
+#[test]
+fn premature_burial_back_in_the_deck_still_destroys_its_monster() {
+    let mut g = game(
+        &[CELTIC_GUARDIAN, DARK_HOLE, PREMATURE_BURIAL, TRAP_HOLE],
+        &[MST, MST],
+    );
+    let celtic = summon_now(&mut g, P0, CELTIC_GUARDIAN);
+    activate(&mut g, DARK_HOLE);
+    activate_on(&mut g, PREMATURE_BURIAL, &[celtic]);
+    let burial = g
+        .player(P0)
+        .spell_trap_zones
+        .iter()
+        .flatten()
+        .copied()
+        .next()
+        .unwrap();
+    // A target for the second Typhoon, so its owner is asked to answer.
+    let trap = in_hand(&g, P0, TRAP_HOLE);
+    play(&mut g, Action::SetSpellTrap { card: trap });
+    pass_all(&mut g);
+    next_turn(&mut g);
+    let mst = activations(&g, MST)
+        .into_iter()
+        .find(|a| matches!(a, Action::Activate { targets, .. } if targets.contains(&burial)))
+        .unwrap();
+    play(&mut g, mst);
+    while g.instance(burial).location != Location::Graveyard || g.chain().is_empty() {
+        play(&mut g, Action::Pass);
+    }
+    g.return_to_deck(burial);
+    pass_all(&mut g);
+    assert_eq!(g.instance(celtic).location, Location::Graveyard);
+}
+
 #[test]
 fn premature_burial_goes_when_its_monster_leaves() {
     let mut g = game(&[CELTIC_GUARDIAN, DARK_HOLE, PREMATURE_BURIAL], &[RAIGEKI]);
