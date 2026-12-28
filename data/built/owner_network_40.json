@@ -2,13 +2,8 @@
   "schema_version": 1,
   "name": "Owner's best deck: built by the network",
   "for": "owner",
-  "notes": "tools/best_deck.py --seed 96000000, best.bpk playing both sides, a deck-out counted as a draw: 90.0% ±0.7% over 8000 games against the shipped decks and six of data/bench; 54.4% ±1.5% over 4000 against the best deck before it.",
+  "notes": "tools/best_deck.py --seed 171000000, best.bpk playing both sides, a deck-out counted as a draw: 90.2% ±0.7% over 8000 games against the shipped decks and six of data/bench; 52.2% ±1.5% over 4000 against the best deck before it.",
   "main": [
-    {
-      "id": 21417692,
-      "name": "Dark Elf",
-      "count": 1
-    },
     {
       "id": 95178994,
       "name": "Giant Germ",
@@ -27,6 +22,11 @@
     {
       "id": 94773007,
       "name": "Jirai Gumo",
+      "count": 2
+    },
+    {
+      "id": 97590748,
+      "name": "La Jinn the Mystical Genie of the Lamp",
       "count": 3
     },
     {
@@ -42,7 +42,7 @@
     {
       "id": 66362965,
       "name": "The Fiend Megacyber",
-      "count": 3
+      "count": 2
     },
     {
       "id": 78010363,
@@ -67,7 +67,7 @@
     {
       "id": 19613556,
       "name": "Heavy Storm",
-      "count": 2
+      "count": 1
     },
     {
       "id": 83764718,
@@ -87,7 +87,7 @@
     {
       "id": 73915051,
       "name": "Scapegoat",
-      "count": 2
+      "count": 3
     },
     {
       "id": 45986603,

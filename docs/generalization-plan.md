@@ -415,3 +415,40 @@ made it worse: their candidates scored 43.6% on average against the best over
 with a test: a sample had no monster to deal under Magical Hats, and Premature
 Burial lost its monster when it went back to the Deck before its effect
 resolved.
+
+**Trials for the next session (2026-12-27, on the phone, 193 decks with the
+theme decks)**: `best.bpk` taught by the 2026-12-05 network for one round of 500
+games goes from 45.0% to 55.5% on the fixed games (±2.2) and still builds decks
+that score 77%; against its teacher on new seeds 48.6% ±1.5 alone and 53.4%
+±3.5 with search. Started from the 2026-12-05 network itself: 53.9%, its decks
+62%. One round of the 2026-12-05 network's search games (400) made it weaker
+alone (44.3% ±1.5 against itself before) and no better with search (50.9%
+±2.8). The last session's search games were played by `search.bpk`, weak on
+unknown decks. So the next one: 10 rounds taught by the 2026-12-05 network,
+then its search games until 10 gates in a row keep the best.
+
+**The next session (Kaggle, 2026-12-27, 4.8 hours, two GPUs, 193 decks)**: 10
+rounds taught by the 2026-12-05 network, then 26 rounds of its search games,
+stopped after 10 gates in a row kept the best. Fixed games (±2.2): round 3
+56.6%, 10 53.9%, 16 55.9%, 24 57.1%, 28 56.2%, 36 53.9%; its `best.bpk` (round
+26) 57.0%. The search rounds no longer spoil the network, but add nothing sure.
+New seeds, that `best.bpk`:
+
+| Against | Held-out decks | The owner's two decks | `data/built` |
+| --- | --- | --- | --- |
+| shipped `best.bpk`, alone | 62.9% ±1.5 | 46.0% ±2.2 | 61.4% ±2.2 |
+| the 2026-12-05 network, alone | 49.8% ±1.5 | 52.8% ±2.2 | |
+| `search.bpk`, with search | 43.1% ±2.4 | 37.1% ±3.3 | 51.8% ±3.6 |
+
+`tools/ship_check.py` (seed 177000000) fails it: overall 47.9% ±3.6, Exodia
+mirror 40.4% ±6.1; slot 3 mirror 58.4% ±6.1, held-out decks 59.8% ±1.5. It
+picks better decks: six decks each, played by the shipped network against the
+built decks and slot 3, 71.8% ±0.9 against 67.1% ±1.1. Alone it now fuses: with
+the Polymerization deck it could in 126 of 300 games and did in 110 (shipped: 3
+of 118). Two GPUs: about 4,000 samples/s in long epochs, 2,300 with one; in
+short ones the second GPU's start costs more than it saves. A search round is
+mostly CPU (50 of 540 s on the GPUs).
+
+Shipped (owner's exception, 2026-12-28) as `best.bpk` and `builder.bpk`;
+`search.bpk` stays. With it playing, the best deck stays too (seed 180000000: its
+closest rival of the session's eight 50.5% ±1.5 head to head).
